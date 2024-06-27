@@ -18,7 +18,9 @@ import {
 } from '../helpers/index.js';
 import {_alignStartEnd, _textX, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {toTRBLCorners} from '../helpers/helpers.options.js';
+import {Color} from '@kurkle/color';
 import type {AnyObject} from '../types/basic.js';
+import type {TRBL} from '../types/geometric.js';
 import type {
   Chart,
   ChartArea,
@@ -41,9 +43,11 @@ type LegendCallback<R = void> = (this: Legend, ...args: unknown[]) => R;
  * an object and not a scriptable option, and a title may have several lines.
  * The callbacks are only handed to `callback()`, which takes them untyped.
  */
-interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
+interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'navigation' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
   labels: WithResolvedFont<Omit<PublicLegendOptions['labels'], 'generateLabels'>> & {generateLabels: LegendCallback<LegendItem[]>};
   title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {text: string | string[]};
+  // The padding is read like a TRBL, where `x` and `y` set both sides.
+  navigation: WithResolvedFont<Omit<PublicLegendOptions['navigation'], 'padding'>> & {padding: number | TRBL};
   onClick: LegendCallback;
   onHover: LegendCallback;
   onLeave: LegendCallback;
@@ -83,6 +87,18 @@ interface LegendHitBox {
   row?: number;
   col?: number;
   /**
+   * The width the item takes in its row: its own width, or the width of the
+   * widest item when the navigation grid aligns the items.
+   * @private
+   */
+  _cellWidth: number;
+  /**
+   * The height the item takes in its column: its own height, or the height of
+   * the tallest item when the navigation grid aligns the items.
+   * @private
+   */
+  _cellHeight: number;
+  /**
    * @private
    */
   _text: {
@@ -107,6 +123,67 @@ interface LegendHitBox {
 interface LegendColumnSize {
   width: number;
   height: number;
+}
+
+/**
+ * A row (horizontal legend) or a column (vertical legend) of legend items,
+ * as the navigation splits them into pages.
+ */
+interface LegendNavigationBlock {
+  /** The index of the first item. */
+  start: number;
+  /** The index after the last item. */
+  end: number;
+  width: number;
+  height: number;
+  /** The bottom of the row, from the top of the first row. */
+  bottom?: number;
+  /** The right of the column, from the left of the first column. */
+  right?: number;
+}
+
+interface LegendNavigationButton {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface LegendNavigationState {
+  /** The index of the current page. */
+  page: number;
+  totalPages: number;
+  /** The width of every item when the grid aligns them horizontally, else 0. */
+  itemWidth: number;
+  /** The height of every item when the grid aligns them vertically, else 0. */
+  itemHeight: number;
+  navWidth: number;
+  navHeight: number;
+  /** The number of rows or columns on a page. */
+  maxBlocks: number;
+  blocks: LegendNavigationBlock[];
+  /** The page count label. */
+  text: string;
+  prev: LegendNavigationButton;
+  next: LegendNavigationButton;
+  /** The legend items on the current page. */
+  legendItems: LegendItem[];
+  /**
+   * @private
+   */
+  _width: number;
+  /**
+   * @private
+   */
+  _height: number;
+  /**
+   * @private
+   */
+  _maxWidth: number;
+  /**
+   * @private
+   */
+  _maxHeight: number;
 }
 
 const getBoxSize = (labelOpts: LegendLabelOptions, fontSize: number) => {
@@ -231,6 +308,10 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
    * @private
    */
   _labelLayout: LegendLabelLayout;
+  /**
+   * The navigation state, or undefined when the navigation is disabled.
+   */
+  navigation: LegendNavigationState | undefined;
 
   constructor(config: {ctx: CanvasRenderingContext2D; options: LegendOpts; chart: Chart}) {
     super();
@@ -259,6 +340,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     this.weight = undefined;
     this.fullSize = undefined;
     this._labelLayout = undefined;
+    this.navigation = undefined;
   }
 
   update(maxWidth: number, maxHeight: number, margins: ChartArea) {
@@ -268,6 +350,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
     this.setDimensions();
     this.buildLabels();
+    this.buildNavigation();
     this.fit();
   }
 
@@ -300,6 +383,273 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     }
 
     this.legendItems = legendItems;
+    this._computeNavigation();
+  }
+
+  /**
+   * Create the navigation state, keeping the current page, and reset what is
+   * computed again on every update.
+   * @private
+   */
+  _initNavigation(): LegendNavigationState {
+    const navigation = this.navigation || (this.navigation = {
+      page: 0,
+      totalPages: 0,
+      itemWidth: 0,
+      itemHeight: 0,
+      navWidth: 0,
+      navHeight: 0,
+      maxBlocks: 0,
+      blocks: undefined,
+      text: undefined,
+      prev: undefined,
+      next: undefined,
+      legendItems: this.legendItems,
+      _width: 0,
+      _height: 0,
+      _maxWidth: 0,
+      _maxHeight: 0,
+    });
+
+    navigation.totalPages = 0;
+    navigation.itemWidth = navigation.itemHeight = 0;
+    navigation.maxBlocks = 0;
+    navigation._width = navigation._height = 0;
+    navigation._maxWidth = navigation._maxHeight = 0;
+
+    return navigation;
+  }
+
+  /**
+   * Split the legend items into the rows or columns of the navigation pages.
+   * @private
+   */
+  _computeNavigation() {
+    const {ctx, options} = this;
+    const {navigation: navOpts, labels: labelOpts} = options;
+
+    if (!(navOpts && navOpts.display)) {
+      this.navigation = undefined;
+      return;
+    }
+
+    const navigation = this._initNavigation();
+    const labelFont = toFont(labelOpts.font);
+    const {boxWidth, itemHeight: lineItemHeight} = getBoxSize(labelOpts, labelFont.size);
+    const font = toFont(navOpts.font);
+    const padding = toPadding(navOpts.padding);
+    const grid = getGridAxis(navOpts.grid);
+
+    navigation.navHeight = Math.max(font.size, navOpts.arrowSize) + padding.height;
+
+    ctx.save();
+    ctx.font = labelFont.string;
+
+    // Find the widest item to keep all items the same width
+    if (grid.x) {
+      navigation.itemWidth = this.legendItems.reduce((max, legendItem) => Math.max(max, boxWidth + (labelFont.size / 2) + calculateTextWidth(legendItem, ctx)), 0);
+    }
+
+    // Find the tallest item to keep all items the same height
+    if (grid.y) {
+      navigation.itemHeight = this.legendItems.reduce((max, legendItem) => Math.max(max, calculateItemHeight(lineItemHeight, legendItem, labelFont.lineHeight)), 0);
+    }
+
+    const titleHeight = this._computeTitleHeight();
+
+    if (this.isHorizontal()) {
+      this._computeHorizontalNavigation(titleHeight, lineItemHeight, boxWidth, labelFont);
+    } else {
+      this._computeVerticalNavigation(titleHeight, lineItemHeight, boxWidth, labelFont);
+    }
+
+    ctx.restore();
+
+    for (const block of navigation.blocks) {
+      navigation._maxWidth = Math.max(navigation._maxWidth, block.width);
+      navigation._maxHeight = Math.max(navigation._maxHeight, block.height);
+    }
+  }
+
+  /**
+   * Split the items of a horizontal legend into rows, and the rows into pages.
+   * @private
+   */
+  _computeHorizontalNavigation(titleHeight: number, lineItemHeight: number, boxWidth: number, labelFont: LegendFont) {
+    const {labels: labelOpts, navigation: navOpts, maxHeight = this.maxHeight} = this.options;
+    const navigation = this.navigation;
+    const {navHeight} = navigation;
+
+    const widthLimit = this.maxWidth - labelOpts.padding;
+    const rows: LegendNavigationBlock[] = navigation.blocks = [{start: 0, end: 0, height: 0, width: 0, bottom: 0}];
+    let maxItemHeight = 0;
+
+    this.legendItems.forEach((legendItem, i) => {
+      const {itemWidth, itemHeight} = this._getLegendItemSize(legendItem, boxWidth, lineItemHeight, labelFont);
+      let row = rows[rows.length - 1];
+
+      if (row.width + itemWidth + labelOpts.padding > widthLimit) {
+        rows.push(row = {start: i, end: i, height: 0, width: 0, bottom: 0});
+      }
+
+      row.end = i + 1;
+      row.width += itemWidth + labelOpts.padding;
+      row.height = Math.max(row.height, itemHeight + labelOpts.padding);
+      row.bottom = (rows.length > 1 ? rows[rows.length - 2].bottom : 0) + row.height;
+      maxItemHeight = Math.max(maxItemHeight, row.height);
+    });
+
+    const totalRows = rows.length;
+    const maxRows = navigation.maxBlocks = Math.min(
+      totalRows,
+      navOpts.maxRows || Infinity,
+      maxHeight ? Math.floor((maxHeight - navHeight - labelOpts.padding) / (maxItemHeight + labelOpts.padding)) || 1 : Infinity
+    );
+
+    navigation.totalPages = Math.ceil(totalRows / maxRows);
+
+    // Find the minimum height required to fit any page
+    let height = 0;
+    for (let i = 0; i < rows.length; i += maxRows) {
+      const top = i > 0 ? rows[i - 1].bottom : 0;
+      const bottom = rows[Math.min(i + maxRows - 1, rows.length - 1)].bottom;
+      height = Math.max(height, bottom - top);
+    }
+
+    navigation._height = titleHeight + labelOpts.padding + height + navHeight + 10;
+  }
+
+  /**
+   * Split the items of a vertical legend into columns, and the columns into pages.
+   * @private
+   */
+  _computeVerticalNavigation(titleHeight: number, lineItemHeight: number, boxWidth: number, labelFont: LegendFont) {
+    const {labels: labelOpts, navigation: navOpts, maxWidth = this.maxWidth} = this.options;
+    const navigation = this.navigation;
+    const {navHeight} = navigation;
+
+    const heightLimit = this.maxHeight - titleHeight - navHeight - labelOpts.padding;
+    const columns: LegendNavigationBlock[] = navigation.blocks = [{start: 0, end: 0, height: 0, width: 0, right: 0}];
+    let maxItemWidth = 0;
+
+    this.legendItems.forEach((legendItem, i) => {
+      const {itemWidth, itemHeight} = this._getLegendItemSize(legendItem, boxWidth, lineItemHeight, labelFont);
+      let col = columns[columns.length - 1];
+
+      if (col.height + itemHeight + labelOpts.padding > heightLimit) {
+        columns.push(col = {start: i, end: i, height: 0, width: 0, right: 0});
+      }
+
+      col.end = i + 1;
+      col.height += itemHeight + labelOpts.padding;
+      col.width = Math.max(col.width, itemWidth + labelOpts.padding);
+      col.right = (columns.length > 1 ? columns[columns.length - 2].right : 0) + col.width;
+      maxItemWidth = Math.max(maxItemWidth, col.width);
+    });
+
+    const totalCols = columns.length;
+    const maxCols = navigation.maxBlocks = Math.min(
+      totalCols,
+      navOpts.maxCols || Infinity,
+      maxWidth ? Math.floor((maxWidth - labelOpts.padding) / (maxItemWidth + labelOpts.padding)) || 1 : Infinity,
+    );
+
+    navigation.totalPages = Math.ceil(totalCols / maxCols);
+
+    // Find the minimum width required to fit any page
+    let width = 0;
+    for (let i = 0; i < columns.length; i += maxCols) {
+      const left = i > 0 ? columns[i - 1].right : 0;
+      const right = columns[Math.min(i + maxCols - 1, columns.length - 1)].right;
+      width = Math.max(width, right - left);
+    }
+
+    navigation._width = Math.max(this._computeTitleWidth(), width) + 10;
+  }
+
+  /**
+   * Select the legend items of the current page and place the navigation
+   * buttons. The navigation is removed when there is only one page and it is
+   * displayed in `auto` mode.
+   */
+  buildNavigation() {
+    if (!this.navigation) {
+      return;
+    }
+    const {ctx, options: {align, navigation: navOpts, labels: labelOpts}} = this;
+    const navigation = this.navigation;
+    const {totalPages, navHeight} = navigation;
+
+    if (totalPages < 1 || (totalPages === 1 && navOpts.display === 'auto')) {
+      this.navigation = undefined;
+      return;
+    }
+
+    const font = toFont(navOpts.font);
+    const page = navigation.page = Math.max(0, Math.min(totalPages - 1, navigation.page));
+    const text = navigation.text = `${page + 1}/${totalPages}`;
+
+    ctx.save();
+    ctx.font = font.string;
+    const textWidth = ctx.measureText(text).width;
+    ctx.restore();
+
+    const padding = toPadding(navOpts.padding);
+    const navWidth = navigation.navWidth = (navOpts.arrowSize * 2) + padding.width + textWidth + font.size;
+
+    let left = this.left;
+    let right = this.right;
+
+    if (this.isHorizontal()) {
+      const maxWidth = navigation._maxWidth + labelOpts.padding;
+      left = _alignStartEnd(align, this.left, right - maxWidth);
+      right = left + maxWidth;
+    }
+
+    const prev = navigation.prev = {
+      x: _alignStartEnd(navOpts.align, left + padding.left, right - (navWidth - padding.left)),
+      y: (this.top || 0) + this.height - navHeight + padding.top,
+      width: navOpts.arrowSize,
+      height: navOpts.arrowSize
+    };
+    navigation.next = {
+      x: prev.x + navOpts.arrowSize + textWidth + font.size,
+      y: prev.y,
+      width: navOpts.arrowSize,
+      height: navOpts.arrowSize
+    };
+
+    const {blocks, maxBlocks} = navigation;
+    const startIdx = Math.min(blocks.length - 1, page * maxBlocks);
+    const endIdx = Math.min(blocks.length - 1, startIdx + (maxBlocks - 1));
+    navigation.legendItems = totalPages > 1 ? this.legendItems.slice(blocks[startIdx].start, blocks[endIdx].end) : this.legendItems;
+  }
+
+  /**
+   * The size of an item's hit box, and the size the item takes in the layout,
+   * which is larger when the navigation grid aligns the items.
+   * @private
+   */
+  _getLegendItemSize(legendItem: LegendItem, boxWidth: number, lineItemHeight: number, labelFont: LegendFont) {
+    const hitboxWidth = boxWidth + (labelFont.size / 2) + calculateTextWidth(legendItem, this.ctx);
+    const hitboxHeight = calculateItemHeight(lineItemHeight, legendItem, labelFont.lineHeight);
+    const navigation = this.navigation;
+
+    return {
+      hitboxWidth,
+      hitboxHeight,
+      itemWidth: (navigation && navigation.itemWidth) || hitboxWidth,
+      itemHeight: (navigation && navigation.itemHeight) || hitboxHeight
+    };
+  }
+
+  /**
+   * The legend items that are laid out and drawn: the items of the current
+   * navigation page, or else all of them.
+   * @private
+   */
+  _getVisibleLegendItems() {
+    return this.navigation ? this.navigation.legendItems : this.legendItems;
   }
 
   fit() {
@@ -324,32 +674,47 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       pointStyleWidth: labelOpts.pointStyleWidth
     };
 
+    const isHorizontal = this.isHorizontal();
     let width: number, height: number;
 
     ctx.font = font.string;
 
-    if (this.isHorizontal()) {
+    if (isHorizontal) {
       width = this.maxWidth; // fill all the width
       height = this._fitRows(titleHeight, layout) + 10;
+
+      if (this.navigation) {
+        height = this.navigation._height;
+      }
     } else {
       height = this.maxHeight; // fill all the height
       width = Math.max(this._fitCols(titleHeight, layout), this._computeTitleWidth()) + 10;
+
+      if (this.navigation) {
+        width = this.navigation._width;
+      }
     }
 
-    this.width = Math.min(width, options.maxWidth || this.maxWidth);
-    this.height = Math.min(height, options.maxHeight || this.maxHeight);
+    const maxWidth = isHorizontal ? this.maxWidth : (options.maxWidth || this.maxWidth);
+    const maxHeight = isHorizontal ? (options.maxHeight || this.maxHeight) : this.maxHeight;
+    this.width = Math.min(width, maxWidth);
+    this.height = Math.min(height, maxHeight);
   }
 
   /**
    * @private
    */
   _fitRows(titleHeight: number, layout: LegendLabelLayout) {
-    const {ctx, maxWidth, legendItems, options: {labels: {padding}}} = this;
+    const {ctx, maxWidth, navigation, options: {labels: {padding}}} = this;
+    const legendItems = this._getVisibleLegendItems();
     const {font, boxWidth, itemHeight: lineItemHeight} = layout;
     const fontSize = font.size;
     const hitboxes: LegendHitBox[] = this.legendHitBoxes = [];
     // Width of each line of legend boxes. Labels wrap onto multiple lines when there are too many to fit on one
     const lineWidths = this.lineWidths = [0];
+    // The navigation grid gives every item the size of the largest one.
+    const gridWidth = navigation ? navigation.itemWidth : 0;
+    const gridHeight = navigation ? navigation.itemHeight : 0;
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -367,23 +732,26 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       const textWidth = multiLine ? calculateTextWidth(legendItem, ctx) : ctx.measureText(legendItem.text as string).width;
       const itemWidth = boxWidth + (fontSize / 2) + textWidth;
       const itemHeight = multiLine ? calculateItemHeight(lineItemHeight, legendItem, font.lineHeight) : lineItemHeight;
+      const cellWidth = gridWidth || itemWidth;
+      const cellHeight = gridHeight || itemHeight;
 
-      if (i > 0 && lineWidths[lineWidths.length - 1] + itemWidth + 2 * padding > maxWidth) {
+      if (i > 0 && lineWidths[lineWidths.length - 1] + cellWidth + 2 * padding > maxWidth) {
         lineWidths.push(0);
         top += rowHeight + padding;
         rowHeight = 0;
         row++;
       }
-      rowHeight = Math.max(rowHeight, itemHeight);
+      rowHeight = Math.max(rowHeight, cellHeight);
 
       // adjustHitBoxes() writes the positions; they start at 0 so that every hit box has one shape.
       hitboxes[i] = {
         left: 0, top, row, width: itemWidth, height: itemHeight,
+        _cellWidth: cellWidth, _cellHeight: cellHeight,
         _text: {width: textWidth, x: 0, y: 0, align: 'left'},
         _symbol: {x: 0, y: 0}
       };
 
-      lineWidths[lineWidths.length - 1] += itemWidth + padding;
+      lineWidths[lineWidths.length - 1] += cellWidth + padding;
     }
 
     return titleHeight + (legendItems.length ? top + rowHeight + padding : 0);
@@ -394,10 +762,13 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
    */
   _fitCols(titleHeight: number, layout: LegendLabelLayout) {
     const {font, boxWidth, itemHeight: lineItemHeight} = layout;
-    const {ctx, maxHeight, options: {labels: {padding}}} = this;
+    const {ctx, maxHeight, navigation, options: {labels: {padding}}} = this;
     const hitboxes: LegendHitBox[] = this.legendHitBoxes = [];
     const columnSizes: LegendColumnSize[] = this.columnSizes = [];
-    const heightLimit = maxHeight - titleHeight;
+    const heightLimit = maxHeight - titleHeight - (navigation ? navigation.navHeight : 0);
+    // The navigation grid gives every item the size of the largest one.
+    const gridWidth = navigation ? navigation.itemWidth : 0;
+    const gridHeight = navigation ? navigation.itemHeight : 0;
 
     let totalWidth = padding;
     let currentColWidth = 0;
@@ -406,13 +777,15 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     let left = 0;
     let col = 0;
 
-    this.legendItems.forEach((legendItem, i) => {
+    this._getVisibleLegendItems().forEach((legendItem, i) => {
       const textWidth = calculateTextWidth(legendItem, ctx);
       const itemWidth = boxWidth + (font.size / 2) + textWidth;
       const itemHeight = calculateItemHeight(lineItemHeight, legendItem, font.lineHeight);
+      const cellWidth = gridWidth || itemWidth;
+      const cellHeight = gridHeight || itemHeight;
 
       // If too tall, go to new column
-      if (i > 0 && currentColHeight + itemHeight + 2 * padding > heightLimit) {
+      if (i > 0 && currentColHeight + cellHeight + 2 * padding > heightLimit) {
         totalWidth += currentColWidth + padding;
         columnSizes.push({width: currentColWidth, height: currentColHeight}); // previous column size
         left += currentColWidth + padding;
@@ -423,13 +796,14 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       // Store the hitbox width and height here. adjustHitBoxes() writes the final position.
       hitboxes[i] = {
         left, top: currentColHeight, col, width: itemWidth, height: itemHeight,
+        _cellWidth: cellWidth, _cellHeight: cellHeight,
         _text: {width: textWidth, x: 0, y: 0, align: 'left'},
         _symbol: {x: 0, y: 0}
       };
 
       // Get max width
-      currentColWidth = Math.max(currentColWidth, itemWidth);
-      currentColHeight += itemHeight + padding;
+      currentColWidth = Math.max(currentColWidth, cellWidth);
+      currentColHeight += cellHeight + padding;
     });
 
     totalWidth += currentColWidth;
@@ -443,7 +817,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       return;
     }
     const titleHeight = this._computeTitleHeight();
-    const {legendHitBoxes: hitboxes, legendItems, options: {align, rtl, labels: {padding, textAlign: labelAlign}}} = this;
+    const {legendHitBoxes: hitboxes, options: {align, rtl, labels: {padding, textAlign: labelAlign}}} = this;
+    const legendItems = this._getVisibleLegendItems();
     const rtlHelper = getRtlAdapter(rtl, this.left, this.width);
     const placement: ItemPlacement = {layout: this._labelLayout, rtlHelper, rtl};
     if (this.isHorizontal()) {
@@ -456,18 +831,26 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
           left = _alignStartEnd(align, this.left + padding, this.right - this.lineWidths[row]);
         }
         hitbox.top += this.top + titleHeight + padding;
-        placeItem(placement, hitbox, applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
-        hitbox.left = rtlHelper.leftForLtr(rtlHelper.x(left), hitbox.width);
-        left += hitbox.width + padding;
+        const textAlign = applyItemTextAlign(legendItems[i], labelAlign);
+        const right = left + hitbox._cellWidth;
+        placeItem(placement, hitbox, textAlign, left, right);
+        if (hitbox._cellWidth !== hitbox.width) {
+          // The navigation grid widened the item, so the text may have moved.
+          coverAlignedText(placement, hitbox, textAlign, left, right);
+        } else {
+          hitbox.left = rtlHelper.leftForLtr(rtlHelper.x(left), hitbox.width);
+        }
+        left += hitbox._cellWidth + padding;
       }
     } else {
+      const bottom = this.bottom - (this.navigation ? this.navigation.navHeight : 0);
       let col = 0;
-      let top = _alignStartEnd(align, this.top + titleHeight + padding, this.bottom - this.columnSizes[col].height);
+      let top = _alignStartEnd(align, this.top + titleHeight + padding, bottom - this.columnSizes[col].height);
       for (let i = 0; i < hitboxes.length; i++) {
         const hitbox = hitboxes[i];
         if (hitbox.col !== col) {
           col = hitbox.col;
-          top = _alignStartEnd(align, this.top + titleHeight + padding, this.bottom - this.columnSizes[col].height);
+          top = _alignStartEnd(align, this.top + titleHeight + padding, bottom - this.columnSizes[col].height);
         }
         hitbox.top = top;
         // The left edge from fit(), before the aligned text moves the hit box.
@@ -476,7 +859,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
         const textAlign = applyItemTextAlign(legendItems[i], labelAlign);
         placeItem(placement, hitbox, textAlign, x, right);
         coverAlignedText(placement, hitbox, textAlign, x, right);
-        top += hitbox.height + padding;
+        top += hitbox._cellHeight + padding;
       }
     }
   }
@@ -583,7 +966,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
     overrideTextDirection(this.ctx, opts.textDirection);
 
-    this.legendItems.forEach((legendItem, i) => {
+    this._getVisibleLegendItems().forEach((legendItem, i) => {
       // Draw each item where adjustHitBoxes() placed it. An item without a
       // hit box was added after fit(), so there is no room for it.
       const hitbox = hitboxes[i];
@@ -605,6 +988,59 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     });
 
     restoreTextDirection(this.ctx);
+
+    this._drawNavigation();
+  }
+
+  /**
+   * Draw the previous and next arrows and the page count label.
+   * @private
+   */
+  _drawNavigation() {
+    if (!this.navigation) {
+      return;
+    }
+    const {ctx, options: {navigation: navOpts}} = this;
+    const {page, totalPages, maxBlocks, prev, next, text} = this.navigation;
+
+    if (totalPages <= 1 && navOpts.display === 'auto') {
+      return;
+    }
+
+    const {arrowSize} = navOpts;
+    const font = toFont(navOpts.font);
+    const halfFontSize = font.size / 2;
+    const isHorizontal = this.isHorizontal();
+
+    ctx.save();
+
+    const drawArrow = (x: number, y: number, rotation: number, color: CanvasRenderingContext2D['fillStyle']) => {
+      const [a, b, c] = getNavArrow(x, y, arrowSize, rotation);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.fill();
+    };
+
+    // The arrows point in the direction the pages move.
+    const rotation = (isHorizontal && maxBlocks === 1) || (!isHorizontal && maxBlocks > 1) ? 90 : 0;
+    const hasPrev = page > 0;
+    const hasNext = page < totalPages - 1;
+    const colors = [navOpts.inactiveColor, navOpts.activeColor];
+    drawArrow(prev.x + (arrowSize / 2), prev.y + (arrowSize / 2), 180 + rotation, colors[+hasPrev]);
+    drawArrow(next.x + (arrowSize / 2), next.y + (arrowSize / 2), rotation, colors[+hasNext]);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = navOpts.color;
+    ctx.fillStyle = navOpts.color;
+    ctx.font = font.string;
+
+    renderText(ctx, text, prev.x + arrowSize + halfFontSize, prev.y + (arrowSize / 2), font);
+    ctx.restore();
   }
 
   /**
@@ -632,14 +1068,19 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     let left = this.left;
     let maxWidth = this.width;
 
+    const navigation = this.navigation;
+
     if (this.isHorizontal()) {
-      // Move left / right so that the title is above the legend lines
-      maxWidth = Math.max(...this.lineWidths);
+      // Move left / right so that the title is above the legend lines, or
+      // above the widest row of the navigation pages
+      maxWidth = navigation ? navigation._maxWidth + opts.labels.padding : Math.max(...this.lineWidths);
       y = this.top + topPaddingPlusHalfFontSize;
       left = _alignStartEnd(opts.align, left, this.right - maxWidth);
     } else {
       // Move down so that the title is above the legend stack in every alignment
-      const maxHeight = this.columnSizes.reduce((acc, size) => Math.max(acc, size.height), 0);
+      const maxHeight = navigation
+        ? navigation._maxHeight + navigation.navHeight
+        : this.columnSizes.reduce((acc, size) => Math.max(acc, size.height), 0);
       y = topPaddingPlusHalfFontSize + _alignStartEnd(opts.align, this.top, this.bottom - maxHeight - opts.labels.padding - this._computeTitleHeight());
     }
 
@@ -662,9 +1103,14 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
    */
   _computeTitleHeight() {
     const titleOpts = this.options.title;
+    if (!titleOpts.display) {
+      return 0;
+    }
     const titleFont = toFont(titleOpts.font);
     const titlePadding = toPadding(titleOpts.padding);
-    return titleOpts.display ? titleFont.lineHeight + titlePadding.height : 0;
+    // A title given as an array has one line per element.
+    const lines = isArray(titleOpts.text) ? titleOpts.text.length : 1;
+    return titleFont.lineHeight * lines + titlePadding.height;
   }
 
   /**
@@ -696,13 +1142,14 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       && _isBetween(y, this.top, this.bottom)) {
       // See if we are touching one of the dataset boxes
       lh = this.legendHitBoxes;
+      const legendItems = this._getVisibleLegendItems();
       for (i = 0; i < lh.length; ++i) {
         hitBox = lh[i];
 
         if (_isBetween(x, hitBox.left, hitBox.left + hitBox.width)
           && _isBetween(y, hitBox.top, hitBox.top + hitBox.height)) {
           // Touching an element
-          return this.legendItems[i];
+          return legendItems[i];
         }
       }
     }
@@ -711,10 +1158,69 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   }
 
   /**
+   * The direction of the navigation button at a point: -1 for the previous
+   * page, 1 for the next page, or 0 when there is no button there.
+   * @private
+   */
+  _getNavigationDirAt(x: number, y: number) {
+    if (!(this.navigation && this.navigation.prev && this.navigation.next)) {
+      return 0;
+    }
+    const {prev, next} = this.navigation;
+    const {arrowSize} = this.options.navigation;
+    // Add a padding to the clickable area (30% of the arrow size)
+    const padding = arrowSize * 0.3;
+
+    if (_isBetween(x, prev.x - padding, prev.x + arrowSize + (padding / 2))
+      && _isBetween(y, prev.y - padding, prev.y + arrowSize + padding)) {
+      return -1;
+    }
+    if (_isBetween(x, next.x - (padding / 2), next.x + arrowSize + padding)
+      && _isBetween(y, next.y - padding, next.y + arrowSize + padding)) {
+      return 1;
+    }
+
+    return 0;
+  }
+
+  /**
+   * Move to the previous or next page when a navigation button is clicked.
+   * @private
+   */
+  _handleNavigationEvent(e: ChartEvent) {
+    const navigation = this.navigation;
+    if (!navigation || navigation.totalPages < 2) {
+      return;
+    }
+    // One press moves one page, as for the legend's onClick.
+    const events = this.options.events || this.chart.options.events;
+    if (e.type === 'contextmenu' || !_isClickEvent(e, events)) {
+      return;
+    }
+
+    const dir = this._getNavigationDirAt(e.x, e.y);
+    if (!dir) {
+      return;
+    }
+
+    const {page, totalPages} = navigation;
+    const newPage = navigation.page = Math.max(0, Math.min(totalPages - 1, page + dir));
+
+    if (newPage !== page) {
+      this.buildNavigation();
+      this.fit();
+      this.adjustHitBoxes();
+      this.chart.render();
+    }
+  }
+
+  /**
    * Handle an event
    * @param e - The event to handle
    */
   handleEvent(e: ChartEvent) {
+    this._handleNavigationEvent(e);
+
     const opts = this.options;
     if (!isListened(e, opts, this.chart)) {
       return;
@@ -766,6 +1272,42 @@ function calculateItemHeight(_itemHeight: number, legendItem: LegendItem, fontLi
   return isArray(text) ? Math.max(_itemHeight, fontLineHeight * text.length) : _itemHeight;
 }
 
+/**
+ * The corners of a navigation arrow, a triangle centered on (cx, cy) that
+ * points down, turned by `rotation` degrees counterclockwise.
+ */
+function getNavArrow(cx: number, cy: number, size: number, rotation = 0) {
+  const half = size / 2;
+  const points = [
+    {x: cx, y: cy + half},
+    {x: cx - half, y: cy - half},
+    {x: cx + half, y: cy - half}
+  ];
+
+  const radians = (Math.PI / 180) * rotation;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+
+  for (const point of points) {
+    const dx = point.x - cx;
+    const dy = point.y - cy;
+    point.x = (cos * dx) + (sin * dy) + cx;
+    point.y = (cos * dy) - (sin * dx) + cy;
+  }
+
+  return points;
+}
+
+/**
+ * Which axes the navigation grid aligns the legend items on.
+ */
+function getGridAxis(grid: LegendOpts['navigation']['grid']) {
+  if (typeof grid === 'boolean') {
+    return {x: grid, y: grid};
+  }
+  return {x: !!(grid && grid.x), y: !!(grid && grid.y)};
+}
+
 function isListened(e: ChartEvent, opts: LegendOpts, chart: Chart) {
   const type = e.type;
   if ((type === 'mousemove' || type === 'mouseout') && (opts.onHover || opts.onLeave)) {
@@ -811,6 +1353,7 @@ export default {
   afterUpdate(chart) {
     const legend = chart.legend;
     legend.buildLabels();
+    legend.buildNavigation();
     legend.adjustHitBoxes();
   },
 
@@ -844,6 +1387,27 @@ export default {
 
     onHover: null,
     onLeave: null,
+
+    navigation: {
+      color: (ctx) => ctx.chart.options.color,
+      display: false,
+      arrowSize: 12,
+      maxCols: 1,
+      maxRows: 3,
+      padding: {
+        x: 10,
+        y: 10,
+        top: 0
+      },
+      align: 'start',
+      grid: true,
+      activeColor: (ctx) => ctx.chart.options.color,
+      inactiveColor: (ctx) => new Color(ctx.chart.options.plugins.legend.navigation.activeColor).alpha(0.4).rgbString(),
+      font: {
+        weight: 'bold',
+        size: 14
+      }
+    },
 
     labels: {
       color: (ctx) => ctx.chart.options.color,

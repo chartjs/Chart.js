@@ -2085,6 +2085,7 @@ interface LegendElement<TType extends ChartType> extends Element_2<AnyObject, Le
     fit(): void;
     // (undocumented)
     legendItems?: LegendItem[];
+    navigation?: LegendNavigation;
     // (undocumented)
     options: LegendOptions<TType>;
 }
@@ -2107,6 +2108,13 @@ interface LegendItem {
     strokeStyle?: Color_2;
     text: string;
     textAlign?: TextAlign;
+}
+
+// @public
+interface LegendNavigation {
+    legendItems: LegendItem[];
+    page: number;
+    totalPages: number;
 }
 
 // @public (undocumented)
@@ -2133,6 +2141,20 @@ interface LegendOptions<TType extends ChartType> {
     };
     maxHeight: number;
     maxWidth: number;
+    // (undocumented)
+    navigation: {
+        display: 'auto' | boolean;
+        color: Color_2;
+        activeColor: Color_2;
+        inactiveColor: Color_2;
+        arrowSize: number;
+        maxCols: number;
+        maxRows: number;
+        padding: Padding;
+        align: 'start' | 'center' | 'end';
+        grid: boolean | { x?: boolean; y?: boolean; },
+        font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
+    }
     onClick(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onHover(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onLeave(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
