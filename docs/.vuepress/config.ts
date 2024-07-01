@@ -221,6 +221,7 @@ export default defineConfig({
             'legend/point-style',
             'legend/position',
             'legend/title',
+            'legend/navigation',
           ]
         },
         {

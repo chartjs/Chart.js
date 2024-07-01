@@ -101,6 +101,7 @@ const samples = tree('samples/', [
     'legend/point-style',
     'legend/position',
     'legend/title',
+    'legend/navigation',
   ]],
   ['Title', [
     'title/alignment',
