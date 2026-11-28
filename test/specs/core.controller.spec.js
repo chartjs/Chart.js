@@ -2805,6 +2805,20 @@ describe('Chart', function() {
       expect(() => chart.update()).not.toThrow();
       expect(chart.getActiveElements()).toEqual([]);
     });
+
+    it('ends the dataset hover when its only active item is removed', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2, 3, 4, 5, 6].map((y, x) => ({x, y})), borderWidth: 1, hoverBorderWidth: 9}]},
+        options: {scales: {x: {type: 'linear'}}, animation: false, hover: {mode: 'dataset'}}
+      });
+      chart.setActiveElements([{datasetIndex: 0, index: 5}]);
+      chart.data.datasets[0].data.pop();
+      chart.update();
+      const meta = chart.getDatasetMeta(0);
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.dataset.options.borderWidth).toBe(1);
+    });
   });
 
   // https://github.com/chartjs/Chart.js/issues/10882
