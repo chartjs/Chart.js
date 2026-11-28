@@ -301,6 +301,8 @@ describe('Chart.controllers.doughnut', function() {
         labels: ['label0', 'label1']
       },
       options: {
+        // Elements of hidden datasets are only updated when animations are enabled
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false
