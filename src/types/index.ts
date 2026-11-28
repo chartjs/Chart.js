@@ -1,16 +1,16 @@
 /* eslint-disable @typescript-eslint/ban-types */
-import {DeepPartial, DistributiveArray, NoInferType, UnionToIntersection} from './utils.js';
+import type {DeepPartial, DistributiveArray, NoInferType, UnionToIntersection} from './utils.js';
 
-import {TimeUnit} from '../core/core.adapters.js';
-import PointElement from '../elements/element.point.js';
-import {EasingFunction} from '../helpers/helpers.easing.js';
-import {AnimationEvent} from './animation.js';
-import {AnyObject, EmptyObject} from './basic.js';
-import {Color} from './color.js';
-import Element from '../core/core.element.js';
-import {ChartArea, Padding, Point} from './geometric.js';
-import {LayoutItem, LayoutPosition} from './layout.js';
-import {ColorsPluginOptions} from '../plugins/plugin.colors.js';
+import type {TimeUnit} from '../core/core.adapters.js';
+import type PointElement from '../elements/element.point.js';
+import type {EasingFunction} from '../helpers/helpers.easing.js';
+import type {AnimationEvent} from './animation.js';
+import type {AnyObject, EmptyObject} from './basic.js';
+import type {Color} from './color.js';
+import type Element from '../core/core.element.js';
+import type {ChartArea, Padding, Point} from './geometric.js';
+import type {LayoutItem, LayoutPosition} from './layout.js';
+import type {ColorsPluginOptions} from '../plugins/plugin.colors.js';
 
 export {EasingFunction} from '../helpers/helpers.easing.js';
 export {default as ArcElement, ArcProps} from '../elements/element.arc.js';

@@ -32,9 +32,9 @@
 
 ## 5. P5: Hand-kept declarations as TypeScript modules
 
-- [ ] 5.1 Wait for, or rebase after, the 14 pull requests on `src/types/index.d.ts` (Pieces table).
-- [ ] 5.2 Rename `src/types/*.d.ts` to `.ts` and add the 14 `import type` fixes.
-- [ ] 5.3 Remove `copyDeclarations` from `package.json`, and point the TypeDoc entries in `tsconfig.json`, `docs/.vitepress/typedoc.json` and `docs/.vuepress/config.ts` at `src/types/index.ts`.
+- [x] 5.1 Build ahead of the open pull requests on `src/types/index.d.ts` (Decision 34); a rebase after the rename carries their edits through rename detection.
+- [x] 5.2 Rename `src/types/*.d.ts` to `.ts` and add the 14 `import type` fixes.
+- [x] 5.3 Remove `copyDeclarations` from `package.json`, and point the TypeDoc entries in `tsconfig.json`, `docs/.vitepress/typedoc.json` and `docs/.vuepress/config.ts` at `src/types/index.ts`.
 - [ ] 5.4 Show that `dist/types/utils.d.ts` and the rest are still published, the report is unchanged, and P2 passes.
 
 ## 6. P6: Augmentable update modes
