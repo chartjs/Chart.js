@@ -576,9 +576,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     if (!this.navigation) {
       return;
     }
-    const {ctx, options: {align, navigation: navOpts, labels: labelOpts}} = this;
+    const {ctx, options: {navigation: navOpts}} = this;
     const navigation = this.navigation;
-    const {totalPages, navHeight} = navigation;
+    const {totalPages} = navigation;
 
     if (totalPages < 1 || (totalPages === 1 && navOpts.display === 'auto')) {
       this.navigation = undefined;
@@ -594,8 +594,26 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     const textWidth = ctx.measureText(text).width;
     ctx.restore();
 
+    this._placeNavigationControls(textWidth, font);
+
+    const {blocks, maxBlocks} = navigation;
+    const startIdx = Math.min(blocks.length - 1, page * maxBlocks);
+    const endIdx = Math.min(blocks.length - 1, startIdx + (maxBlocks - 1));
+    navigation.legendItems = totalPages > 1 ? this.legendItems.slice(blocks[startIdx].start, blocks[endIdx].end) : this.legendItems;
+  }
+
+  /**
+   * Place the previous and next buttons, with room for the page count label between them.
+   * @private
+   */
+  _placeNavigationControls(textWidth: number, font: LegendFont) {
+    const {options: {align, rtl, navigation: navOpts, labels: labelOpts}} = this;
+    const navigation = this.navigation;
+    const {navHeight} = navigation;
+    const {arrowSize} = navOpts;
+
     const padding = toPadding(navOpts.padding);
-    const navWidth = navigation.navWidth = (navOpts.arrowSize * 2) + padding.width + textWidth + font.size;
+    const navWidth = navigation.navWidth = (arrowSize * 2) + padding.width + textWidth + font.size;
 
     let left = this.left;
     let right = this.right;
@@ -606,23 +624,16 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       right = left + maxWidth;
     }
 
-    const prev = navigation.prev = {
-      x: _alignStartEnd(navOpts.align, left + padding.left, right - (navWidth - padding.left)),
-      y: (this.top || 0) + this.height - navHeight + padding.top,
-      width: navOpts.arrowSize,
-      height: navOpts.arrowSize
-    };
-    navigation.next = {
-      x: prev.x + navOpts.arrowSize + textWidth + font.size,
-      y: prev.y,
-      width: navOpts.arrowSize,
-      height: navOpts.arrowSize
-    };
+    // Place the buttons from left to right, then mirror them for
+    // right-to-left like the legend items, so that the previous button comes
+    // first in the reading direction.
+    const rtlHelper = getRtlAdapter(rtl, this.left, this.width);
+    const prevX = _alignStartEnd(navOpts.align, left + padding.left, right - (navWidth - padding.left));
+    const nextX = prevX + arrowSize + textWidth + font.size;
+    const y = (this.top || 0) + this.height - navHeight + padding.top;
 
-    const {blocks, maxBlocks} = navigation;
-    const startIdx = Math.min(blocks.length - 1, page * maxBlocks);
-    const endIdx = Math.min(blocks.length - 1, startIdx + (maxBlocks - 1));
-    navigation.legendItems = totalPages > 1 ? this.legendItems.slice(blocks[startIdx].start, blocks[endIdx].end) : this.legendItems;
+    navigation.prev = {x: rtlHelper.leftForLtr(rtlHelper.x(prevX), arrowSize), y, width: arrowSize, height: arrowSize};
+    navigation.next = {x: rtlHelper.leftForLtr(rtlHelper.x(nextX), arrowSize), y, width: arrowSize, height: arrowSize};
   }
 
   /**
@@ -1009,7 +1020,6 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
     const {arrowSize} = navOpts;
     const font = toFont(navOpts.font);
-    const halfFontSize = font.size / 2;
     const isHorizontal = this.isHorizontal();
 
     ctx.save();
@@ -1025,8 +1035,10 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       ctx.fill();
     };
 
-    // The arrows point in the direction the pages move.
-    const rotation = (isHorizontal && maxBlocks === 1) || (!isHorizontal && maxBlocks > 1) ? 90 : 0;
+    // The arrows point in the direction the pages move. When they point
+    // sideways, right-to-left turns them around with the mirrored buttons.
+    const sideways = (isHorizontal && maxBlocks === 1) || (!isHorizontal && maxBlocks > 1);
+    const rotation = sideways ? (this.options.rtl ? 270 : 90) : 0;
     const hasPrev = page > 0;
     const hasNext = page < totalPages - 1;
     const colors = [navOpts.inactiveColor, navOpts.activeColor];
@@ -1039,7 +1051,10 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     ctx.fillStyle = navOpts.color;
     ctx.font = font.string;
 
-    renderText(ctx, text, prev.x + arrowSize + halfFontSize, prev.y + (arrowSize / 2), font);
+    // The page count sits between the buttons: after the left one, which is
+    // the previous button, or the next one when mirrored for right-to-left.
+    const textX = Math.min(prev.x, next.x) + arrowSize + (font.size / 2);
+    renderText(ctx, text, textX, prev.y + (arrowSize / 2), font);
     ctx.restore();
   }
 
@@ -1168,15 +1183,19 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     }
     const {prev, next} = this.navigation;
     const {arrowSize} = this.options.navigation;
-    // Add a padding to the clickable area (30% of the arrow size)
+    // Add a padding to the clickable area (30% of the arrow size), and half
+    // of it on the side of the page count label
     const padding = arrowSize * 0.3;
+    // The previous button is on the left, or on the right when mirrored for right-to-left.
+    const prevOnLeft = prev.x <= next.x;
+    const isOnButton = (button: LegendNavigationButton, labelOnRight: boolean) =>
+      _isBetween(x, button.x - (labelOnRight ? padding : padding / 2), button.x + arrowSize + (labelOnRight ? padding / 2 : padding))
+      && _isBetween(y, button.y - padding, button.y + arrowSize + padding);
 
-    if (_isBetween(x, prev.x - padding, prev.x + arrowSize + (padding / 2))
-      && _isBetween(y, prev.y - padding, prev.y + arrowSize + padding)) {
+    if (isOnButton(prev, prevOnLeft)) {
       return -1;
     }
-    if (_isBetween(x, next.x - (padding / 2), next.x + arrowSize + padding)
-      && _isBetween(y, next.y - padding, next.y + arrowSize + padding)) {
+    if (isOnButton(next, !prevOnLeft)) {
       return 1;
     }
 

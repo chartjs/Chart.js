@@ -2809,6 +2809,7 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     maxWidth: number;
     navigation: LegendNavigationState | undefined;
+    _placeNavigationControls(textWidth: number, font: LegendFont): void;
     // (undocumented)
     position: LayoutPosition;
     // (undocumented)

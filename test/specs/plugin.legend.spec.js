@@ -3400,5 +3400,91 @@ describe('Legend block tests', function() {
         expect(chart.legend.legendItems.length).toBe(8);
       });
     });
+
+    describe('rtl', function() {
+      function createChart(position, rtl, navigation) {
+        return acquireChart({
+          type: 'doughnut',
+          data: {
+            labels: ['Label 1', 'Label 2', 'Label 3', 'Label 4', 'Label 5', 'Label 6', 'Label 7', 'Label 8', 'Label 9', 'Label 10'],
+            datasets: [{
+              data: [10, 20, 30, 40, 50, 60, 70, 80, 90, 10]
+            }]
+          },
+          options: {
+            plugins: {
+              legend: {
+                position,
+                rtl,
+                navigation: Object.assign({display: true}, navigation)
+              }
+            }
+          }
+        });
+      }
+
+      // The x of a box of the given width, mirrored inside the legend.
+      function mirrorX(legend, x, width) {
+        return legend.left + legend.right - x - width;
+      }
+
+      for (const [position, navigation] of [['top', {maxRows: 1}], ['top', {maxRows: 2}], ['right', {maxCols: 1}], ['left', {maxCols: 2}]]) {
+        it(`should mirror the navigation controls of a ${position} legend with ${JSON.stringify(navigation)}`, function() {
+          const ltr = createChart(position, false, navigation).legend;
+          const rtl = createChart(position, true, navigation).legend;
+
+          expect(rtl.navigation).toBeTruthy();
+          expect(rtl.left).toBeCloseTo(ltr.left, 3);
+          expect(rtl.right).toBeCloseTo(ltr.right, 3);
+
+          for (const button of ['prev', 'next']) {
+            const {x, y, width} = ltr.navigation[button];
+            expect(rtl.navigation[button].x, button).toBeCloseTo(mirrorX(ltr, x, width), 3);
+            expect(rtl.navigation[button].y, button).toBeCloseTo(y, 3);
+          }
+
+          // The previous button comes first in the reading direction.
+          expect(ltr.navigation.prev.x).toBeLessThan(ltr.navigation.next.x);
+          expect(rtl.navigation.prev.x).toBeGreaterThan(rtl.navigation.next.x);
+
+          // The page count is drawn between the buttons, so the gap keeps its width.
+          const ltrGap = ltr.navigation.next.x - (ltr.navigation.prev.x + ltr.navigation.prev.width);
+          const rtlGap = rtl.navigation.prev.x - (rtl.navigation.next.x + rtl.navigation.next.width);
+          expect(rtlGap).toBeCloseTo(ltrGap, 3);
+        });
+      }
+
+      it('should change pages when clicking on the mirrored navigation', async function() {
+        const chart = createChart('top', true, {maxRows: 1});
+        const center = (button) => ({
+          x: chart.legend.navigation[button].x + (chart.legend.navigation[button].width / 2),
+          y: chart.legend.navigation[button].y + (chart.legend.navigation[button].height / 2)
+        });
+
+        expect(chart.legend.navigation.page).toBe(0);
+        expect(chart.legend.navigation.totalPages).toBeGreaterThan(1);
+
+        await triggerMouseEvent(chart, 'click', center('next'));
+        expect(chart.legend.navigation.page).toBe(1);
+
+        await triggerMouseEvent(chart, 'click', center('prev'));
+        expect(chart.legend.navigation.page).toBe(0);
+      });
+
+      it('should give the outer side of the mirrored buttons the larger click area', function() {
+        const chart = createChart('top', true, {maxRows: 1});
+        const legend = chart.legend;
+        const {prev, next} = legend.navigation;
+        const padding = chart.options.plugins.legend.navigation.arrowSize * 0.3;
+        const y = prev.y + (prev.height / 2);
+
+        // The previous button is on the right: its outer side is the right one.
+        expect(legend._getNavigationDirAt(prev.x + prev.width + padding - 0.5, y)).toBe(-1);
+        expect(legend._getNavigationDirAt(prev.x - padding + 0.5, y)).toBe(0);
+        // The next button is on the left: its outer side is the left one.
+        expect(legend._getNavigationDirAt(next.x - padding + 0.5, y)).toBe(1);
+        expect(legend._getNavigationDirAt(next.x + next.width + padding - 0.5, y)).toBe(0);
+      });
+    });
   });
 });
