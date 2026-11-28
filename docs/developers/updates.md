@@ -24,7 +24,7 @@ function removeData(chart) {
 }
 ```
 
-If your dataset stores [object points](../general/data-structures.md) on a [time axis](../axes/cartesian/time.md), put the timestamp in the new point's `x` property. Use milliseconds since the Unix epoch, or, with parsing enabled, a value accepted by your date adapter. This example appends a point to the first dataset of a chart with a time x-axis and a date adapter.
+If your dataset stores [object points](../general/data-structures.md) on a [time axis](../axes/cartesian/time.md), put the timestamp in the new point's `x` property (or the key your `parsing` options name). Such a dataset does not read `chart.data.labels`: pushing a label and a plain number, as `addData` does, adds a point without an x value, which is not drawn. For the timestamp, use milliseconds since the Unix epoch, or, with parsing enabled, a value accepted by your date adapter. This example appends a point to the first dataset of a chart with a time x-axis and a date adapter.
 
 ```javascript
 function addTimePoint(chart, timestamp, value) {
