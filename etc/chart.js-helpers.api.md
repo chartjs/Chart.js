@@ -1923,6 +1923,9 @@ export function getStyle(el: HTMLElement, property: string): string;
 interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    dash: number[];
+    // (undocumented)
+    dashOffset: Scriptable<number, ScriptableScaleContext>;
     display: boolean;
     drawOnChartArea: boolean;
     drawTicks: boolean;
