@@ -1096,12 +1096,12 @@ export default class Scale extends Element {
 
       const lineWidth = optsAtIndex.lineWidth;
       const lineColor = optsAtIndex.color;
-      const borderDash = optsAtIndex.dash || [];
+      const borderDash = optsAtIndex.dash;
       const borderDashOffset = optsAtIndex.dashOffset;
 
       const tickWidth = optsAtIndex.tickWidth;
       const tickColor = optsAtIndex.tickColor;
-      const tickBorderDash = optsAtIndex.tickBorderDash || [];
+      const tickBorderDash = optsAtIndex.tickBorderDash;
       const tickBorderDashOffset = optsAtIndex.tickBorderDashOffset;
 
       lineValue = getPixelForGridLine(this, i, offset);
