@@ -1620,7 +1620,7 @@ export interface CoreInteractionOptions {
   intersect: boolean;
 
   /**
-   * Defines which directions are used in calculating distances. Defaults to 'x' for 'index' mode and 'xy' in dataset and 'nearest' modes.
+   * Defines which directions are used in calculating distances. Defaults to the chart's `indexAxis` for 'index' mode ('x' unless it is 'y') and 'xy' in dataset and 'nearest' modes.
    */
   axis: InteractionAxis;
 
