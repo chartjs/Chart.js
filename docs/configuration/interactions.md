@@ -6,7 +6,7 @@ Namespace: `options.interaction`, the global interaction configuration is at `Ch
 | ---- | ---- | ------- | -----------
 | `mode` | `string` | `'nearest'` | Sets which elements appear in the interaction. See [Interaction Modes](#modes) for details.
 | `intersect` | `boolean` | `true` | if true, the interaction mode only applies when the mouse position intersects an item on the chart.
-| `axis` | `string` | `'x'` | Can be set to `'x'`, `'y'`, `'xy'` or `'r'` to define which directions are used in calculating distances. Defaults to the chart's `indexAxis` for `'index'` mode (`'x'` unless it is `'y'`) and `'xy'` in `dataset` and `'nearest'` modes.
+| `axis` | `string` | `undefined` | Can be set to `'x'`, `'y'`, `'xy'` or `'r'` to define which directions are used in calculating distances. Defaults to the chart's `indexAxis` for `'index'` mode (`'x'` unless it is `'y'`) and `'xy'` in `dataset` and `'nearest'` modes.
 | `includeInvisible` | `boolean` | `false` | if true, the invisible points that are outside of the chart area will also be included when evaluating interactions. A bar counts as visible when any part of it is inside the chart area.
 
 By default, these options apply to both the hover and tooltip interactions. The same options can be set in the `options.hover` namespace, in which case they will only affect the hover interaction. Similarly, the options can be set in the `options.plugins.tooltip` namespace to independently configure the tooltip interactions.
@@ -149,7 +149,7 @@ const chart = new Chart(ctx, {
 
 ### index
 
-Finds item at the same index. If the `intersect` setting is true, the first intersecting item is used to determine the index in the data. If `intersect` false the nearest item along the chart's index axis is used to determine the index: the x direction, or the y direction when `indexAxis` is `'y'`.
+Finds item at the same index. If the `intersect` setting is true, the first intersecting item is used to determine the index in the data. If `intersect` false the nearest item along the chart's index axis is used to determine the index: the x direction, or the y direction when `indexAxis` is `'y'`. Index mode reads the chart's `options.indexAxis`; setting `indexAxis` only on a dataset does not change it.
 
 ```javascript
 const chart = new Chart(ctx, {
