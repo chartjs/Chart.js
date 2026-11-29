@@ -542,7 +542,7 @@ class Chart {
   }
 
   /**
-   * Drops the hidden data from the active elements before the datasets update, so
+   * Drops the hidden and removed data from the active elements before the datasets update, so
    * the update resolves their normal options. Their hover style ends without the
    * un-hover animation: the update animates them in its own mode, such as 'hide'.
    * @private
