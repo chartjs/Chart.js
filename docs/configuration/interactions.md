@@ -133,7 +133,7 @@ const chart = new Chart(ctx, {
 
 ### nearest
 
-Gets the items that are at the nearest distance to the point. The nearest item is determined based on the distance to the center of the chart item (point, bar). For a bar cut off by the chart area, for example by the `min` or `max` of its value axis, the distance is measured to the center of the part inside the chart area, and the tooltip points there. You can use the `axis` setting to define which coordinates are considered in distance calculation; it does not follow `indexAxis`, so for horizontal bars set `axis: 'y'` to measure along the rows. If `intersect` is true, this is only triggered when the mouse position intersects an item in the graph. This is very useful for combo charts where points are hidden behind bars.
+Gets the items that are at the nearest distance to the point. The nearest item is determined based on the distance to the center of the chart item (point, bar). For a bar cut off by the chart area, for example by the `min` or `max` of its value axis, the distance is measured to the center of the part inside the chart area, and the tooltip points there. You can use the `axis` setting to define which coordinates are considered in distance calculation; it does not follow `indexAxis`, so for horizontal bars set `axis: 'y'` to measure along the rows. If `intersect` is true, this is only triggered when the mouse position intersects an item in the graph. This is very useful for combo charts where points are hidden behind bars. When several bars are under the pointer with `intersect: true`, the one drawn on top is found, as set by the datasets' `order`; it is then compared with other items, such as points, by distance.
 
 ```javascript
 const chart = new Chart(ctx, {
