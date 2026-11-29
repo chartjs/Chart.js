@@ -2281,6 +2281,7 @@ describe('Chart', function() {
       chart.update();
       meta = chart.getDatasetMeta(0);
       expect(meta.type).toBe('bar');
+      expect(meta.controller).toBeInstanceOf(Chart.controllers.bar);
     });
   });
 
@@ -2576,6 +2577,107 @@ describe('Chart', function() {
       expect(metasets[1].label).toEqual('3');
       expect(metasets[2].label).toEqual('2');
       expect(metasets[3].label).toEqual('new');
+    });
+    it('should find the meta of a dataset added after the last update by its index', function() {
+      const added = [{label: '5'}, {label: '6'}];
+      chart.data.datasets.push(...added);
+      chart.setDatasetVisibility(5, false);
+      chart.update();
+      expect(chart.getDatasetMeta(4)._dataset).toBe(added[0]);
+      expect(chart.getDatasetMeta(5)._dataset).toBe(added[1]);
+      expect(chart.isDatasetVisible(4)).toBe(true);
+      expect(chart.isDatasetVisible(5)).toBe(false);
+    });
+    it('should find the meta of a dataset inserted at the front before the next update', function() {
+      const first = chart.data.datasets[0];
+      const inserted = {label: '0'};
+      chart.data.datasets.unshift(inserted);
+      chart.setDatasetVisibility(0, false);
+      chart.update();
+      expect(chart.getDatasetMeta(0)._dataset).toBe(inserted);
+      expect(chart.getDatasetMeta(1)._dataset).toBe(first);
+      expect(chart.isDatasetVisible(0)).toBe(false);
+      expect(chart.isDatasetVisible(1)).toBe(true);
+    });
+    it('should give a new meta to a dataset added back after its meta was dropped before it had a controller', function() {
+      const dataset = {label: '5'};
+      chart.data.datasets.push(dataset);
+      const dropped = chart.getDatasetMeta(4);
+      expect(dropped.controller).toBeNull();
+
+      chart.data.datasets.pop();
+      chart.update();
+      chart.data.datasets.push(dataset);
+
+      const meta = chart.getDatasetMeta(4);
+      expect(meta).not.toBe(dropped);
+      expect(chart._metasets).toContain(meta);
+      chart.update();
+    });
+    it('should find the meta of the dataset now at an index after one before it is removed', function() {
+      chart.setDatasetVisibility(0, false);
+      chart.update();
+      chart.data.datasets.shift();
+      expect(chart.isDatasetVisible(0)).toBe(true);
+      chart.update();
+      expect(chart.isDatasetVisible(0)).toBe(true);
+    });
+  });
+
+  describe('data listeners of removed datasets', function() {
+    it('should stop listening to the data of a removed dataset', function() {
+      const kept = [1, 2, 3];
+      const removed = [4, 5, 6];
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: kept}, {data: removed}]
+        }
+      });
+      expect(removed._chartjs.listeners.length).toBe(1);
+
+      chart.data.datasets.pop();
+      chart.update();
+      expect(removed._chartjs).toBeUndefined();
+      expect(kept._chartjs.listeners.length).toBe(1);
+    });
+    it('should stop listening to the data of a replaced dataset', function() {
+      const data = [1, 2, 3];
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}]
+        }
+      });
+
+      for (let i = 0; i < 3; i++) {
+        chart.data.datasets = [{data}];
+        chart.update();
+      }
+      expect(data._chartjs.listeners.length).toBe(1);
+    });
+    it('should listen again to the data of a dataset removed and added back', function() {
+      const data = [1, 2, 3];
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}, {data: [4, 5, 6]}]
+        }
+      });
+      const removedMeta = chart.getDatasetMeta(0);
+      const dataset = chart.data.datasets.shift();
+      chart.update();
+      chart.data.datasets.push(dataset);
+      chart.update();
+
+      expect(chart.getDatasetMeta(1)).not.toBe(removedMeta);
+      expect(data._chartjs.listeners.length).toBe(1);
+      data.push(4);
+      chart.update();
+      expect(chart.getDatasetMeta(1).data.length).toBe(4);
     });
   });
 
