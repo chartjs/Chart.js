@@ -153,6 +153,9 @@ class Chart {
     this._aspectRatio = this.aspectRatio;
     this._layers = [];
     this._metasets = [];
+    // The meta of each dataset object in _metasets, so that getDatasetMeta
+    // finds it without searching the array.
+    this._metasetByDataset = new Map();
     this._stacks = undefined;
     this.boxes = [];
     this.currentDevicePixelRatio = undefined;
@@ -392,31 +395,31 @@ class Chart {
     const metasets = this._metasets;
     const numData = this.data.datasets.length;
     const numMeta = metasets.length;
-    const sortedMetasetByIndex = this.data.datasets.map(currentDataset => metasets.find(currentMetaset => currentMetaset._dataset === currentDataset));
 
+    metasets.sort((a, b) => a.index - b.index);
     if (numMeta > numData) {
       for (let i = numData; i < numMeta; ++i) {
         this._destroyDatasetMeta(i);
       }
-      sortedMetasetByIndex.splice(numData, numMeta - numData);
+      metasets.splice(numData, numMeta - numData);
     }
-    this._metasets = sortedMetasetByIndex;
-    this._sortedMetasets = sortedMetasetByIndex.slice(0).sort(compare2Level('order', 'index'));
+    this._sortedMetasets = metasets.slice(0).sort(compare2Level('order', 'index'));
   }
 
   /**
-   * @private
-   */
-  _rebuildMetasets() {
+	 * @private
+	 */
+  _removeUnreferencedMetasets() {
     const {_metasets: metasets, data: {datasets}} = this;
-    const newMetasets = [];
-
-    datasets.forEach((dataset) => {
-      const matchingMetaset = metasets.find(metaset => dataset === metaset._dataset);
-      newMetasets.push(matchingMetaset);
+    if (metasets.length > datasets.length) {
+      delete this._stacks;
+    }
+    const referenced = new Set(datasets);
+    metasets.forEach((meta, index) => {
+      if (!referenced.has(meta._dataset)) {
+        this._destroyDatasetMeta(index);
+      }
     });
-
-    this._metasets = newMetasets;
   }
 
   buildOrUpdateControllers() {
@@ -424,12 +427,11 @@ class Chart {
     const datasets = this.data.datasets;
     let i, ilen;
 
-    this._rebuildMetasets();
+    this._removeUnreferencedMetasets();
 
     for (i = 0, ilen = datasets.length; i < ilen; i++) {
       const dataset = datasets[i];
       let meta = this.getDatasetMeta(i);
-
       const type = dataset.type || this.config.type;
 
       if (meta.type && meta.type !== type) {
@@ -905,8 +907,8 @@ class Chart {
 
   getDatasetMeta(datasetIndex) {
     const dataset = this.data.datasets[datasetIndex];
-    const metasets = this._metasets;
-    let meta = metasets[datasetIndex];
+    let meta = this._metasetByDataset.get(dataset);
+
     if (!meta) {
       meta = {
         type: null,
@@ -922,7 +924,8 @@ class Chart {
         _parsed: [],
         _sorted: false
       };
-      metasets[datasetIndex] = meta;
+      this._metasets.push(meta);
+      this._metasetByDataset.set(dataset, meta);
     }
 
     return meta;
@@ -994,8 +997,11 @@ class Chart {
 	 */
   _destroyDatasetMeta(datasetIndex) {
     const meta = this._metasets[datasetIndex];
-    if (meta && meta.controller) {
-      meta.controller._destroy();
+    if (meta) {
+      if (meta.controller) {
+        meta.controller._destroy();
+      }
+      this._metasetByDataset.delete(meta._dataset);
     }
     delete this._metasets[datasetIndex];
   }
