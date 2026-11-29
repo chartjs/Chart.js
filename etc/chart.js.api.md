@@ -409,20 +409,7 @@ export interface BarControllerDatasetOptions extends ControllerDatasetOptions, S
 }
 
 // @public
-interface BarCustom {
-    // (undocumented)
-    barEnd: number;
-    // (undocumented)
-    barStart: number;
-    // (undocumented)
-    end: number;
-    // (undocumented)
-    max: number;
-    // (undocumented)
-    min: number;
-    // (undocumented)
-    start: number;
-}
+type BarCustom = NonNullable<BarParsedData['_custom']>;
 
 // @public (undocumented)
 export interface BarElement<T extends BarProps = BarProps, O extends BarOptions = BarOptions> extends Element_2<T, O>, VisualElement {

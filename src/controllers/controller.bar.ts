@@ -3,7 +3,7 @@ import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
-import type {CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
+import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
 import type BarElement from '../elements/element.bar.js';
 import type Chart from '../core/core.controller.js';
 
@@ -23,14 +23,7 @@ export type BarScale = Scale<CartesianScaleOptions> & {
 /**
  * The parsed ends of a floating bar.
  */
-export interface BarCustom {
-  barStart: number;
-  barEnd: number;
-  start: number;
-  end: number;
-  min: number;
-  max: number;
-}
+export type BarCustom = NonNullable<BarParsedData['_custom']>;
 
 /**
  * One stack of `updateStacks`: the value of each dataset by its index, the last visible
@@ -81,15 +74,12 @@ interface BarProperties {
   y: number;
   height: number;
   width: number;
-  options?: AnyBarOptions;
+  options?: BarEdgeOptions;
   borderSkipped?: {[edge: string]: boolean};
   inflateAmount?: number;
 }
 
-interface AnyBarOptions {
-  borderSkipped: string | boolean;
-  inflateAmount: number | 'auto';
-}
+type BarEdgeOptions = Pick<BarOptions, 'borderSkipped' | 'inflateAmount'>;
 
 function getAllScaleValues(scale: BarScale, type: string): number[] {
   if (!scale._cache.$bar) {
@@ -335,8 +325,8 @@ function borderProps(properties: BarProperties) {
   return {start, end, reverse, top, bottom};
 }
 
-function setBorderSkipped(properties: BarProperties, options: AnyBarOptions, stack: BarStack | undefined, index: number) {
-  let edge = options.borderSkipped;
+function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number) {
+  let edge: string | boolean = options.borderSkipped;
   const res: {[edge: string]: boolean} = {};
 
   if (!edge) {
@@ -385,7 +375,7 @@ function startEnd(v: string, start: string, end: string) {
   return v === 'start' ? start : v === 'end' ? end : v;
 }
 
-function setInflateAmount(properties: BarProperties, {inflateAmount}: AnyBarOptions, ratio: number) {
+function setInflateAmount(properties: BarProperties, {inflateAmount}: BarEdgeOptions, ratio: number) {
   properties.inflateAmount = inflateAmount === 'auto'
     ? ratio === 1 ? 0.33 : 0
     : inflateAmount;
