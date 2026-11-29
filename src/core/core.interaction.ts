@@ -219,7 +219,7 @@ function getNearestCartesianItems(
   let items: InteractionItem[] = [];
   const distanceMetric = getDistanceMetricForAxis(axis);
   let minDistance = Number.POSITIVE_INFINITY;
-  let topBar: InteractionItem | null = null;
+  let topBar: {element: InteractionElement, datasetIndex: number, index: number} | null = null;
   let topBarDistance = 0;
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
@@ -278,7 +278,7 @@ function getNearestCartesianItems(
 
   evaluateInteractionItems(chart, axis, position, evaluationFunc);
   if (topBar) {
-    addItem(topBarDistance, topBar.element as InteractionElement, topBar.datasetIndex, topBar.index);
+    addItem(topBarDistance, topBar.element, topBar.datasetIndex, topBar.index);
   }
   return items;
 }

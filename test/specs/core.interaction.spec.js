@@ -854,6 +854,7 @@ describe('Core.Interaction', function() {
       it('keeps the nearest centre for a bar element subclass with its own geometry', function() {
         class OwnGeometryElement extends Chart.BarElement {
           static id = 'ownGeometryTop';
+          // Only calls super on purpose: the guard compares the method's identity, as FinancialElement's override does
           getCenterPoint(useFinalPosition) {
             return super.getCenterPoint(useFinalPosition);
           }
