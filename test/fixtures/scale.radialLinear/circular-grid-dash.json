@@ -9,10 +9,9 @@
       "scales": {
         "r": {
           "grid": {
+            "circular": true,
             "color": "rgba(0, 0, 255, 0.5)",
-            "lineWidth": 1
-          },
-          "border": {
+            "lineWidth": 1,
             "dash": [4, 2],
             "dashOffset": 2
           },
