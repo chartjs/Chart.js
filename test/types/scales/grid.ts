@@ -36,6 +36,7 @@ const dashedChart = new Chart('test', {
         }
       },
       y: { grid: { dash: [4, 2], dashOffset: 2 } },
+      y2: { grid: { dash: [4, 2], dashOffset: [5, 6, 7, 8] } },
       // @ts-expect-error grid.dash is not indexable: one dash pattern, not one per line
       y1: { grid: { dash: [[4, 2], [2, 2]] } }
     }

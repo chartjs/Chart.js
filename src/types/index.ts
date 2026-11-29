@@ -3054,10 +3054,15 @@ export interface BorderOptions {
    */
   display: boolean
   /**
+   * Length and spacing of dashes on the border line. A function is called once
+   * per draw with the scale's context, which has no `tick` and no `index`; to
+   * dash each grid line differently, use `GridLineOptions.dash`.
    * @default []
    */
   dash: Scriptable<number[], ScriptableScaleContext>;
   /**
+   * Offset of the dashes on the border line. A function is called once per draw
+   * with the scale's context, which has no `tick` and no `index`.
    * @default 0
    */
   dashOffset: Scriptable<number, ScriptableScaleContext>;
@@ -3068,13 +3073,16 @@ export interface BorderOptions {
 
 export interface GridLineOptions {
   /**
+   * Length and spacing of dashes on the grid lines. A function is called for
+   * each grid line, with the tick's context.
    * @default []
    */
   dash: Scriptable<number[], ScriptableScaleContext>;
   /**
+   * Offset of the dashes on the grid lines. An array gives one offset per grid line.
    * @default 0
    */
-  dashOffset: Scriptable<number, ScriptableScaleContext>;
+  dashOffset: ScriptableAndArray<number, ScriptableScaleContext>;
   /**
    * @default true
    */
