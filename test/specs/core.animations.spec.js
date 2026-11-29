@@ -99,10 +99,13 @@ describe('Chart.animations', function() {
   });
 
   describe('nested properties', function() {
-    // Moves every animation running on `target` to `fraction` of its duration.
+    // Moves every animation running on `target` to `fraction` of its duration,
+    // as the animator does: it drops the animations that are no longer active.
     function tickTo(target, fraction) {
       for (const animation of Object.values(target.$animations)) {
-        animation.tick(animation._start + animation._duration * fraction);
+        if (animation.active()) {
+          animation.tick(animation._start + animation._duration * fraction);
+        }
       }
     }
 
@@ -350,6 +353,85 @@ describe('Chart.animations', function() {
       expect(target.level).toBe(level);
     });
 
+    it('should animate the whole property when it is configured beside one of its paths', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level', 'level.value'], type: 'number', easing: 'linear', duration: 500}});
+      const target = {level: 0};
+
+      expect(anims.update(target, {level: 100})).toBe(true);
+      tickTo(target, 0.5);
+      expect(target.level).toBeCloseTo(50, 0);
+      tickTo(target, 1);
+      expect(target.level).toBe(100);
+    });
+
+    it('should animate a path when the whole property becomes an object', function() {
+      // The animation of the whole property stops at the time of the next update
+      vi.useFakeTimers({toFake: ['Date']});
+      try {
+        const anims = new Chart.Animations({}, {value: {properties: ['level', 'level.value'], type: 'number', easing: 'linear', duration: 500}});
+        const target = {level: 0};
+
+        vi.setSystemTime(1000);
+        anims.update(target, {level: 100});
+        const whole = target.$animations.level;
+        vi.setSystemTime(1250);
+
+        expect(anims.update(target, {level: {value: 200}})).toBe(true);
+        expect(whole.active()).toBe(false);
+        expect(target.level).toEqual({value: 50});
+        tickTo(target, 1);
+        expect(target.level).toEqual({value: 200});
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should start the paths from the previous number of the whole property', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.a', 'level.b'], type: 'number', easing: 'linear', duration: 500}});
+      const target = {level: 10};
+
+      expect(anims.update(target, {level: {a: 20, b: 30}})).toBe(true);
+      expect(target.level).toEqual({a: 10, b: 10});
+      tickTo(target, 0.5);
+      expect(target.level.a).toBeCloseTo(15);
+      expect(target.level.b).toBeCloseTo(20);
+      tickTo(target, 1);
+      expect(target.level).toEqual({a: 20, b: 30});
+    });
+
+    it('should start a deeper path from the previous number of an inner object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.inner.value'], type: 'number', duration: 500}});
+      const target = {level: {inner: 10}};
+
+      anims.update(target, {level: {inner: {value: 20}}});
+      expect(target.level.inner.value).toBe(10);
+    });
+
+    it('should start a deeper path from the previous number of the whole property', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.inner.value'], type: 'number', duration: 500}});
+      const target = {level: 10};
+
+      anims.update(target, {level: {inner: {value: 20}}});
+      expect(target.level.inner.value).toBe(10);
+    });
+
+    it('should not start a path from a previous value that is not a number', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {level: 'x'};
+
+      anims.update(target, {level: {value: 20}});
+      expect(target.level.value).toBe(20);
+    });
+
+    it('should not animate a path that stops at a missing inner object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['a.b.c.value'], type: 'number', duration: 500}});
+      const target = {a: {b: {c: {value: 0}}}};
+      const a = {};
+
+      expect(anims.update(target, {a})).toBeUndefined();
+      expect(target.a).toBe(a);
+    });
+
     it('should assign shared options only after the inner animations complete', async function() {
       const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
       const target = {options: {level: {value: 0}}};
@@ -408,6 +490,33 @@ describe('Chart.animations', function() {
       expect(chart.data.datasets[0].borderRadius).toEqual({topLeft: 20, topRight: 10});
       expect(bar.options.borderRadius.topRight).toBe(10);
       expect(bar.options.borderRadius.bottomRight).toBe(4);
+      expect(bar.options.borderRadius.topLeft).toBeGreaterThan(0);
+      expect(bar.options.borderRadius.topLeft).toBeLessThan(20);
+
+      Chart.animator._update(Date.now() + 1000);
+      expect(bar.options.borderRadius.topLeft).toBe(20);
+    });
+
+    it('should animate a corner of a bar whose border radius was a number', function() {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {
+          animation: {duration: 500},
+          animations: {
+            corner: {properties: ['borderRadius.topLeft'], type: 'number'},
+            numbers: false,
+            colors: false
+          }
+        }
+      });
+      chart.stop();
+      const bar = chart.getDatasetMeta(0).data[0];
+      expect(bar.options.borderRadius).toBe(0);
+
+      chart.data.datasets[0].borderRadius = {topLeft: 20};
+      chart.update();
+      Chart.animator._update(Date.now() + 250);
       expect(bar.options.borderRadius.topLeft).toBeGreaterThan(0);
       expect(bar.options.borderRadius.topLeft).toBeLessThan(20);
 

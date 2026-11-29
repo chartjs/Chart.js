@@ -84,6 +84,14 @@ export default class Animation {
     }
   }
 
+  /**
+   * Moves the animation to `target`, which takes the place of the object it animated.
+   * @internal
+   */
+  retarget(target: AnyObject): void {
+    this._target = target;
+  }
+
   cancel(): void {
     if (this._active) {
       // update current evaluated value, for smoother animations

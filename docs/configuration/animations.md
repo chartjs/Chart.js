@@ -183,7 +183,7 @@ options: {
 }
 ```
 
-The other properties of the inner object change to their new values at once. A key that has a dot in it is written with `\.`, as in `'my\\.key.size'` in JavaScript.
+The other properties of the inner object change to their new values at once. When the previous value was a number, as `borderRadius: 0` is for every corner, the path starts from that number. When the new value is not an object, the property changes as a whole, animated if its own name is in `properties` too (`['borderRadius', 'borderRadius.topLeft']`). A key that has a dot in it is written with `\.`, as in `'my\\.key.size'` in JavaScript.
 
 ## transitions
 

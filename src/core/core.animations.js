@@ -1,7 +1,7 @@
 import animator from './core.animator.js';
 import Animation from './core.animation.js';
 import defaults from './core.defaults.js';
-import {isArray, isFunction, isObject, _splitKey} from '../helpers/helpers.core.js';
+import {isArray, isFinite, isFunction, isObject, _splitKey} from '../helpers/helpers.core.js';
 import {_descriptors} from '../helpers/helpers.config.js';
 
 export default class Animations {
@@ -89,7 +89,7 @@ export default class Animations {
         continue;
       }
       const value = values[prop];
-      const items = paths.size > 0 && paths.get(prop);
+      const items = paths.get(prop);
       if (items) {
         animatePaths(animatedProps, running, target, prop, value, items, date, animations);
       } else {
@@ -221,6 +221,22 @@ function innerObject(root, path) {
 }
 
 /**
+ * The value of `key` at `path` in the previous `root`. A number on the way stands for every
+ * property under it, as `borderRadius: 4` does for each corner.
+ * @returns {*} - undefined when the path does not lead to a value
+ */
+function previousValue(root, path, key) {
+  let obj = root;
+  for (let i = 1; i < path.length && isObject(obj); i++) {
+    obj = obj[path[i]];
+  }
+  if (isFinite(obj)) {
+    return obj;
+  }
+  return isObject(obj) ? obj[key] : undefined;
+}
+
+/**
  * Copies the own keys of `obj`, also those an options resolver reads from its other scopes.
  */
 function copyObject(obj) {
@@ -299,25 +315,31 @@ function animatedPaths(animatedProps, running, value, items) {
 function animatePaths(animatedProps, running, target, root, value, items, date, animations) {
   const animated = animatedPaths(animatedProps, running, value, items);
   if (!animated.length) {
-    target[root] = value;
+    // No path applies: `root` updates as a whole, animated when it is configured itself
+    animateProperty(animatedProps.get(root), running, root, target, root, value, date, animations);
     return;
   }
 
+  const rootAnimation = running[root];
+  if (rootAnimation) {
+    // The paths take over from an animation of the whole property, at its current value
+    rootAnimation.cancel();
+  }
   const previous = target[root];
   const copy = target[root] = copyObject(value);
   for (const item of animated) {
     const obj = ownInnerObject(copy, value, item.path);
     const key = item.key;
     const to = obj[key];
-    const old = innerObject(previous, item.path);
-    if (old && old[key] !== undefined) {
+    const from = previousValue(previous, item.path, key);
+    if (from !== undefined) {
       // Start from the current value, which a running animation writes into the previous copy
-      obj[key] = old[key];
+      obj[key] = from;
     }
     const animation = running[item.prop];
     if (animation && animation.active()) {
       // The running animation goes on in the new copy
-      animation._target = obj;
+      animation.retarget(obj);
     }
     animateProperty(animatedProps.get(item.prop), running, item.prop, obj, key, to, date, animations);
   }
@@ -331,7 +353,7 @@ function awaitAll(animations, properties, paths) {
     if (anim && anim.active()) {
       running.push(anim.wait());
     }
-    const items = paths.size > 0 && paths.get(keys[i]);
+    const items = paths.get(keys[i]);
     if (items) {
       for (const item of items) {
         const pathAnim = animations[item.prop];

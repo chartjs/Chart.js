@@ -76,6 +76,8 @@ class Animation_4 {
     }[];
     // @internal (undocumented)
     _prop: string;
+    // @internal
+    retarget(target: AnyObject): void;
     // @internal (undocumented)
     _start: number;
     // @internal (undocumented)
