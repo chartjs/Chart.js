@@ -99,8 +99,8 @@ Built after P5 and before P6; the number was added after the design's pull reque
 
 ## 18. P18: The bar drawn on top wins
 
-- [ ] 18.1 Interaction specs: the #11646 input (fails on master); two scatter datasets with equal points still return both items.
-- [ ] 18.2 With `intersect: true`, when several bars contain the pointer, pick the one drawn on top (bars only: design D12). Release-note line. The pull request says `Closes #11646`.
+- [x] 18.1 Interaction specs: the #11646 input (fails on master); two scatter datasets with equal points still return both items.
+- [x] 18.2 With `intersect: true`, when several bars contain the pointer, pick the one drawn on top (bars only: design D12). Release-note line. The pull request says `Closes #11646`.
 
 ## 19. P19: minBarThickness (adopts #11898)
 
