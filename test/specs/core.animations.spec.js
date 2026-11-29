@@ -148,6 +148,21 @@ describe('Chart.animations', function() {
       expect(target.level1.level2.value).toBe(100);
     });
 
+    it('should animate several properties of the same inner object two levels deep', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level1.level2.a', 'level1.level2.b'], type: 'number', duration: 500}});
+      const target = {level1: {level2: {a: 0, b: 0}}};
+
+      anims.update(target, {level1: {level2: {a: 100, b: 100}}});
+
+      tickTo(target, 0.5);
+      expect(target.level1.level2.a).toBeGreaterThan(0);
+      expect(target.level1.level2.a).toBeLessThan(100);
+      expect(target.level1.level2.b).toBeGreaterThan(0);
+      expect(target.level1.level2.b).toBeLessThan(100);
+      tickTo(target, 1);
+      expect(target.level1.level2).toEqual({a: 100, b: 100});
+    });
+
     it('should animate a property of an inner object of the options', function() {
       const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
       const target = {options: {level: {value: 0}}};
@@ -178,6 +193,226 @@ describe('Chart.animations', function() {
     it('should not take a path with an empty part', function() {
       const anims = new Chart.Animations({}, {value: {properties: ['.value', 'value.', 'value..end'], type: 'number'}});
       expect(anims._pathProperties.size).toBe(0);
+    });
+
+    it('should not take a key with an escaped dot for a path', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level\\.value'], type: 'number'}});
+      expect(anims._pathProperties.size).toBe(0);
+    });
+
+    it('should unescape the dots in the parts of a path', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['my\\.level.value'], type: 'number', duration: 500}});
+      const target = {'my.level': {value: 0}};
+
+      expect(anims.update(target, {'my.level': {value: 100}})).toBe(true);
+      tickTo(target, 1);
+      expect(target['my.level'].value).toBe(100);
+    });
+
+    it('should still animate a key that has a dot in it', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {'level.value': 0};
+
+      expect(anims.update(target, {'level.value': 100})).toBe(true);
+      tickTo(target, 1);
+      expect(target['level.value']).toBe(100);
+    });
+
+    it('should not register a path twice when configured again', function() {
+      const config = {value: {properties: ['level.value'], type: 'number', duration: 500}};
+      const anims = new Chart.Animations({}, config);
+      anims.configure(config);
+      expect(anims._pathProperties.get('level').length).toBe(1);
+    });
+
+    it('should update the properties of the inner object that are not animated', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {level: {value: 0, name: 'a'}};
+
+      expect(anims.update(target, {level: {value: 100, name: 'b'}})).toBe(true);
+
+      expect(target.level.name).toBe('b');
+      tickTo(target, 1);
+      expect(target.level).toEqual({value: 100, name: 'b'});
+    });
+
+    it('should assign the new value when the inner object is not an object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {level: 0};
+
+      expect(anims.update(target, {level: 100})).toBeUndefined();
+      expect(target.level).toBe(100);
+    });
+
+    it('should assign the new inner object when the target has none', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {};
+      const level = {value: 100};
+
+      anims.update(target, {level});
+      tickTo(target, 1);
+      expect(target.level).toEqual({value: 100});
+    });
+
+    it('should start from the new value when the inner object had none', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {level: {}};
+
+      anims.update(target, {level: {value: 100}});
+      expect(target.level.value).toBe(100);
+    });
+
+    it('should assign the new inner object when its property is not animated', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 0}});
+      const target = {level: {value: 0}};
+      const level = {value: 100};
+
+      expect(anims.update(target, {level})).toBeUndefined();
+      expect(target.level).toBe(level);
+    });
+
+    it('should not write into the old or the new inner object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.inner.value'], type: 'number', duration: 500}});
+      const oldInner = Object.freeze({value: 0});
+      const oldLevel = Object.freeze({inner: oldInner});
+      const newInner = Object.freeze({value: 100});
+      const newLevel = Object.freeze({inner: newInner});
+      const target = {level: oldLevel};
+
+      expect(anims.update(target, {level: newLevel})).toBe(true);
+      tickTo(target, 0.5);
+
+      expect(target.level.inner.value).toBeGreaterThan(0);
+      expect(target.level.inner.value).toBeLessThan(100);
+      expect(oldInner.value).toBe(0);
+      expect(newInner.value).toBe(100);
+      tickTo(target, 1);
+      expect(target.level.inner.value).toBe(100);
+    });
+
+    it('should carry a running animation over to the next inner object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', easing: 'linear', duration: 500}});
+      const target = {level: {value: 0, name: 'a'}};
+
+      anims.update(target, {level: {value: 100, name: 'b'}});
+      tickTo(target, 0.5);
+      const halfway = target.level.value;
+      expect(halfway).toBeCloseTo(50, 0);
+
+      expect(anims.update(target, {level: {value: 200, name: 'c'}})).toBeUndefined();
+      expect(target.level.name).toBe('c');
+      expect(target.level.value).toBe(halfway);
+      tickTo(target, 0.5);
+      expect(target.level.value).toBeGreaterThan(halfway);
+      expect(target.level.value).toBeLessThan(200);
+      tickTo(target, 1);
+      expect(target.level).toEqual({value: 200, name: 'c'});
+    });
+
+    it('should keep a running animation going when the next update does not animate it', function() {
+      const properties = ['level.value'];
+      const animated = new Chart.Animations({}, {value: {properties, type: 'number', easing: 'linear', duration: 500}});
+      const direct = new Chart.Animations({}, {value: {properties, type: 'number', duration: 0}});
+      const target = {level: {value: 0}};
+
+      animated.update(target, {level: {value: 100}});
+      tickTo(target, 0.5);
+      const halfway = target.level.value;
+
+      direct.update(target, {level: {value: 200}});
+      expect(target.level.value).toBe(halfway);
+      tickTo(target, 1);
+      expect(target.level.value).toBe(200);
+    });
+
+    it('should cancel the running animation when the inner object is replaced by a value', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {level: {value: 0}};
+
+      anims.update(target, {level: {value: 100}});
+      const animation = target.$animations['level.value'];
+      anims.update(target, {level: 5});
+
+      expect(animation.active()).toBe(false);
+      expect(target.level).toBe(5);
+    });
+
+    it('should cancel the running animation when the path is gone from the inner object', function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.inner.value'], type: 'number', duration: 500}});
+      const target = {level: {inner: {value: 0}}};
+      const level = {};
+
+      anims.update(target, {level: {inner: {value: 100}}});
+      const animation = target.$animations['level.inner.value'];
+      anims.update(target, {level});
+
+      expect(animation.active()).toBe(false);
+      expect(target.level).toBe(level);
+    });
+
+    it('should assign shared options only after the inner animations complete', async function() {
+      const anims = new Chart.Animations({}, {value: {properties: ['level.value'], type: 'number', duration: 500}});
+      const target = {options: {level: {value: 0}}};
+      const sharedOpts = {level: {value: 100}, $shared: true};
+
+      // runs the promise callbacks that are waiting
+      const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+      expect(anims.update(target, {options: sharedOpts})).toBe(true);
+      await settle();
+      expect(target.options).not.toBe(sharedOpts);
+
+      tickTo(target.options, 1);
+      await settle();
+      expect(target.options).toBe(sharedOpts);
+    });
+
+    it('should assign shared options when the inner animations have completed before', async function() {
+      const properties = ['level.value'];
+      const animated = new Chart.Animations({}, {value: {properties, type: 'number', duration: 500}});
+      const direct = new Chart.Animations({}, {value: {properties, type: 'number', duration: 0}});
+      const target = {options: {level: {value: 0}}};
+      const sharedOpts = {level: {value: 100}, $shared: true};
+
+      animated.update(target, {options: {level: {value: 100}}});
+      tickTo(target.options, 1);
+      direct.update(target, {options: sharedOpts});
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(target.options).toBe(sharedOpts);
+    });
+
+    it('should not write the animated values into the dataset options of a chart', function() {
+      const radius = {topLeft: 0, topRight: 0};
+      const chart = acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1], borderRadius: radius}]},
+        options: {
+          elements: {bar: {borderRadius: {bottomRight: 4}}},
+          animation: {duration: 500},
+          animations: {
+            corner: {properties: ['borderRadius.topLeft'], type: 'number'},
+            numbers: false,
+            colors: false
+          }
+        }
+      });
+      chart.stop();
+      const bar = chart.getDatasetMeta(0).data[0];
+
+      chart.data.datasets[0].borderRadius = {topLeft: 20, topRight: 10};
+      chart.update();
+      Chart.animator._update(Date.now() + 250);
+
+      expect(radius).toEqual({topLeft: 0, topRight: 0});
+      expect(chart.data.datasets[0].borderRadius).toEqual({topLeft: 20, topRight: 10});
+      expect(bar.options.borderRadius.topRight).toBe(10);
+      expect(bar.options.borderRadius.bottomRight).toBe(4);
+      expect(bar.options.borderRadius.topLeft).toBeGreaterThan(0);
+      expect(bar.options.borderRadius.topLeft).toBeLessThan(20);
+
+      Chart.animator._update(Date.now() + 1000);
+      expect(bar.options.borderRadius.topLeft).toBe(20);
     });
   });
 
