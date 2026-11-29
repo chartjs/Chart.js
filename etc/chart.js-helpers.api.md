@@ -709,6 +709,8 @@ class Chart_2 {
     // (undocumented)
     _listeners: {};
     // (undocumented)
+    _metasetByDataset: Map<any, any>;
+    // (undocumented)
     _metasets: any[];
     // (undocumented)
     _minPadding: number;
