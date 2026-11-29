@@ -2599,6 +2599,21 @@ describe('Chart', function() {
       expect(chart.isDatasetVisible(0)).toBe(false);
       expect(chart.isDatasetVisible(1)).toBe(true);
     });
+    it('should give a new meta to a dataset added back after its meta was dropped before it had a controller', function() {
+      const dataset = {label: '5'};
+      chart.data.datasets.push(dataset);
+      const dropped = chart.getDatasetMeta(4);
+      expect(dropped.controller).toBeNull();
+
+      chart.data.datasets.pop();
+      chart.update();
+      chart.data.datasets.push(dataset);
+
+      const meta = chart.getDatasetMeta(4);
+      expect(meta).not.toBe(dropped);
+      expect(chart._metasets).toContain(meta);
+      chart.update();
+    });
     it('should find the meta of the dataset now at an index after one before it is removed', function() {
       chart.setDatasetVisibility(0, false);
       chart.update();
