@@ -57,8 +57,7 @@
     "scripts": {
         "api-report": "concurrently -P -m 1 -n chart.js,helpers \"api-extractor run {@}\" \"api-extractor run -c api-extractor.helpers.json {@}\" --",
         "autobuild": "rollup -c -w",
-        "copyDeclarations": "node -e \"fs.cpSync('./src/types/', './dist/types/', {recursive:true})\"",
-        "emitDeclarations": "tsc --emitDeclarationOnly && pnpm copyDeclarations",
+        "emitDeclarations": "tsc --emitDeclarationOnly",
         "build": "rollup -c && pnpm emitDeclarations",
         "dev": "vitest --project unit --project chromium",
         "dev:ff": "vitest --project unit --project firefox",

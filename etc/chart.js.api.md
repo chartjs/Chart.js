@@ -107,10 +107,10 @@ export { AnimationEvent_2 as AnimationEvent }
 
 // @public (undocumented)
 export type AnimationOptions<TType extends ChartType> = {
-    animation: false | AnimationSpec<TType> & {
+    animation: false | (AnimationSpec<TType> & {
         onProgress?: (this: Chart, event: AnimationEvent_2) => void;
         onComplete?: (this: Chart, event: AnimationEvent_2) => void;
-    };
+    });
     animations: AnimationsSpec<TType>;
     transitions: TransitionsSpec<TType>;
 };
@@ -128,25 +128,20 @@ export class Animations {
 export type AnimationSpec<TType extends ChartType> = {
     duration?: Scriptable<number, ScriptableContext<TType>>;
     easing?: Scriptable<EasingFunction, ScriptableContext<TType>>;
-
     delay?: Scriptable<number, ScriptableContext<TType>>;
-
     loop?: Scriptable<boolean, ScriptableContext<TType>>;
-}
+};
 
 // @public (undocumented)
 export type AnimationsSpec<TType extends ChartType> = {
-    [name: string]: false | AnimationSpec<TType> & {
+    [name: string]: false | (AnimationSpec<TType> & {
         properties: string[];
-
         type: 'color' | 'number' | 'boolean';
-
         fn: <T>(from: T, to: T, factor: number) => T;
-
         from: Scriptable<Color | number | boolean, ScriptableContext<TType>>;
         to: Scriptable<Color | number | boolean, ScriptableContext<TType>>;
-    }
-}
+    });
+};
 
 // @public (undocumented)
 export class Animator {
@@ -280,23 +275,14 @@ export interface ArcHoverOptions extends CommonHoverOptions {
 // @public (undocumented)
 export interface ArcOptions extends CommonElementOptions {
     borderAlign: 'center' | 'inner';
-
     borderDash: number[];
-
     borderDashOffset: number;
-
     borderJoinStyle: CanvasLineJoin;
-
     borderRadius: number | ArcBorderRadius;
-
     circular: boolean;
-
     offset: number;
-
     selfJoin: boolean;
-
     spacing: number;
-
     spacingMode: ArcSpacingMode;
 }
 
@@ -320,18 +306,14 @@ export type ArcSpacingMode = 'proportional' | 'angular' | 'parallel';
 // @public (undocumented)
 export interface BackdropOptions {
     color: Scriptable<Color, ScriptableScaleContext>;
-
     height: number;
-
     left: number;
-
     top: number;
-
     width: number;
 }
 
 // @public (undocumented)
-export type BarController = DatasetController
+export type BarController = DatasetController;
 
 // @public (undocumented)
 export const BarController: ChartComponent & {
@@ -364,11 +346,7 @@ export interface BarControllerChartOptions {
 }
 
 // @public (undocumented)
-export interface BarControllerDatasetOptions
-extends ControllerDatasetOptions,
-ScriptableAndArrayOptions<BarOptions, ScriptableContext<'bar'>>,
-ScriptableAndArrayOptions<CommonHoverOptions, ScriptableContext<'bar'>>,
-AnimationOptions<'bar'> {
+export interface BarControllerDatasetOptions extends ControllerDatasetOptions, ScriptableAndArrayOptions<BarOptions, ScriptableContext<'bar'>>, ScriptableAndArrayOptions<CommonHoverOptions, ScriptableContext<'bar'>>, AnimationOptions<'bar'> {
     barPercentage: number;
     barThickness: number | 'flex';
     categoryPercentage: number;
@@ -382,10 +360,8 @@ AnimationOptions<'bar'> {
 }
 
 // @public (undocumented)
-export interface BarElement<
-T extends BarProps = BarProps,
-O extends BarOptions = BarOptions
-> extends Element_2<T, O>, VisualElement {}
+export interface BarElement<T extends BarProps = BarProps, O extends BarOptions = BarOptions> extends Element_2<T, O>, VisualElement {
+}
 
 // @public (undocumented)
 export const BarElement: ChartComponent & {
@@ -450,19 +426,19 @@ export interface BarHoverOptions extends CommonHoverOptions {
 // @public (undocumented)
 export interface BarOptions extends Omit<CommonElementOptions, 'borderWidth'> {
     base: number;
-
     borderRadius: number | BorderRadius;
-
     borderSkipped: 'start' | 'end' | 'left' | 'right' | 'bottom' | 'top' | 'middle' | boolean;
-
-    borderWidth: number | { top?: number, right?: number, bottom?: number, left?: number };
-
+    borderWidth: number | {
+        top?: number;
+        right?: number;
+        bottom?: number;
+        left?: number;
+    };
     inflateAmount: number | 'auto';
 }
 
 // @public (undocumented)
 export interface BarParsedData extends CartesianParsedData {
-    // Only specified if floating bars are show
     // (undocumented)
     _custom?: {
         barStart: number;
@@ -471,7 +447,7 @@ export interface BarParsedData extends CartesianParsedData {
         end: number;
         min: number;
         max: number;
-    }
+    };
 }
 
 // @public (undocumented)
@@ -508,15 +484,15 @@ interface BaseDecimationOptions {
 
 // @public (undocumented)
 export class BasePlatform {
-    acquireContext(
-    canvas: HTMLCanvasElement,
-    options?: CanvasRenderingContext2DSettings
-    ): CanvasRenderingContext2D | null;
+    acquireContext(canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D | null;
     addEventListener(chart: Chart, type: string, listener: (e: ChartEvent) => void): void;
     // (undocumented)
     getDevicePixelRatio(): number;
     // (undocumented)
-    getMaximumSize(canvas: HTMLCanvasElement, width?: number, height?: number, aspectRatio?: number): { width: number, height: number };
+    getMaximumSize(canvas: HTMLCanvasElement, width?: number, height?: number, aspectRatio?: number): {
+        width: number;
+        height: number;
+    };
     // (undocumented)
     isAttached(canvas: HTMLCanvasElement): boolean;
     releaseContext(context: CanvasRenderingContext2D): boolean;
@@ -542,7 +518,8 @@ class BasePlatform_2 {
 }
 
 // @public (undocumented)
-export class BasicPlatform extends BasePlatform {}
+export class BasicPlatform extends BasePlatform {
+}
 
 // @public
 class BasicPlatform_2 extends BasePlatform_2 {
@@ -559,7 +536,7 @@ export interface BorderOptions {
     dash: Scriptable<number[], ScriptableScaleContext>;
     // (undocumented)
     dashOffset: Scriptable<number, ScriptableScaleContext>;
-    display: boolean
+    display: boolean;
     // (undocumented)
     width: number;
     // (undocumented)
@@ -579,7 +556,7 @@ export interface BorderRadius {
 }
 
 // @public (undocumented)
-export type BubbleController = DatasetController
+export type BubbleController = DatasetController;
 
 // @public (undocumented)
 export const BubbleController: ChartComponent & {
@@ -607,10 +584,7 @@ class BubbleController_2 extends DatasetController_2 {
 }
 
 // @public (undocumented)
-export interface BubbleControllerDatasetOptions
-extends ControllerDatasetOptions,
-ScriptableAndArrayOptions<PointOptions, ScriptableContext<'bubble'>>,
-ScriptableAndArrayOptions<PointHoverOptions, ScriptableContext<'bubble'>> {
+export interface BubbleControllerDatasetOptions extends ControllerDatasetOptions, ScriptableAndArrayOptions<PointOptions, ScriptableContext<'bubble'>>, ScriptableAndArrayOptions<PointHoverOptions, ScriptableContext<'bubble'>> {
     xAxisID: string;
     yAxisID: string;
 }
@@ -622,7 +596,6 @@ export interface BubbleDataPoint extends Point {
 
 // @public (undocumented)
 export interface BubbleParsedData extends CartesianParsedData {
-    // The bubble radius value
     // (undocumented)
     _custom: number;
 }
@@ -635,46 +608,33 @@ export interface CanvasFontSpec extends FontSpec {
 
 // @public (undocumented)
 export interface CartesianParsedData extends Point {
-    // Only specified when stacked bars are enabled
     // (undocumented)
     _stacks?: {
-        // Key is the stack ID which is generally the axis ID
         [key: string]: {
-            // Inner key is the datasetIndex
             [key: number]: number;
-        }
-    }
+        };
+    };
 }
 
 // @public (undocumented)
 export interface CartesianScaleOptions extends CoreScaleOptions {
     axis: 'x' | 'y' | 'r';
-
     // (undocumented)
     border: BorderOptions;
-
     bounds: 'ticks' | 'data';
-
     // (undocumented)
     grid: Partial<GridLineOptions>;
-
     max: number;
-
     min: number;
-
     offset: boolean;
-
-    position: 'left' | 'top' | 'right' | 'bottom' | 'center' | { [scale: string]: number };
-
+    position: 'left' | 'top' | 'right' | 'bottom' | 'center' | {
+        [scale: string]: number;
+    };
     stack?: string;
-
     stacked?: boolean | 'single';
-
     stackWeight?: number;
-
     // (undocumented)
     ticks: CartesianTickOptions;
-
     title: {
         display: boolean;
         align: Align;
@@ -721,22 +681,18 @@ export type CartesianTickOptions = TickOptions & {
     align: Align | 'inner';
     autoSkip: boolean;
     autoSkipPadding: number;
-
     crossAlign: 'near' | 'center' | 'far';
-
     includeBounds: boolean;
-
     labelOffset: number;
-
     minRotation: number;
     maxRotation: number;
     mirror: boolean;
     padding: number;
     maxTicksLimit: number;
-}
+};
 
 // @public (undocumented)
-export type CategoryScale<O extends CategoryScaleOptions = CategoryScaleOptions> = Scale<O>
+export type CategoryScale<O extends CategoryScaleOptions = CategoryScaleOptions> = Scale<O>;
 
 // @public (undocumented)
 export const CategoryScale: ChartComponent & {
@@ -781,11 +737,7 @@ export type CategoryScaleOptions = Omit<CartesianScaleOptions, 'min' | 'max'> & 
 };
 
 // @public (undocumented)
-export class Chart<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>,
-TLabel = unknown
-> {
+export class Chart<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>, TLabel = unknown> {
     constructor(item: ChartItem, config: ChartConfiguration<TType, TData, TLabel> | ChartConfigurationCustomTypesPerDataset<TType, TData, TLabel>);
     // (undocumented)
     readonly aspectRatio: number;
@@ -826,7 +778,10 @@ TLabel = unknown
     // (undocumented)
     static getChart(key: string | CanvasRenderingContext2D | HTMLCanvasElement): Chart | undefined;
     // (undocumented)
-    getContext(): { chart: Chart, type: string };
+    getContext(): {
+        chart: Chart;
+        type: string;
+    };
     // (undocumented)
     getDatasetMeta(datasetIndex: number): ChartMeta;
     // (undocumented)
@@ -844,7 +799,9 @@ TLabel = unknown
     // (undocumented)
     readonly id: string;
     // (undocumented)
-    static readonly instances: { [key: string]: Chart };
+    static readonly instances: {
+        [key: string]: Chart;
+    };
     // (undocumented)
     isDatasetVisible(datasetIndex: number): boolean;
     // (undocumented)
@@ -872,7 +829,9 @@ TLabel = unknown
     // (undocumented)
     resize(width?: number, height?: number): void;
     // (undocumented)
-    readonly scales: { [key: string]: Scale };
+    readonly scales: {
+        [key: string]: Scale;
+    };
     // (undocumented)
     setActiveElements(active: ActiveDataPoint[]): void;
     // (undocumented)
@@ -892,7 +851,9 @@ TLabel = unknown
     // (undocumented)
     static unregister(...items: ChartComponentLike[]): void;
     // (undocumented)
-    update(mode?: UpdateMode | ((ctx: { datasetIndex: number }) => UpdateMode)): void;
+    update(mode?: UpdateMode | ((ctx: {
+        datasetIndex: number;
+    }) => UpdateMode)): void;
     // (undocumented)
     updateHoverStyle(items: InteractionItem[], mode: 'dataset', enabled: boolean): void;
     // (undocumented)
@@ -1105,7 +1066,9 @@ export interface ChartComponent {
     // (undocumented)
     beforeUnregister?(): void;
     // (undocumented)
-    defaultRoutes?: { [property: string]: string };
+    defaultRoutes?: {
+        [property: string]: string;
+    };
     // (undocumented)
     defaults?: AnyObject;
     // (undocumented)
@@ -1113,14 +1076,12 @@ export interface ChartComponent {
 }
 
 // @public (undocumented)
-export type ChartComponentLike = ChartComponent | ChartComponent[] | { [key: string]: ChartComponent } | Plugin_2 | Plugin_2[];
+export type ChartComponentLike = ChartComponent | ChartComponent[] | {
+    [key: string]: ChartComponent;
+} | Plugin_2 | Plugin_2[];
 
 // @public (undocumented)
-export interface ChartConfiguration<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>,
-TLabel = unknown
-> {
+export interface ChartConfiguration<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>, TLabel = unknown> {
     // (undocumented)
     data: ChartData<TType, TData, TLabel>;
     // (undocumented)
@@ -1134,11 +1095,7 @@ TLabel = unknown
 }
 
 // @public (undocumented)
-export interface ChartConfigurationCustomTypesPerDataset<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>,
-TLabel = unknown
-> {
+export interface ChartConfigurationCustomTypesPerDataset<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>, TLabel = unknown> {
     // (undocumented)
     data: ChartDataCustomTypesPerDataset<TType, TData, TLabel>;
     // (undocumented)
@@ -1148,11 +1105,7 @@ TLabel = unknown
 }
 
 // @public
-export interface ChartData<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>,
-TLabel = unknown
-> {
+export interface ChartData<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>, TLabel = unknown> {
     // (undocumented)
     datasets: ChartDataset<TType, TData>[];
     // (undocumented)
@@ -1164,11 +1117,7 @@ TLabel = unknown
 }
 
 // @public (undocumented)
-export interface ChartDataCustomTypesPerDataset<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>,
-TLabel = unknown
-> {
+export interface ChartDataCustomTypesPerDataset<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>, TLabel = unknown> {
     // (undocumented)
     datasets: ChartDatasetCustomTypesPerDataset<TType, TData>[];
     // (undocumented)
@@ -1180,24 +1129,18 @@ TLabel = unknown
 }
 
 // @public (undocumented)
-export type ChartDataset<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>
-> = DeepPartial<
-    { [key in ChartType]: { type: key } & ChartTypeRegistry[key]['datasetOptions'] }[TType]
-> & DeepPartial<
-PluginDatasetOptionsByType<TType>
-> & ChartDatasetProperties<TType, TData>;
+export type ChartDataset<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>> = DeepPartial<{
+    [key in ChartType]: {
+        type: key;
+    } & ChartTypeRegistry[key]['datasetOptions'];
+}[TType]> & DeepPartial<PluginDatasetOptionsByType<TType>> & ChartDatasetProperties<TType, TData>;
 
 // @public (undocumented)
-export type ChartDatasetCustomTypesPerDataset<
-TType extends ChartType = ChartType,
-TData = DefaultDataPoint<TType>
-> = DeepPartial<
-    { [key in ChartType]: { type: key } & ChartTypeRegistry[key]['datasetOptions'] }[TType]
-> & DeepPartial<
-PluginDatasetOptionsByType<TType>
-> & ChartDatasetPropertiesCustomTypesPerDataset<TType, TData>;
+export type ChartDatasetCustomTypesPerDataset<TType extends ChartType = ChartType, TData = DefaultDataPoint<TType>> = DeepPartial<{
+    [key in ChartType]: {
+        type: key;
+    } & ChartTypeRegistry[key]['datasetOptions'];
+}[TType]> & DeepPartial<PluginDatasetOptionsByType<TType>> & ChartDatasetPropertiesCustomTypesPerDataset<TType, TData>;
 
 // @public (undocumented)
 export interface ChartDatasetProperties<TType extends ChartType, TData> {
@@ -1220,19 +1163,7 @@ export interface ChartEvent {
     // (undocumented)
     native: Event | null;
     // (undocumented)
-    type:
-    | 'contextmenu'
-    | 'mouseenter'
-    | 'mousedown'
-    | 'mousemove'
-    | 'mouseup'
-    | 'mouseout'
-    | 'click'
-    | 'dblclick'
-    | 'keydown'
-    | 'keypress'
-    | 'keyup'
-    | 'resize';
+    type: 'contextmenu' | 'mouseenter' | 'mousedown' | 'mousemove' | 'mouseup' | 'mouseout' | 'click' | 'dblclick' | 'keydown' | 'keypress' | 'keyup' | 'resize';
     // (undocumented)
     x: number | null;
     // (undocumented)
@@ -1243,21 +1174,14 @@ export interface ChartEvent {
 type ChartEvent_2 = ChartEvent;
 
 // @public (undocumented)
-export type ChartItem =
-| string
-| CanvasRenderingContext2D
-| HTMLCanvasElement
-| { canvas: HTMLCanvasElement }
-| ArrayLike<CanvasRenderingContext2D | HTMLCanvasElement>;
+export type ChartItem = string | CanvasRenderingContext2D | HTMLCanvasElement | {
+    canvas: HTMLCanvasElement;
+} | ArrayLike<CanvasRenderingContext2D | HTMLCanvasElement>;
 
 // @public (undocumented)
-export type ChartMeta<
-TType extends ChartType = ChartType,
-TElement extends Element_2 = Element_2,
-TDatasetElement extends Element_2 = Element_2,
-> = DeepPartial<
-    { [key in ChartType]: ChartTypeRegistry[key]['metaExtensions'] }[TType]
-> & ChartMetaCommon<TElement, TDatasetElement>;
+export type ChartMeta<TType extends ChartType = ChartType, TElement extends Element_2 = Element_2, TDatasetElement extends Element_2 = Element_2> = DeepPartial<{
+    [key in ChartType]: ChartTypeRegistry[key]['metaExtensions'];
+}[TType]> & ChartMetaCommon<TElement, TDatasetElement>;
 
 // @public (undocumented)
 interface ChartMetaClip {
@@ -1328,17 +1252,7 @@ interface ChartMetaCommon<TElement extends Element_2 = Element_2, TDatasetElemen
 }
 
 // @public (undocumented)
-export type ChartOptions<TType extends ChartType = ChartType> = Exclude<
-DeepPartial<
-CoreChartOptions<TType> &
-ElementChartOptions<TType> &
-PluginChartOptions<TType> &
-DatasetChartOptions<TType> &
-ScaleChartOptions<TType> &
-ChartTypeRegistry[TType]['chartOptions']
->,
-DeepPartial<unknown[]>
->;
+export type ChartOptions<TType extends ChartType = ChartType> = Exclude<DeepPartial<CoreChartOptions<TType> & ElementChartOptions<TType> & PluginChartOptions<TType> & DatasetChartOptions<TType> & ScaleChartOptions<TType> & ChartTypeRegistry[TType]['chartOptions']>, DeepPartial<unknown[]>>;
 
 // @public (undocumented)
 export type ChartType = keyof ChartTypeRegistry;
@@ -1351,7 +1265,7 @@ export interface ChartTypeRegistry {
         datasetOptions: BarControllerDatasetOptions;
         defaultDataPoint: number | [number, number] | null;
         metaExtensions: {};
-        parsedDataType: BarParsedData,
+        parsedDataType: BarParsedData;
         scales: keyof CartesianScaleTypeRegistry;
     };
     // (undocumented)
@@ -1545,58 +1459,39 @@ export { controllers }
 
 // @public (undocumented)
 export interface CoreChartOptions<TType extends ChartType> extends ParsingOptions, AnimationOptions<TType> {
-
     aspectRatio: number;
-
     backgroundColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
-
     borderColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
-
     clip: number | ChartArea | false;
-
     color: Scriptable<Color, ScriptableContext<TType>>;
-
     // (undocumented)
     datasets: {
-        [key in ChartType]: ChartTypeRegistry[key]['datasetOptions']
-    }
-
+        [key in ChartType]: ChartTypeRegistry[key]['datasetOptions'];
+    };
     devicePixelRatio: number;
-
-    events: (keyof HTMLElementEventMap)[]
-
+    events: (keyof HTMLElementEventMap)[];
     font: Partial<FontSpec>;
-
     // (undocumented)
     hover: CoreInteractionOptions;
-
     hoverBackgroundColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
-
     hoverBorderColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
-
     indexAxis: 'x' | 'y';
-
     // (undocumented)
     interaction: CoreInteractionOptions;
-
     // (undocumented)
     layout: Partial<{
         autoPadding: boolean;
         padding: Scriptable<Padding, ScriptableContext<TType>>;
     }>;
-
     locale: string;
-
     maintainAspectRatio: boolean;
-
     onClick(event: ChartEvent, elements: ActiveElement[], chart: Chart): void;
-
     onHover(event: ChartEvent, elements: ActiveElement[], chart: Chart): void;
-
-    onResize(chart: Chart, size: { width: number; height: number }): void;
-
+    onResize(chart: Chart, size: {
+        width: number;
+        height: number;
+    }): void;
     resizeDelay: number;
-
     responsive: boolean;
 }
 
@@ -1644,127 +1539,88 @@ export type DatasetChartOptions<TType extends ChartType = ChartType> = {
 };
 
 // @public (undocumented)
-export class DatasetController<
-TType extends ChartType = ChartType,
-TElement extends Element_2 = Element_2,
-TDatasetElement extends Element_2 = Element_2,
-TParsedData = ParsedDataType<TType>,
-> {
+export class DatasetController<TType extends ChartType = ChartType, TElement extends Element_2 = Element_2, TDatasetElement extends Element_2 = Element_2, TParsedData = ParsedDataType<TType>> {
     constructor(chart: Chart, datasetIndex: number);
-
     // (undocumented)
     addElements(): void;
-
     // (undocumented)
     protected applyStack(scale: Scale, parsed: unknown[]): number;
-
     // (undocumented)
     buildOrUpdateElements(resetNewElements?: boolean): void;
-
     // (undocumented)
     readonly _cachedMeta: ChartMeta<TType, TElement, TDatasetElement>;
-
     // (undocumented)
     readonly chart: Chart;
-
     // (undocumented)
     configure(): void;
-
     // (undocumented)
     draw(): void;
-
     // (undocumented)
     enableOptionSharing: boolean;
-
     // (undocumented)
     getAllParsedValues(scale: Scale): number[];
-
     // (undocumented)
     getDataset(): ChartDataset;
-
     // (undocumented)
-    protected getLabelAndValue(index: number): { label: string; value: string };
-
+    protected getLabelAndValue(index: number): {
+        label: string;
+        value: string;
+    };
     // (undocumented)
     protected getMaxOverflow(): boolean | number;
-
     // (undocumented)
     getMeta(): ChartMeta<TType, TElement, TDatasetElement>;
-
     // (undocumented)
-    protected getMinMax(scale: Scale, canStack?: boolean): { min: number; max: number };
-
+    protected getMinMax(scale: Scale, canStack?: boolean): {
+        min: number;
+        max: number;
+    };
     // (undocumented)
     protected getParsed(index: number): TParsedData;
-
     // (undocumented)
     getScaleForId(scaleID: string): Scale | undefined;
-
     protected getSharedOptions(options: AnyObject): undefined | AnyObject;
-
     // (undocumented)
     getStyle(index: number, active: boolean): AnyObject;
-
     protected includeOptions(mode: UpdateMode, sharedOptions: AnyObject): boolean;
-
     // (undocumented)
     readonly index: number;
-
     // (undocumented)
     initialize(): void;
-
     // (undocumented)
     linkScales(): void;
-
     // (undocumented)
     parse(start: number, count: number): void;
-
     // (undocumented)
     protected parseArrayData(meta: ChartMeta<TType, TElement, TDatasetElement>, data: AnyObject[], start: number, count: number): AnyObject[];
-
     // (undocumented)
     protected parseObjectData(meta: ChartMeta<TType, TElement, TDatasetElement>, data: AnyObject[], start: number, count: number): AnyObject[];
-
     // (undocumented)
     protected parsePrimitiveData(meta: ChartMeta<TType, TElement, TDatasetElement>, data: AnyObject[], start: number, count: number): AnyObject[];
-
     // (undocumented)
     removeHoverStyle(element: TElement, datasetIndex: number, index: number): void;
-
     // (undocumented)
     reset(): void;
-
     // (undocumented)
     protected resolveDataElementOptions(index: number, mode: UpdateMode): AnyObject;
-
     // (undocumented)
     protected resolveDatasetElementOptions(mode: UpdateMode): AnyObject;
-
     // (undocumented)
     setHoverStyle(element: TElement, datasetIndex: number, index: number): void;
-
     // (undocumented)
     supportsDecimation: boolean;
-
     // (undocumented)
     update(mode: UpdateMode): void;
-
     protected updateElement(element: TElement | TDatasetElement, index: number | undefined, properties: AnyObject, mode: UpdateMode): void;
-
     // (undocumented)
     updateElements(elements: TElement[], start: number, count: number, mode: UpdateMode): void;
-
     // (undocumented)
     updateIndex(datasetIndex: number): void;
-
     // (undocumented)
-    protected updateRangeFromParsed(
-    range: { min: number; max: number },
-    scale: Scale,
-    parsed: unknown[],
-    stack: boolean | string
-    ): void;
-
+    protected updateRangeFromParsed(range: {
+        min: number;
+        max: number;
+    }, scale: Scale, parsed: unknown[], stack: boolean | string): void;
     protected updateSharedOptions(sharedOptions: AnyObject, mode: UpdateMode, newOptions: AnyObject): void;
 }
 
@@ -1927,28 +1783,24 @@ export const Decimation: Plugin_2;
 // @public (undocumented)
 export const enum DecimationAlgorithm {
     // (undocumented)
-    lttb = 'lttb',
+    lttb = "lttb",
     // (undocumented)
-    minmax = 'min-max',
+    minmax = "min-max"
 }
 
 // @public (undocumented)
 export type DecimationOptions = LttbDecimationOptions | MinMaxDecimationOptions;
 
 // @public (undocumented)
-type DeepPartial<T> = T extends Function
-? T
-: T extends Array<infer U>
-? _DeepPartialArray<U>
-: T extends object
-? _DeepPartialObject<T>
-: T | undefined;
+type DeepPartial<T> = T extends Function ? T : T extends Array<infer U> ? _DeepPartialArray<U> : T extends object ? _DeepPartialObject<T> : T | undefined;
 
 // @public (undocumented)
-type _DeepPartialArray<T> = Array<DeepPartial<T>>
+type _DeepPartialArray<T> = Array<DeepPartial<T>>;
 
 // @public (undocumented)
-type _DeepPartialObject<T> = { [P in keyof T]?: DeepPartial<T[P]> };
+type _DeepPartialObject<T> = {
+    [P in keyof T]?: DeepPartial<T[P]>;
+};
 
 // @public (undocumented)
 namespace _default {
@@ -2258,7 +2110,6 @@ export type DefaultDataPoint<TType extends ChartType> = DistributiveArray<ChartT
 
 // @public (undocumented)
 export interface Defaults extends CoreChartOptions<ChartType>, ElementChartOptions<ChartType>, PluginChartOptions<ChartType> {
-
     // (undocumented)
     describe(scope: string, values: AnyObject): AnyObject;
     // (undocumented)
@@ -2361,10 +2212,11 @@ class Defaults_2 {
 export function _detectPlatform(canvas: any): typeof BasicPlatform_2 | typeof DomPlatform_2;
 
 // @public (undocumented)
-type DistributiveArray<T> = [T] extends [unknown] ? Array<T> : never
+type DistributiveArray<T> = [T] extends [unknown] ? Array<T> : never;
 
 // @public (undocumented)
-export class DomPlatform extends BasePlatform {}
+export class DomPlatform extends BasePlatform {
+}
 
 // @public
 class DomPlatform_2 extends BasePlatform_2 {
@@ -2375,7 +2227,6 @@ class DomPlatform_2 extends BasePlatform_2 {
 // @public (undocumented)
 export interface DoughnutAnimationOptions extends AnimationSpec<'doughnut'> {
     animateRotate: boolean;
-
     animateScale: boolean;
 }
 
@@ -2445,39 +2296,22 @@ class DoughnutController_2 extends DatasetController_2 {
 export interface DoughnutControllerChartOptions {
     // (undocumented)
     animation: false | DoughnutAnimationOptions;
-
     circumference: number;
-
     cutout: Scriptable<number | string, ScriptableContext<'doughnut'>>;
-
     offset: number | number[];
-
     radius: Scriptable<number | string, ScriptableContext<'doughnut'>>;
-
     rotation: number;
-
     spacing: number;
-
     spacingMode: ArcSpacingMode;
 }
 
 // @public (undocumented)
-export interface DoughnutControllerDatasetOptions
-extends ControllerDatasetOptions,
-ScriptableAndArrayOptions<ArcOptions, ScriptableContext<'doughnut'>>,
-ScriptableAndArrayOptions<ArcHoverOptions, ScriptableContext<'doughnut'>>,
-AnimationOptions<'doughnut'> {
-
+export interface DoughnutControllerDatasetOptions extends ControllerDatasetOptions, ScriptableAndArrayOptions<ArcOptions, ScriptableContext<'doughnut'>>, ScriptableAndArrayOptions<ArcHoverOptions, ScriptableContext<'doughnut'>>, AnimationOptions<'doughnut'> {
     circumference: number;
-
     offset: number | number[];
-
     rotation: number;
-
     spacing: number;
-
     spacingMode: ArcSpacingMode;
-
     weight: number;
 }
 
@@ -2556,7 +2390,7 @@ export { Element_2 as Element }
 
 // @public (undocumented)
 export type ElementChartOptions<TType extends ChartType = ChartType> = {
-    elements: ElementOptionsByType<TType>
+    elements: ElementOptionsByType<TType>;
 };
 
 // @public (undocumented)
@@ -2585,12 +2419,14 @@ export { elements }
 type EmptyObject = Record<string, never>;
 
 // @public (undocumented)
-export interface ExtendedPlugin<
-TType extends ChartType,
-O = AnyObject,
-Model = TooltipModel<TType>> {
-    afterTooltipDraw?(chart: Chart, args: { tooltip: Model }, options: O): void;
-    beforeTooltipDraw?(chart: Chart, args: { tooltip: Model, cancelable: true }, options: O): boolean | void;
+export interface ExtendedPlugin<TType extends ChartType, O = AnyObject, Model = TooltipModel<TType>> {
+    afterTooltipDraw?(chart: Chart, args: {
+        tooltip: Model;
+    }, options: O): void;
+    beforeTooltipDraw?(chart: Chart, args: {
+        tooltip: Model;
+        cancelable: true;
+    }, options: O): boolean | void;
 }
 
 // @public (undocumented)
@@ -2610,7 +2446,9 @@ export interface FillerOptions {
 }
 
 // @public (undocumented)
-export type FillTarget = number | string | { value: number } | 'start' | 'end' | 'origin' | 'stack' | 'shape' | boolean;
+export type FillTarget = number | string | {
+    value: number;
+} | 'start' | 'end' | 'origin' | 'stack' | 'shape' | boolean;
 
 // @public (undocumented)
 type filterCallback = (value: {
@@ -2659,14 +2497,7 @@ type IChartComponent = {
 // @public (undocumented)
 export const Interaction: {
     modes: InteractionModeMap;
-
-    evaluateInteractionItems(
-    chart: Chart,
-    axis: InteractionAxis,
-    position: Point,
-    handler: (element: Element_2 & VisualElement, datasetIndex: number, index: number) => void,
-    intersect?: boolean
-    ): InteractionItem[];
+    evaluateInteractionItems(chart: Chart, axis: InteractionAxis, position: Point, handler: (element: Element_2 & VisualElement, datasetIndex: number, index: number) => void, intersect?: boolean): InteractionItem[];
 };
 
 // @public (undocumented)
@@ -2686,25 +2517,15 @@ export interface InteractionItem {
 export type InteractionMode = keyof InteractionModeMap;
 
 // @public (undocumented)
-export type InteractionModeFunction = (
-chart: Chart,
-e: ChartEvent,
-options: InteractionOptions,
-useFinalPosition?: boolean
-) => InteractionItem[];
+export type InteractionModeFunction = (chart: Chart, e: ChartEvent, options: InteractionOptions, useFinalPosition?: boolean) => InteractionItem[];
 
 // @public (undocumented)
 export interface InteractionModeMap {
     dataset: InteractionModeFunction;
-
     index: InteractionModeFunction;
-
     nearest: InteractionModeFunction;
-
     point: InteractionModeFunction;
-
     x: InteractionModeFunction;
-
     y: InteractionModeFunction;
 }
 
@@ -2749,20 +2570,19 @@ export interface LayoutItem {
 }
 
 // @public (undocumented)
-export type LayoutPosition = 'left' | 'top' | 'right' | 'bottom' | 'center' | 'chartArea' | {[scaleId: string]: number};
+export type LayoutPosition = 'left' | 'top' | 'right' | 'bottom' | 'center' | 'chartArea' | {
+    [scaleId: string]: number;
+};
 
 // @public (undocumented)
 export const layouts: {
     addBox(chart: Chart, item: LayoutItem): void;
-
     removeBox(chart: Chart, layoutItem: LayoutItem): void;
-
-    configure(
-    chart: Chart,
-    item: LayoutItem,
-    options: { fullSize?: number; position?: LayoutPosition; weight?: number }
-    ): void;
-
+    configure(chart: Chart, item: LayoutItem, options: {
+        fullSize?: number;
+        position?: LayoutPosition;
+        weight?: number;
+    }): void;
     update(chart: Chart, width: number, height: number): void;
 };
 
@@ -2910,35 +2730,20 @@ interface LegendHitBox {
 // @public (undocumented)
 export interface LegendItem {
     borderRadius?: number | BorderRadius;
-
     datasetIndex?: number;
-
     fillStyle?: Color;
-
     fontColor?: Color;
-
     hidden?: boolean;
-
-    index?: number
-
+    index?: number;
     lineCap?: CanvasLineCap;
-
     lineDash?: number[];
-
     lineDashOffset?: number;
-
     lineJoin?: CanvasLineJoin;
-
     lineWidth?: number;
-
     pointStyle?: PointStyle;
-
     rotation?: number;
-
     strokeStyle?: Color;
-
     text: string;
-
     textAlign?: TextAlign;
 }
 
@@ -2970,19 +2775,12 @@ export interface LegendOptions<TType extends ChartType> {
         padding: number;
         pointStyleWidth: number;
         generateLabels(chart: Chart): LegendItem[];
-
         filter(item: LegendItem, data: ChartData): boolean;
-
         sort(a: LegendItem, b: LegendItem, data: ChartData): number;
-
         pointStyle: PointStyle;
-
         textAlign?: TextAlign;
-
         usePointStyle: boolean;
-
         useBorderRadius: boolean;
-
         borderRadius: number;
     };
     maxHeight: number;
@@ -3028,7 +2826,7 @@ interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onC
 }
 
 // @public (undocumented)
-export type LinearScale<O extends LinearScaleOptions = LinearScaleOptions> = Scale<O>
+export type LinearScale<O extends LinearScaleOptions = LinearScaleOptions> = Scale<O>;
 
 // @public (undocumented)
 export const LinearScale: ChartComponent & {
@@ -3069,25 +2867,20 @@ class LinearScaleBase extends Scale_2 {
 
 // @public (undocumented)
 export type LinearScaleOptions = CartesianScaleOptions & {
-
     beginAtZero: boolean;
     suggestedMin?: number;
     suggestedMax?: number;
     grace?: string | number;
-
     ticks: {
         format: Intl.NumberFormatOptions;
-
         precision: number;
-
         stepSize: number;
-
         count: number;
     };
 };
 
 // @public (undocumented)
-export type LineController = DatasetController
+export type LineController = DatasetController;
 
 // @public (undocumented)
 export const LineController: ChartComponent & {
@@ -3113,15 +2906,7 @@ export interface LineControllerChartOptions {
 }
 
 // @public (undocumented)
-export interface LineControllerDatasetOptions
-extends ControllerDatasetOptions,
-ScriptableAndArrayOptions<PointPrefixedOptions, ScriptableContext<'line'>>,
-ScriptableAndArrayOptions<PointPrefixedHoverOptions, ScriptableContext<'line'>>,
-ScriptableOptions<Omit<LineOptions, keyof CommonElementOptions>, ScriptableContext<'line'>>,
-ScriptableAndArrayOptions<CommonElementOptions, ScriptableContext<'line'>>,
-ScriptableOptions<Omit<LineHoverOptions, keyof CommonHoverOptions>, ScriptableContext<'line'>>,
-ScriptableAndArrayOptions<CommonHoverOptions, ScriptableContext<'line'>>,
-AnimationOptions<'line'> {
+export interface LineControllerDatasetOptions extends ControllerDatasetOptions, ScriptableAndArrayOptions<PointPrefixedOptions, ScriptableContext<'line'>>, ScriptableAndArrayOptions<PointPrefixedHoverOptions, ScriptableContext<'line'>>, ScriptableOptions<Omit<LineOptions, keyof CommonElementOptions>, ScriptableContext<'line'>>, ScriptableAndArrayOptions<CommonElementOptions, ScriptableContext<'line'>>, ScriptableOptions<Omit<LineHoverOptions, keyof CommonHoverOptions>, ScriptableContext<'line'>>, ScriptableAndArrayOptions<CommonHoverOptions, ScriptableContext<'line'>>, AnimationOptions<'line'> {
     // (undocumented)
     showLine: boolean;
     spanGaps: boolean | number;
@@ -3130,9 +2915,7 @@ AnimationOptions<'line'> {
 }
 
 // @public (undocumented)
-export interface LineElement<T extends LineProps = LineProps, O extends LineOptions = LineOptions>
-extends Element_2<T, O>,
-VisualElement {
+export interface LineElement<T extends LineProps = LineProps, O extends LineOptions = LineOptions> extends Element_2<T, O>, VisualElement {
     // (undocumented)
     first(): Point | false;
     // (undocumented)
@@ -3237,13 +3020,13 @@ export interface LineOptions extends CommonElementOptions {
     fill: FillTarget | ComplexFillTarget;
     // (undocumented)
     segment: {
-        backgroundColor: Scriptable<Color|undefined, ScriptableLineSegmentContext>,
-        borderColor: Scriptable<Color|undefined, ScriptableLineSegmentContext>,
-        borderCapStyle: Scriptable<CanvasLineCap|undefined, ScriptableLineSegmentContext>;
-        borderDash: Scriptable<number[]|undefined, ScriptableLineSegmentContext>;
-        borderDashOffset: Scriptable<number|undefined, ScriptableLineSegmentContext>;
-        borderJoinStyle: Scriptable<CanvasLineJoin|undefined, ScriptableLineSegmentContext>;
-        borderWidth: Scriptable<number|undefined, ScriptableLineSegmentContext>;
+        backgroundColor: Scriptable<Color | undefined, ScriptableLineSegmentContext>;
+        borderColor: Scriptable<Color | undefined, ScriptableLineSegmentContext>;
+        borderCapStyle: Scriptable<CanvasLineCap | undefined, ScriptableLineSegmentContext>;
+        borderDash: Scriptable<number[] | undefined, ScriptableLineSegmentContext>;
+        borderDashOffset: Scriptable<number | undefined, ScriptableLineSegmentContext>;
+        borderJoinStyle: Scriptable<CanvasLineJoin | undefined, ScriptableLineSegmentContext>;
+        borderWidth: Scriptable<number | undefined, ScriptableLineSegmentContext>;
     };
     spanGaps: boolean | number;
     stepped: 'before' | 'after' | 'middle' | boolean;
@@ -3253,11 +3036,11 @@ export interface LineOptions extends CommonElementOptions {
 // @public (undocumented)
 export interface LineProps {
     // (undocumented)
-    points: Point[]
+    points: Point[];
 }
 
 // @public (undocumented)
-export type LogarithmicScale<O extends LogarithmicScaleOptions = LogarithmicScaleOptions> = Scale<O>
+export type LogarithmicScale<O extends LogarithmicScaleOptions = LogarithmicScaleOptions> = Scale<O>;
 
 // @public (undocumented)
 export const LogarithmicScale: ChartComponent & {
@@ -3293,7 +3076,6 @@ class LogarithmicScale_2 extends Scale_2 {
 export type LogarithmicScaleOptions = CartesianScaleOptions & {
     suggestedMin?: number;
     suggestedMax?: number;
-
     ticks: {
         format: Intl.NumberFormatOptions;
     };
@@ -3318,14 +3100,8 @@ type NoInferType<T> = [T][T extends any ? 0 : never];
 
 // @public (undocumented)
 export type Overrides = {
-    [key in ChartType]:
-    CoreChartOptions<key> &
-    ElementChartOptions<key> &
-    PluginChartOptions<key> &
-    DatasetChartOptions<ChartType> &
-    ScaleChartOptions<key> &
-    ChartTypeRegistry[key]['chartOptions'];
-}
+    [key in ChartType]: CoreChartOptions<key> & ElementChartOptions<key> & PluginChartOptions<key> & DatasetChartOptions<ChartType> & ScaleChartOptions<key> & ChartTypeRegistry[key]['chartOptions'];
+};
 
 // @public (undocumented)
 type Padding = Partial<TRBL> | number | Point;
@@ -3336,19 +3112,16 @@ export type ParsedDataType<TType extends ChartType = ChartType> = ChartTypeRegis
 // @public (undocumented)
 export interface ParsingOptions {
     normalized: boolean;
-
-    parsing:
-        {
+    parsing: {
         [key: string]: string;
-    }
-    | false;
+    } | false;
 }
 
 // @public (undocumented)
 export type PieAnimationOptions = DoughnutAnimationOptions;
 
 // @public (undocumented)
-export type PieController = DoughnutController
+export type PieController = DoughnutController;
 
 // @public (undocumented)
 export const PieController: ChartComponent & {
@@ -3374,77 +3147,101 @@ export type PieMetaExtensions = DoughnutMetaExtensions;
 
 // @public (undocumented)
 interface Plugin_2<TType extends ChartType = ChartType, O = AnyObject> extends ExtendedPlugin<TType, O> {
-    afterBuildTicks?(chart: Chart<TType>, args: { scale: Scale }, options: O): void;
-
-    afterDataLimits?(chart: Chart<TType>, args: { scale: Scale }, options: O): void;
-
-    afterDatasetDraw?(chart: Chart<TType>, args: { index: number; meta: ChartMeta }, options: O): void;
-
+    afterBuildTicks?(chart: Chart<TType>, args: {
+        scale: Scale;
+    }, options: O): void;
+    afterDataLimits?(chart: Chart<TType>, args: {
+        scale: Scale;
+    }, options: O): void;
+    afterDatasetDraw?(chart: Chart<TType>, args: {
+        index: number;
+        meta: ChartMeta;
+    }, options: O): void;
     afterDatasetsDraw?(chart: Chart<TType>, args: EmptyObject, options: O, cancelable: false): void;
-
-    afterDatasetsUpdate?(chart: Chart<TType>, args: { mode: UpdateMode, cancelable: true }, options: O): void;
-
-    afterDatasetUpdate?(chart: Chart<TType>, args: { index: number; meta: ChartMeta, mode: UpdateMode, cancelable: false }, options: O): void;
-
+    afterDatasetsUpdate?(chart: Chart<TType>, args: {
+        mode: UpdateMode;
+        cancelable: true;
+    }, options: O): void;
+    afterDatasetUpdate?(chart: Chart<TType>, args: {
+        index: number;
+        meta: ChartMeta;
+        mode: UpdateMode;
+        cancelable: false;
+    }, options: O): void;
     afterDestroy?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     afterDraw?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    afterEvent?(chart: Chart<TType>, args: { event: ChartEvent, replay: boolean, changed?: boolean, cancelable: false, inChartArea: boolean }, options: O): void;
-
+    afterEvent?(chart: Chart<TType>, args: {
+        event: ChartEvent;
+        replay: boolean;
+        changed?: boolean;
+        cancelable: false;
+        inChartArea: boolean;
+    }, options: O): void;
     afterInit?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     afterLayout?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     afterRender?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    afterUpdate?(chart: Chart<TType>, args: { mode: UpdateMode }, options: O): void;
-
-    beforeBuildTicks?(chart: Chart<TType>, args: { scale: Scale }, options: O): void;
-
-    beforeDataLimits?(chart: Chart<TType>, args: { scale: Scale }, options: O): void;
-
-    beforeDatasetDraw?(chart: Chart<TType>, args: { index: number; meta: ChartMeta }, options: O): boolean | void;
-
-    beforeDatasetsDraw?(chart: Chart<TType>, args: { cancelable: true }, options: O): boolean | void;
-
-    beforeDatasetsUpdate?(chart: Chart<TType>, args: { mode: UpdateMode }, options: O): boolean | void;
-
-    beforeDatasetUpdate?(chart: Chart<TType>, args: { index: number; meta: ChartMeta, mode: UpdateMode, cancelable: true }, options: O): boolean | void;
-
+    afterUpdate?(chart: Chart<TType>, args: {
+        mode: UpdateMode;
+    }, options: O): void;
+    beforeBuildTicks?(chart: Chart<TType>, args: {
+        scale: Scale;
+    }, options: O): void;
+    beforeDataLimits?(chart: Chart<TType>, args: {
+        scale: Scale;
+    }, options: O): void;
+    beforeDatasetDraw?(chart: Chart<TType>, args: {
+        index: number;
+        meta: ChartMeta;
+    }, options: O): boolean | void;
+    beforeDatasetsDraw?(chart: Chart<TType>, args: {
+        cancelable: true;
+    }, options: O): boolean | void;
+    beforeDatasetsUpdate?(chart: Chart<TType>, args: {
+        mode: UpdateMode;
+    }, options: O): boolean | void;
+    beforeDatasetUpdate?(chart: Chart<TType>, args: {
+        index: number;
+        meta: ChartMeta;
+        mode: UpdateMode;
+        cancelable: true;
+    }, options: O): boolean | void;
     beforeDestroy?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    beforeDraw?(chart: Chart<TType>, args: { cancelable: true }, options: O): boolean | void;
-
+    beforeDraw?(chart: Chart<TType>, args: {
+        cancelable: true;
+    }, options: O): boolean | void;
     beforeElementsUpdate?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    beforeEvent?(chart: Chart<TType>, args: { event: ChartEvent, replay: boolean, changed?: boolean; cancelable: true, inChartArea: boolean }, options: O): boolean | void;
-
+    beforeEvent?(chart: Chart<TType>, args: {
+        event: ChartEvent;
+        replay: boolean;
+        changed?: boolean;
+        cancelable: true;
+        inChartArea: boolean;
+    }, options: O): boolean | void;
     beforeInit?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    beforeLayout?(chart: Chart<TType>, args: { cancelable: true }, options: O): boolean | void;
-
-    beforeRender?(chart: Chart<TType>, args: { cancelable: true }, options: O): boolean | void;
-
-    beforeUpdate?(chart: Chart<TType>, args: { mode: UpdateMode, cancelable: true }, options: O): boolean | void;
-
+    beforeLayout?(chart: Chart<TType>, args: {
+        cancelable: true;
+    }, options: O): boolean | void;
+    beforeRender?(chart: Chart<TType>, args: {
+        cancelable: true;
+    }, options: O): boolean | void;
+    beforeUpdate?(chart: Chart<TType>, args: {
+        mode: UpdateMode;
+        cancelable: true;
+    }, options: O): boolean | void;
     defaults?: Partial<O>;
-
-    events?: (keyof HTMLElementEventMap)[]
-
+    events?: (keyof HTMLElementEventMap)[];
     // (undocumented)
     id: string;
-
     install?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     reset?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
-    resize?(chart: Chart<TType>, args: { size: { width: number, height: number } }, options: O): void;
-
+    resize?(chart: Chart<TType>, args: {
+        size: {
+            width: number;
+            height: number;
+        };
+    }, options: O): void;
     start?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     stop?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-
     uninstall?(chart: Chart<TType>, args: EmptyObject, options: O): void;
 }
 export { Plugin_2 as Plugin }
@@ -3626,20 +3423,7 @@ export interface PointPrefixedOptions {
 export type PointProps = Point;
 
 // @public (undocumented)
-export type PointStyle =
-| 'circle'
-| 'cross'
-| 'crossRot'
-| 'dash'
-| 'line'
-| 'rect'
-| 'rectRounded'
-| 'rectRot'
-| 'star'
-| 'triangle'
-| false
-| HTMLImageElement
-| HTMLCanvasElement;
+export type PointStyle = 'circle' | 'cross' | 'crossRot' | 'dash' | 'line' | 'rect' | 'rectRounded' | 'rectRot' | 'star' | 'triangle' | false | HTMLImageElement | HTMLCanvasElement;
 
 // @public (undocumented)
 export type PolarAreaAnimationOptions = DoughnutAnimationOptions;
@@ -3700,11 +3484,8 @@ class PolarAreaController_2 extends DatasetController_2 {
 export interface PolarAreaControllerChartOptions {
     // (undocumented)
     animation: false | PolarAreaAnimationOptions;
-
     spacing: number;
-
     spacingMode: ArcSpacingMode;
-
     startAngle: number;
 }
 
@@ -3717,7 +3498,7 @@ export interface PolarAreaControllerDatasetOptions extends DoughnutControllerDat
 type PublicLegendOptions = LegendOptions<ChartType>;
 
 // @public (undocumented)
-export type RadarController = DatasetController
+export type RadarController = DatasetController;
 
 // @public (undocumented)
 export const RadarController: ChartComponent & {
@@ -3752,11 +3533,7 @@ class RadarController_2 extends DatasetController_2 {
 export type RadarControllerChartOptions = LineControllerChartOptions;
 
 // @public (undocumented)
-export interface RadarControllerDatasetOptions
-extends ControllerDatasetOptions,
-ScriptableAndArrayOptions<PointOptions & PointHoverOptions & PointPrefixedOptions & PointPrefixedHoverOptions, ScriptableContext<'radar'>>,
-ScriptableAndArrayOptions<LineOptions & LineHoverOptions, ScriptableContext<'radar'>>,
-AnimationOptions<'radar'> {
+export interface RadarControllerDatasetOptions extends ControllerDatasetOptions, ScriptableAndArrayOptions<PointOptions & PointHoverOptions & PointPrefixedOptions & PointPrefixedHoverOptions, ScriptableContext<'radar'>>, ScriptableAndArrayOptions<LineOptions & LineHoverOptions, ScriptableContext<'radar'>>, AnimationOptions<'radar'> {
     showLine: boolean;
     spanGaps: boolean | number;
     xAxisID: string;
@@ -3768,7 +3545,11 @@ export interface RadialLinearScale<O extends RadialLinearScaleOptions = RadialLi
     // (undocumented)
     readonly drawingArea: number;
     // (undocumented)
-    getBasePosition(index: number): { x: number; y: number; angle: number };
+    getBasePosition(index: number): {
+        x: number;
+        y: number;
+        angle: number;
+    };
     // (undocumented)
     getDistanceFromCenterForValue(value: number): number;
     // (undocumented)
@@ -3776,9 +3557,17 @@ export interface RadialLinearScale<O extends RadialLinearScaleOptions = RadialLi
     // (undocumented)
     getPointLabelPosition(index: number): ChartArea;
     // (undocumented)
-    getPointPosition(index: number, distanceFromCenter: number): { x: number; y: number; angle: number };
+    getPointPosition(index: number, distanceFromCenter: number): {
+        x: number;
+        y: number;
+        angle: number;
+    };
     // (undocumented)
-    getPointPositionForValue(index: number, value: number): { x: number; y: number; angle: number };
+    getPointPositionForValue(index: number, value: number): {
+        x: number;
+        y: number;
+        angle: number;
+    };
     // (undocumented)
     getValueForDistanceFromCenter(distance: number): number;
     // (undocumented)
@@ -3866,9 +3655,7 @@ class RadialLinearScale_2 extends LinearScaleBase {
 // @public (undocumented)
 export type RadialLinearScaleOptions = CoreScaleOptions & {
     animate: boolean;
-
     startAngle: number;
-
     angleLines: {
         display: boolean;
         color: Scriptable<Color, ScriptableScaleContext>;
@@ -3876,34 +3663,23 @@ export type RadialLinearScaleOptions = CoreScaleOptions & {
         borderDash: Scriptable<number[], ScriptableScaleContext>;
         borderDashOffset: Scriptable<number, ScriptableScaleContext>;
     };
-
     beginAtZero: boolean;
-
     grid: Partial<GridLineOptions>;
-
     min: number;
     max: number;
-
     pointLabels: {
         backdropColor: Scriptable<Color, ScriptableScalePointLabelContext>;
         backdropPadding: Scriptable<number | ChartArea, ScriptableScalePointLabelContext>;
-
         borderRadius: Scriptable<number | BorderRadius, ScriptableScalePointLabelContext>;
-
         display: boolean | 'auto';
         color: Scriptable<Color, ScriptableScalePointLabelContext>;
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableScalePointLabelContext>;
-
         callback: (label: string, index: number) => string | string[] | number | number[];
-
         padding: Scriptable<number, ScriptableScalePointLabelContext>;
-
         centerPointLabels: boolean;
     };
-
     suggestedMax: number;
     suggestedMin: number;
-
     ticks: RadialTickOptions;
 };
 
@@ -3924,15 +3700,11 @@ export interface RadialScaleTypeRegistry {
 // @public (undocumented)
 export type RadialTickOptions = TickOptions & {
     format: Intl.NumberFormatOptions;
-
     maxTicksLimit: number;
-
     precision: number;
-
     stepSize: number;
-
     count: number;
-}
+};
 
 // @public (undocumented)
 export const registerables: readonly ChartComponentLike[];
@@ -4026,27 +3798,16 @@ class Registry_2 {
 // @public (undocumented)
 export interface RenderTextOpts {
     backdrop?: BackdropOptions;
-
     color?: Color;
-
     decorationWidth?: number;
-
     maxWidth?: number;
-
     rotation?: number;
-
     strikethrough?: boolean;
-
     strokeColor?: Color;
-
     strokeWidth?: number;
-
     textAlign?: CanvasTextAlign;
-
     textBaseline?: CanvasTextBaseline;
-
     translation?: [number, number];
-
     underline?: boolean;
 }
 
@@ -4118,14 +3879,22 @@ export interface Scale<O extends CoreScaleOptions = CoreScaleOptions> extends El
     // (undocumented)
     getMatchingVisibleMetas(type?: string): ChartMeta[];
     // (undocumented)
-    getMinMax(canStack: boolean): { min: number; max: number };
+    getMinMax(canStack: boolean): {
+        min: number;
+        max: number;
+    };
     getPixelForDecimal(decimal: number): number;
     getPixelForTick(index: number): number;
     getPixelForValue(value: number, index?: number): number;
     // (undocumented)
     getTicks(): Tick[];
     // (undocumented)
-    getUserBounds(): { min: number; max: number; minDefined: boolean; maxDefined: boolean };
+    getUserBounds(): {
+        min: number;
+        max: number;
+        minDefined: boolean;
+        maxDefined: boolean;
+    };
     getValueForPixel(pixel: number): number | undefined;
     // (undocumented)
     readonly id: string;
@@ -4163,7 +3932,12 @@ export interface Scale<O extends CoreScaleOptions = CoreScaleOptions> extends El
 
 // @public (undocumented)
 export class Scale {
-    constructor(cfg: {id: string, type: string, ctx: CanvasRenderingContext2D, chart: Chart});
+    constructor(cfg: {
+        id: string;
+        type: string;
+        ctx: CanvasRenderingContext2D;
+        chart: Chart;
+    });
 }
 
 // @public (undocumented)
@@ -4365,9 +4139,11 @@ export type ScaleChartOptions<TType extends ChartType = ChartType> = {
 export type ScaleOptions<TScale extends ScaleType = ScaleType> = DeepPartial<ScaleOptionsByType<TScale>>;
 
 // @public (undocumented)
-export type ScaleOptionsByType<TScale extends ScaleType = ScaleType> =
-    { [key in ScaleType]: { type: key } & ScaleTypeRegistry[key]['options'] }[TScale]
-;
+export type ScaleOptionsByType<TScale extends ScaleType = ScaleType> = {
+    [key in ScaleType]: {
+        type: key;
+    } & ScaleTypeRegistry[key]['options'];
+}[TScale];
 
 declare namespace scales {
     export {
@@ -4389,7 +4165,7 @@ export interface ScaleTypeRegistry extends CartesianScaleTypeRegistry, RadialSca
 }
 
 // @public (undocumented)
-export type ScatterController = LineController
+export type ScatterController = LineController;
 
 // @public (undocumented)
 export const ScatterController: ChartComponent & {
@@ -4420,7 +4196,7 @@ export type ScatterControllerChartOptions = LineControllerChartOptions;
 export type ScatterControllerDatasetOptions = LineControllerDatasetOptions;
 
 // @public (undocumented)
-export type ScatterDataPoint = Point
+export type ScatterDataPoint = Point;
 
 // @public (undocumented)
 export type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) => T | undefined);
@@ -4429,7 +4205,9 @@ export type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) =
 export type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T, TContext>;
 
 // @public (undocumented)
-export type ScriptableAndArrayOptions<T, TContext> = { [P in keyof T]: ScriptableAndArray<T[P], TContext> };
+export type ScriptableAndArrayOptions<T, TContext> = {
+    [P in keyof T]: ScriptableAndArray<T[P], TContext>;
+};
 
 // @public (undocumented)
 export type ScriptableAndScriptableOptions<T, TContext> = Scriptable<T, TContext> | ScriptableOptions<T, TContext>;
@@ -4475,21 +4253,23 @@ export interface ScriptableContext<TType extends ChartType> {
 // @public (undocumented)
 export interface ScriptableLineSegmentContext {
     // (undocumented)
-    datasetIndex: number
+    datasetIndex: number;
     // (undocumented)
-    p0: PointElement,
+    p0: PointElement;
     // (undocumented)
-    p0DataIndex: number,
+    p0DataIndex: number;
     // (undocumented)
-    p1: PointElement,
+    p1: PointElement;
     // (undocumented)
-    p1DataIndex: number,
+    p1DataIndex: number;
     // (undocumented)
-    type: 'segment',
+    type: 'segment';
 }
 
 // @public (undocumented)
-export type ScriptableOptions<T, TContext> = { [P in keyof T]: Scriptable<T[P], TContext> };
+export type ScriptableOptions<T, TContext> = {
+    [P in keyof T]: Scriptable<T[P], TContext>;
+};
 
 // @public (undocumented)
 export interface ScriptableScaleContext {
@@ -4592,8 +4372,12 @@ export interface TickOptions {
 export const Ticks: {
     formatters: {
         values(value: unknown): string | string[];
-        numeric(this: Scale, tickValue: number, index: number, ticks: { value: number }[]): string;
-        logarithmic(this: Scale, tickValue: number, index: number, ticks: { value: number }[]): string;
+        numeric(this: Scale, tickValue: number, index: number, ticks: {
+            value: number;
+        }[]): string;
+        logarithmic(this: Scale, tickValue: number, index: number, ticks: {
+            value: number;
+        }[]): string;
     };
 };
 
@@ -4673,15 +4457,11 @@ export type TimeScaleOptions = Omit<CartesianScaleOptions, 'min' | 'max'> & {
     suggestedMin: string | number;
     suggestedMax: string | number;
     bounds: 'ticks' | 'data';
-
     offsetAfterAutoskip: boolean;
-
     adapters: {
         date: unknown;
     };
-
     time: TimeScaleTimeOptions;
-
     ticks: TimeScaleTickOptions;
 };
 
@@ -4705,7 +4485,7 @@ export type TimeScaleTimeOptions = {
 };
 
 // @public (undocumented)
-export type TimeSeriesScale<O extends TimeScaleOptions = TimeScaleOptions> = TimeScale<O>
+export type TimeSeriesScale<O extends TimeScaleOptions = TimeScaleOptions> = TimeScale<O>;
 
 // @public (undocumented)
 export const TimeSeriesScale: ChartComponent & {
@@ -4738,7 +4518,10 @@ export interface TitleOptions {
     // (undocumented)
     font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
     fullSize: boolean;
-    padding: Scriptable<number | { top: number; bottom: number }, ScriptableChartContext>;
+    padding: Scriptable<number | {
+        top: number;
+        bottom: number;
+    }, ScriptableChartContext>;
     position: 'top' | 'left' | 'bottom' | 'right';
     text: string | string[];
 }
@@ -4763,11 +4546,7 @@ export interface Tooltip extends Plugin_2 {
 export const Tooltip: Tooltip;
 
 // @public (undocumented)
-export interface TooltipCallbacks<
-TType extends ChartType,
-Model = TooltipModel<TType>,
-Item = TooltipItem<TType>> extends TooltipDatasetCallbacks<TType, Model, Item> {
-
+export interface TooltipCallbacks<TType extends ChartType, Model = TooltipModel<TType>, Item = TooltipItem<TType>> extends TooltipDatasetCallbacks<TType, Model, Item> {
     // (undocumented)
     afterBody(this: Model, tooltipItems: Item[]): string | string[] | void;
     // (undocumented)
@@ -4791,7 +4570,10 @@ Item = TooltipItem<TType>> extends TooltipDatasetCallbacks<TType, Model, Item> {
     // (undocumented)
     labelColor(this: Model, tooltipItem: Item): TooltipLabelStyle | void;
     // (undocumented)
-    labelPointStyle(this: Model, tooltipItem: Item): { pointStyle: PointStyle; rotation: number } | void;
+    labelPointStyle(this: Model, tooltipItem: Item): {
+        pointStyle: PointStyle;
+        rotation: number;
+    } | void;
     // (undocumented)
     labelTextColor(this: Model, tooltipItem: Item): Color | void;
     // (undocumented)
@@ -4799,10 +4581,7 @@ Item = TooltipItem<TType>> extends TooltipDatasetCallbacks<TType, Model, Item> {
 }
 
 // @public (undocumented)
-export interface TooltipDatasetCallbacks<
-TType extends ChartType,
-Model = TooltipModel<TType>,
-Item = TooltipItem<TType>> {
+export interface TooltipDatasetCallbacks<TType extends ChartType, Model = TooltipModel<TType>, Item = TooltipItem<TType>> {
     // (undocumented)
     afterLabel(this: Model, tooltipItem: Item): string | string[] | void;
     // (undocumented)
@@ -4812,7 +4591,10 @@ Item = TooltipItem<TType>> {
     // (undocumented)
     labelColor(this: Model, tooltipItem: Item): TooltipLabelStyle | void;
     // (undocumented)
-    labelPointStyle(this: Model, tooltipItem: Item): { pointStyle: PointStyle; rotation: number } | void;
+    labelPointStyle(this: Model, tooltipItem: Item): {
+        pointStyle: PointStyle;
+        rotation: number;
+    } | void;
     // (undocumented)
     labelTextColor(this: Model, tooltipItem: Item): Color | void;
 }
@@ -4826,21 +4608,13 @@ export interface TooltipDatasetOptions<TType extends ChartType = ChartType> {
 // @public (undocumented)
 export interface TooltipItem<TType extends ChartType> {
     chart: Chart;
-
     dataIndex: number;
-
     dataset: UnionToIntersection<ChartDataset<TType>>;
-
     datasetIndex: number;
-
     element: Element_2;
-
     formattedValue: string;
-
     label: string;
-
     parsed: UnionToIntersection<ParsedDataType<TType>>;
-
     raw: unknown;
 }
 
@@ -4860,88 +4634,53 @@ export interface TooltipLabelStyle {
 export interface TooltipModel<TType extends ChartType> extends Element_2<AnyObject, TooltipOptions<TType>> {
     // (undocumented)
     afterBody: string[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     beforeBody: string[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
-    body: { before: string[]; lines: string[]; after: string[] }[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
+    body: {
+        before: string[];
+        lines: string[];
+        after: string[];
+    }[];
     // (undocumented)
     caretX: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     caretY: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     readonly chart: Chart<TType>;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     dataPoints: TooltipItem<TType>[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     footer: string[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     getActiveElements(): ActiveElement[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     height: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     labelColors: TooltipLabelStyle[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
-    labelPointStyles: { pointStyle: PointStyle; rotation: number }[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
+    labelPointStyles: {
+        pointStyle: PointStyle;
+        rotation: number;
+    }[];
     // (undocumented)
     labelTextColors: Color[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     opacity: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     options: TooltipOptions<TType>;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     setActiveElements(active: ActiveDataPoint[], eventPosition: Point): void;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     title: string[];
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     width: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     x: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     xAlign: TooltipXAlignment;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     y: number;
-
-    // The items that we are rendering in the tooltip. See Tooltip Item Interface section
     // (undocumented)
     yAlign: TooltipYAlignment;
 }
@@ -4969,7 +4708,10 @@ export interface TooltipOptions<TType extends ChartType = ChartType> extends Cor
     cornerRadius: Scriptable<number | BorderRadius, ScriptableTooltipContext<TType>>;
     displayColors: Scriptable<boolean, ScriptableTooltipContext<TType>>;
     enabled: Scriptable<boolean, ScriptableTooltipContext<TType>>;
-    external(this: TooltipModel<TType>, args: { chart: Chart; tooltip: TooltipModel<TType> }): void;
+    external(this: TooltipModel<TType>, args: {
+        chart: Chart;
+        tooltip: TooltipModel<TType>;
+    }): void;
     // (undocumented)
     filter: (e: TooltipItem<TType>, index: number, array: TooltipItem<TType>[], data: ChartData) => boolean;
     footerAlign: Scriptable<TextAlign, ScriptableTooltipContext<TType>>;
@@ -4980,7 +4722,7 @@ export interface TooltipOptions<TType extends ChartType = ChartType> extends Cor
     itemSort: (a: TooltipItem<TType>, b: TooltipItem<TType>, data: ChartData) => number;
     multiKeyBackground: Scriptable<Color, ScriptableTooltipContext<TType>>;
     padding: Scriptable<Padding, ScriptableTooltipContext<TType>>;
-    position: Scriptable<TooltipPositioner, ScriptableTooltipContext<TType>>
+    position: Scriptable<TooltipPositioner, ScriptableTooltipContext<TType>>;
     rtl: Scriptable<boolean, ScriptableTooltipContext<TType>>;
     textDirection: Scriptable<string, ScriptableTooltipContext<TType>>;
     titleAlign: Scriptable<TextAlign, ScriptableTooltipContext<TType>>;
@@ -5006,11 +4748,7 @@ export interface TooltipPosition extends Point {
 export type TooltipPositioner = keyof TooltipPositionerMap;
 
 // @public (undocumented)
-export type TooltipPositionerFunction<TType extends ChartType> = (
-this: TooltipModel<TType>,
-items: readonly ActiveElement[],
-eventPosition: Point
-) => TooltipPosition | false;
+export type TooltipPositionerFunction<TType extends ChartType> = (this: TooltipModel<TType>, items: readonly ActiveElement[], eventPosition: Point) => TooltipPosition | false;
 
 // @public (undocumented)
 export interface TooltipPositionerMap {
@@ -5030,12 +4768,12 @@ export type TooltipYAlignment = 'top' | 'center' | 'bottom';
 export type TransitionSpec<TType extends ChartType> = {
     animation: AnimationSpec<TType>;
     animations: AnimationsSpec<TType>;
-}
+};
 
 // @public (undocumented)
 export type TransitionsSpec<TType extends ChartType> = {
-    [mode: string]: TransitionSpec<TType>
-}
+    [mode: string]: TransitionSpec<TType>;
+};
 
 // @public (undocumented)
 export type TRBL = {
@@ -5043,7 +4781,7 @@ export type TRBL = {
     right: number;
     bottom: number;
     left: number;
-}
+};
 
 // @public (undocumented)
 export interface TypedRegistry<T> {
@@ -5088,19 +4826,19 @@ export type UpdateMode = keyof typeof UpdateModeEnum;
 // @public (undocumented)
 export enum UpdateModeEnum {
     // (undocumented)
-    active = 'active',
+    active = "active",
     // (undocumented)
-    default = 'default',
+    default = "default",
     // (undocumented)
-    hide = 'hide',
+    hide = "hide",
     // (undocumented)
-    none = 'none',
+    none = "none",
     // (undocumented)
-    reset = 'reset',
+    reset = "reset",
     // (undocumented)
-    resize = 'resize',
+    resize = "resize",
     // (undocumented)
-    show = 'show'
+    show = "show"
 }
 
 // @public (undocumented)
