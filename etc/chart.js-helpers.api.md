@@ -1923,7 +1923,7 @@ export function getStyle(el: HTMLElement, property: string): string;
 interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color_2, ScriptableScaleContext>;
-    dash: number[];
+    dash: Scriptable<number[], ScriptableScaleContext>;
     // (undocumented)
     dashOffset: Scriptable<number, ScriptableScaleContext>;
     display: boolean;

@@ -2469,7 +2469,7 @@ export interface FontSpec {
 export interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color, ScriptableScaleContext>;
-    dash: number[];
+    dash: Scriptable<number[], ScriptableScaleContext>;
     // (undocumented)
     dashOffset: Scriptable<number, ScriptableScaleContext>;
     display: boolean;

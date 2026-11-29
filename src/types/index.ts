@@ -3070,7 +3070,7 @@ export interface GridLineOptions {
   /**
    * @default []
    */
-  dash: number[];
+  dash: Scriptable<number[], ScriptableScaleContext>;
   /**
    * @default 0
    */
