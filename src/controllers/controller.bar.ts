@@ -3,11 +3,98 @@ import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
+import type {CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
+import type BarElement from '../elements/element.bar.js';
+import type Chart from '../core/core.controller.js';
 
-function getAllScaleValues(scale, type) {
+export type BarAxis = 'x' | 'y';
+
+/**
+ * A scale as the bar controller reads it, private fields included.
+ */
+export type BarScale = Scale<CartesianScaleOptions> & {
+  axis: BarAxis;
+  _cache: {$bar?: number[]};
+  _startPixel: number;
+  _endPixel: number;
+  _length: number;
+};
+
+/**
+ * The parsed ends of a floating bar.
+ */
+export interface BarCustom {
+  barStart: number;
+  barEnd: number;
+  start: number;
+  end: number;
+  min: number;
+  max: number;
+}
+
+/**
+ * One stack of `updateStacks`: the value of each dataset by its index, the last visible
+ * dataset with a positive (`_top`) and a negative (`_bottom`) value, and the lengths that
+ * `minBarLength` gave the bars.
+ */
+export interface BarStack {
+  [datasetIndex: number]: number;
+  _top: number | null;
+  _bottom: number | null;
+  _visualValues: {[datasetIndex: number]: number};
+}
+
+export type BarParsed = {[axis in BarAxis]?: number} & {
+  _custom?: BarCustom;
+  _stacks?: {[axis: string]: BarStack};
+};
+
+export type BarMeta = Omit<ChartMeta<'bar', BarElement>, 'stack' | 'iScale' | 'vScale' | '_parsed'> & {
+  stack?: string;
+  iScale: BarScale;
+  vScale: BarScale;
+  _parsed: BarParsed[];
+};
+
+export interface BarRuler {
+  min: number;
+  pixels: number[];
+  start: number;
+  end: number;
+  stackCount: number;
+  scale: BarScale;
+  grouped: boolean;
+  ratio: number;
+}
+
+interface BarTraitOptions {
+  barThickness?: number | 'flex';
+  categoryPercentage: number;
+  barPercentage: number;
+}
+
+interface BarProperties {
+  horizontal: boolean;
+  base: number;
+  enableBorderRadius: boolean;
+  x: number;
+  y: number;
+  height: number;
+  width: number;
+  options?: AnyBarOptions;
+  borderSkipped?: {[edge: string]: boolean};
+  inflateAmount?: number;
+}
+
+interface AnyBarOptions {
+  borderSkipped: string | boolean;
+  inflateAmount: number | 'auto';
+}
+
+function getAllScaleValues(scale: BarScale, type: string): number[] {
   if (!scale._cache.$bar) {
     const visibleMetas = scale.getMatchingVisibleMetas(type);
-    let values = [];
+    let values: number[] = [];
 
     for (let i = 0, ilen = visibleMetas.length; i < ilen; i++) {
       values = values.concat(visibleMetas[i].controller.getAllParsedValues(scale));
@@ -23,9 +110,10 @@ function getAllScaleValues(scale, type) {
  * position of that stack: hiding a dataset must not reorder the stacks.
  * @private
  */
-function getGroupedMetas(chart, iScale, type, hasBar) {
+function getGroupedMetas(chart: Chart, iScale: BarScale, type: string, hasBar: (meta: BarMeta) => boolean): BarMeta[] {
   const axisID = iScale.axis + 'AxisID';
-  const metasets = chart._getSortedDatasetMetas()
+  // @ts-expect-error `_getSortedDatasetMetas` is `@private` in core.controller.js, which tsc reads as `private`
+  const metasets: BarMeta[] = chart._getSortedDatasetMetas()
     .filter(meta => meta[axisID] === iScale.id && meta.type === type && meta.controller.options.grouped);
 
   if (iScale.options.stacked === false) {
@@ -44,7 +132,7 @@ function getGroupedMetas(chart, iScale, type, hasBar) {
  * Sorted data (category labels, time series) is looked up by position or binary search.
  * @private
  */
-function findParsed(meta, axis, value, dataIndex) {
+function findParsed(meta: BarMeta, axis: BarAxis, value: number, dataIndex: number): BarParsed | undefined {
   const parsed = meta._parsed;
   if (!meta._sorted) {
     return parsed.find(item => item[axis] === value);
@@ -54,7 +142,8 @@ function findParsed(meta, axis, value, dataIndex) {
   if (guess && guess[axis] === value && isFirst) {
     return guess;
   }
-  const {lo, hi} = _lookupByKey(parsed, axis, value);
+  // _lookupByKey reads only `item[axis]`, which is a number.
+  const {lo, hi} = _lookupByKey(parsed as Record<BarAxis, number>[], axis, value);
   for (const item of [parsed[lo], parsed[hi]]) {
     if (item && item[axis] === value) {
       return item;
@@ -67,11 +156,11 @@ function findParsed(meta, axis, value, dataIndex) {
  * Computes the "optimal" sample size to maintain bars equally sized while preventing overlap.
  * @private
  */
-function computeMinSampleSize(meta) {
+function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
   let min = scale._length;
-  let i, ilen, curr, prev;
+  let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
     if (curr === 32767 || curr === -32768) {
       // Ignore truncated pixels
@@ -104,9 +193,9 @@ function computeMinSampleSize(meta) {
  * mode currently always generates bars equally sized (until we introduce scriptable options?).
  * @private
  */
-function computeFitCategoryTraits(index, ruler, options, stackCount) {
+function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTraitOptions & {barThickness?: number}, stackCount: number) {
   const thickness = options.barThickness;
-  let size, ratio;
+  let size: number, ratio: number;
 
   if (isNullOrUndef(thickness)) {
     size = ruler.min * options.categoryPercentage;
@@ -132,7 +221,7 @@ function computeFitCategoryTraits(index, ruler, options, stackCount) {
  * generates bars with different widths when data are not evenly spaced.
  * @private
  */
-function computeFlexCategoryTraits(index, ruler, options, stackCount) {
+function computeFlexCategoryTraits(index: number, ruler: BarRuler, options: BarTraitOptions, stackCount: number) {
   const pixels = ruler.pixels;
   const curr = pixels[index];
   let prev = index > 0 ? pixels[index - 1] : null;
@@ -160,9 +249,9 @@ function computeFlexCategoryTraits(index, ruler, options, stackCount) {
   };
 }
 
-function parseFloatBar(entry, item, vScale, i) {
-  const startValue = vScale.parse(entry[0], i);
-  const endValue = vScale.parse(entry[1], i);
+function parseFloatBar(entry: unknown[], item: BarParsed, vScale: BarScale, i: number) {
+  const startValue = vScale.parse(entry[0], i) as number;
+  const endValue = vScale.parse(entry[1], i) as number;
   const min = Math.min(startValue, endValue);
   const max = Math.max(startValue, endValue);
   let barStart = min;
@@ -187,45 +276,46 @@ function parseFloatBar(entry, item, vScale, i) {
   };
 }
 
-function parseValue(entry, item, vScale, i) {
+function parseValue(entry: unknown, item: BarParsed, vScale: BarScale, i: number): BarParsed {
   if (isArray(entry)) {
     parseFloatBar(entry, item, vScale, i);
   } else {
-    item[vScale.axis] = vScale.parse(entry, i);
+    item[vScale.axis] = vScale.parse(entry, i) as number;
   }
   return item;
 }
 
-function parseArrayOrPrimitive(meta, data, start, count) {
+function parseArrayOrPrimitive(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[] {
   const iScale = meta.iScale;
   const vScale = meta.vScale;
   const labels = iScale.getLabels();
   const singleScale = iScale === vScale;
-  const parsed = [];
-  let i, ilen, item, entry;
+  const parsed: BarParsed[] = [];
+  let i: number, ilen: number, item: BarParsed, entry: unknown;
 
   for (i = start, ilen = start + count; i < ilen; ++i) {
     entry = data[i];
     item = {};
-    item[iScale.axis] = singleScale || iScale.parse(labels[i], i);
+    // With a single scale, `parseValue` overwrites this `true` with the parsed value.
+    item[iScale.axis] = (singleScale || iScale.parse(labels[i], i)) as number;
     parsed.push(parseValue(entry, item, vScale, i));
   }
   return parsed;
 }
 
-function isFloatBar(custom) {
+function isFloatBar(custom: BarCustom | undefined) {
   return custom && custom.barStart !== undefined && custom.barEnd !== undefined;
 }
 
-function barSign(size, vScale, actualBase) {
+function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
   }
   return (vScale.isHorizontal() ? 1 : -1) * (vScale.min >= actualBase ? 1 : -1);
 }
 
-function borderProps(properties) {
-  let reverse, start, end, top, bottom;
+function borderProps(properties: BarProperties) {
+  let reverse: boolean, start: string, end: string, top: string, bottom: string;
   if (properties.horizontal) {
     reverse = properties.base > properties.x;
     start = 'left';
@@ -245,9 +335,9 @@ function borderProps(properties) {
   return {start, end, reverse, top, bottom};
 }
 
-function setBorderSkipped(properties, options, stack, index) {
+function setBorderSkipped(properties: BarProperties, options: AnyBarOptions, stack: BarStack | undefined, index: number) {
   let edge = options.borderSkipped;
-  const res = {};
+  const res: {[edge: string]: boolean} = {};
 
   if (!edge) {
     properties.borderSkipped = res;
@@ -277,7 +367,7 @@ function setBorderSkipped(properties, options, stack, index) {
   properties.borderSkipped = res;
 }
 
-function parseEdge(edge, a, b, reverse) {
+function parseEdge(edge: string, a: string, b: string, reverse: boolean) {
   if (reverse) {
     edge = swap(edge, a, b);
     edge = startEnd(edge, b, a);
@@ -287,15 +377,15 @@ function parseEdge(edge, a, b, reverse) {
   return edge;
 }
 
-function swap(orig, v1, v2) {
+function swap(orig: string, v1: string, v2: string) {
   return orig === v1 ? v2 : orig === v2 ? v1 : orig;
 }
 
-function startEnd(v, start, end) {
+function startEnd(v: string, start: string, end: string) {
   return v === 'start' ? start : v === 'end' ? end : v;
 }
 
-function setInflateAmount(properties, {inflateAmount}, ratio) {
+function setInflateAmount(properties: BarProperties, {inflateAmount}: AnyBarOptions, ratio: number) {
   properties.inflateAmount = inflateAmount === 'auto'
     ? ratio === 1 ? 0.33 : 0
     : inflateAmount;
@@ -305,10 +395,7 @@ export default class BarController extends DatasetController {
 
   static id = 'bar';
 
-  /**
-   * @type {any}
-   */
-  static defaults = {
+  static override defaults: any = {
     datasetElementType: false,
     dataElementType: 'bar',
 
@@ -324,10 +411,7 @@ export default class BarController extends DatasetController {
     }
   };
 
-  /**
-   * @type {any}
-   */
-  static overrides = {
+  static overrides: any = {
     scales: {
       _index_: {
         type: 'category',
@@ -347,46 +431,41 @@ export default class BarController extends DatasetController {
   /**
 	 * Overriding primitive data parsing since we support mixed primitive/array
 	 * data for float bars
-	 * @protected
 	 */
-  parsePrimitiveData(meta, data, start, count) {
+  protected override parsePrimitiveData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[] {
     return parseArrayOrPrimitive(meta, data, start, count);
   }
 
   /**
 	 * Overriding array data parsing since we support mixed primitive/array
 	 * data for float bars
-	 * @protected
 	 */
-  parseArrayData(meta, data, start, count) {
+  protected override parseArrayData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[] {
     return parseArrayOrPrimitive(meta, data, start, count);
   }
 
   /**
 	 * Overriding object data parsing since we support mixed primitive/array
 	 * value-scale data for float bars
-	 * @protected
 	 */
-  parseObjectData(meta, data, start, count) {
+  protected override parseObjectData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[] {
     const {iScale, vScale} = meta;
-    const {xAxisKey = 'x', yAxisKey = 'y'} = this._parsing;
+    // `parsing` is `true` or an object here; destructuring `true` gives the defaults.
+    const {xAxisKey = 'x', yAxisKey = 'y'} = this._parsing as {xAxisKey?: string; yAxisKey?: string};
     const iAxisKey = iScale.axis === 'x' ? xAxisKey : yAxisKey;
     const vAxisKey = vScale.axis === 'x' ? xAxisKey : yAxisKey;
-    const parsed = [];
-    let i, ilen, item, obj;
+    const parsed: BarParsed[] = [];
+    let i: number, ilen: number, item: BarParsed, obj: unknown;
     for (i = start, ilen = start + count; i < ilen; ++i) {
       obj = data[i];
       item = {};
-      item[iScale.axis] = iScale.parse(resolveObjectKey(obj, iAxisKey), i);
+      item[iScale.axis] = iScale.parse(resolveObjectKey(obj, iAxisKey), i) as number;
       parsed.push(parseValue(resolveObjectKey(obj, vAxisKey), item, vScale, i));
     }
     return parsed;
   }
 
-  /**
-	 * @protected
-	 */
-  updateRangeFromParsed(range, scale, parsed, stack) {
+  protected override updateRangeFromParsed(range: {min: number; max: number}, scale: BarScale, parsed: BarParsed, stack: unknown): void {
     super.updateRangeFromParsed(range, scale, parsed, stack);
     const custom = parsed._custom;
     if (custom && scale === this._cachedMeta.vScale) {
@@ -396,21 +475,14 @@ export default class BarController extends DatasetController {
     }
   }
 
-  /**
-	 * @return {number|boolean}
-	 * @protected
-	 */
-  getMaxOverflow() {
+  protected override getMaxOverflow(): number | boolean {
     return 0;
   }
 
-  /**
-	 * @protected
-	 */
-  getLabelAndValue(index) {
-    const meta = this._cachedMeta;
+  protected override getLabelAndValue(index: number): {label: string; value: string} {
+    const meta: BarMeta = this._cachedMeta;
     const {iScale, vScale} = meta;
-    const parsed = this.getParsed(index);
+    const parsed: BarParsed = this.getParsed(index);
     const custom = parsed._custom;
     const value = isFloatBar(custom)
       ? '[' + custom.start + ', ' + custom.end + ']'
@@ -424,27 +496,26 @@ export default class BarController extends DatasetController {
 
   /**
    * A bar hidden by `chart.toggleDataVisibility` collapses to its base.
-   * @protected
    */
-  _isDataVisible(index) {
+  protected override _isDataVisible(index: number): boolean {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
   }
 
-  initialize() {
+  override initialize(): void {
     this.enableOptionSharing = true;
 
     super.initialize();
 
-    const meta = this._cachedMeta;
+    const meta: BarMeta = this._cachedMeta;
     meta.stack = this.getDataset().stack;
   }
 
-  update(mode) {
-    const meta = this._cachedMeta;
+  override update(mode: UpdateMode): void {
+    const meta: BarMeta = this._cachedMeta;
     this.updateElements(meta.data, 0, meta.data.length, mode);
   }
 
-  updateElements(bars, start, count, mode) {
+  override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
     const {index, _cachedMeta: {vScale}} = this;
     const base = vScale.getBasePixel();
@@ -453,12 +524,12 @@ export default class BarController extends DatasetController {
     const {sharedOptions, includeOptions} = this._getSharedOptions(start, mode);
 
     for (let i = start; i < start + count; i++) {
-      const parsed = this.getParsed(i);
-      const vpixels = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
+      const parsed: BarParsed = this.getParsed(i);
+      const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
       const stack = (parsed._stacks || {})[vScale.axis];
 
-      const properties = {
+      const properties: BarProperties = {
         horizontal,
         base: vpixels.base,
         enableBorderRadius: !stack || isFloatBar(parsed._custom) || (index === stack._top || index === stack._bottom),
@@ -480,19 +551,19 @@ export default class BarController extends DatasetController {
 
   /**
 	 * Returns the stacks based on groups and bar visibility.
-	 * @param {number} [last] - The dataset index
-	 * @param {number} [dataIndex] - The data index of the ruler
-	 * @returns {string[]} The list of stack IDs
-	 * @private
+	 * @param [last] - The dataset index
+	 * @param [dataIndex] - The data index of the ruler
+	 * @returns The list of stack IDs
+	 * @internal
 	 */
-  _getStacks(last, dataIndex) {
-    const {iScale} = this._cachedMeta;
+  _getStacks(last?: number, dataIndex?: number): (string | undefined)[] {
+    const {iScale}: BarMeta = this._cachedMeta;
     const stacked = iScale.options.stacked;
-    const stacks = [];
-    const currentParsed = this._cachedMeta.controller.getParsed(dataIndex);
+    const stacks: (string | undefined)[] = [];
+    const currentParsed: BarParsed = this._cachedMeta.controller.getParsed(dataIndex);
     const iScaleValue = currentParsed && currentParsed[iScale.axis];
 
-    const skipNull = (meta) => {
+    const skipNull = (meta: BarMeta): true | void => {
       const parsed = findParsed(meta, iScale.axis, iScaleValue, dataIndex);
       const val = parsed && parsed[meta.vScale.axis];
 
@@ -533,23 +604,29 @@ export default class BarController extends DatasetController {
 
   /**
 	 * Returns the effective number of stacks based on groups and bar visibility.
-	 * @private
+	 * @internal
 	 */
-  _getStackCount(index) {
+  _getStackCount(index?: number): number {
     return this._getStacks(undefined, index).length;
   }
 
-  _getAxisCount() {
+  /**
+   * @internal
+   */
+  _getAxisCount(): number {
     return this._getAxis().length;
   }
 
-  getFirstScaleIdForIndexAxis() {
+  getFirstScaleIdForIndexAxis(): string {
     const scales = this.chart.scales;
     const indexScaleId = this.chart.options.indexAxis;
     return Object.keys(scales).filter(key => scales[key].axis === indexScaleId).shift();
   }
 
-  _getAxis() {
+  /**
+   * @internal
+   */
+  _getAxis(): string[] {
     const axis = {};
     const firstScaleAxisId = this.getFirstScaleIdForIndexAxis();
     const chartType = this.chart.config.type;
@@ -568,13 +645,13 @@ export default class BarController extends DatasetController {
 
   /**
 	 * Returns the stack index for the given dataset based on groups and bar visibility.
-	 * @param {number} [datasetIndex] - The dataset index
-	 * @param {string} [name] - The stack name to find
-   * @param {number} [dataIndex]
-	 * @returns {number} The stack index
-	 * @private
+	 * @param [datasetIndex] - The dataset index
+	 * @param [name] - The stack name to find
+   * @param [dataIndex]
+	 * @returns The stack index
+	 * @internal
 	 */
-  _getStackIndex(datasetIndex, name, dataIndex) {
+  _getStackIndex(datasetIndex?: number, name?: string, dataIndex?: number): number {
     const stacks = this._getStacks(datasetIndex, dataIndex);
     const index = (name !== undefined)
       ? stacks.indexOf(name)
@@ -586,14 +663,14 @@ export default class BarController extends DatasetController {
   }
 
   /**
-	 * @private
+	 * @internal
 	 */
-  _getRuler() {
+  _getRuler(): BarRuler {
     const opts = this.options;
-    const meta = this._cachedMeta;
+    const meta: BarMeta = this._cachedMeta;
     const iScale = meta.iScale;
-    const pixels = [];
-    let i, ilen;
+    const pixels: number[] = [];
+    let i: number, ilen: number;
 
     for (i = 0, ilen = meta.data.length; i < ilen; ++i) {
       pixels.push(iScale.getPixelForValue(this.getParsed(i)[iScale.axis], i));
@@ -619,10 +696,10 @@ export default class BarController extends DatasetController {
 	 * Resolves `base` for one bar. An array or a function gives each bar its own base,
 	 * resolved with the bar's context. Any other value is shared by all bars and kept
 	 * until the next `configure()`.
-	 * @private
+	 * @internal
 	 */
-  _resolveBase(index) {
-    const cache = this._cachedDataOpts;
+  _resolveBase(index: number): number | undefined {
+    const cache = this._cachedDataOpts as {$base?: {base: number | undefined}};
     if (cache.$base) {
       return cache.$base.base;
     }
@@ -637,19 +714,19 @@ export default class BarController extends DatasetController {
 
   /**
 	 * Note: pixel values are not clamped to the scale area.
-	 * @private
+	 * @internal
 	 */
-  _calculateBarValuePixels(index) {
+  _calculateBarValuePixels(index: number): {size: number; base: number; head: number} {
     const {_cachedMeta: {vScale, _stacked, index: datasetIndex}, options: {minBarLength}} = this;
     const baseValue = this._resolveBase(index);
     const actualBase = baseValue || 0;
-    const parsed = this.getParsed(index);
+    const parsed: BarParsed = this.getParsed(index);
     const custom = parsed._custom;
     const floating = isFloatBar(custom);
     let value = parsed[vScale.axis];
     let start = 0;
     let length = _stacked ? this.applyStack(vScale, parsed, _stacked) : value;
-    let head, size;
+    let head: number, size: number;
 
     if (length !== value) {
       start = length - value;
@@ -705,20 +782,19 @@ export default class BarController extends DatasetController {
     return {
       size,
       base,
-      head,
-      center: head + size / 2
+      head
     };
   }
 
   /**
-	 * @private
+	 * @internal
 	 */
-  _calculateBarIndexPixels(index, ruler) {
+  _calculateBarIndexPixels(index: number, ruler: BarRuler): {base: number; head: number; center: number; size: number} {
     const scale = ruler.scale;
     const options = this.options;
     const skipNull = options.skipNull;
     const maxBarThickness = valueOrDefault(options.maxBarThickness, Infinity);
-    let center, size;
+    let center: number, size: number;
     const axisCount = this._getAxisCount();
     if (ruler.grouped) {
       const stackCount = skipNull ? this._getStackCount(index) : ruler.stackCount;
@@ -745,10 +821,11 @@ export default class BarController extends DatasetController {
     };
   }
 
-  draw() {
-    const meta = this._cachedMeta;
+  override draw(): void {
+    const meta: BarMeta = this._cachedMeta;
     const vScale = meta.vScale;
-    const rects = meta.data;
+    // `hidden` is set on a data element by `chart.toggleDataVisibility` (core.controller.js).
+    const rects: (BarElement & {hidden?: boolean})[] = meta.data;
     const ilen = rects.length;
     let i = 0;
 
