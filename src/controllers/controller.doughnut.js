@@ -93,10 +93,11 @@ export default class DoughnutController extends DatasetController {
       legend: {
         labels: {
           generateLabels(chart) {
-            const data = chart.data;
-            const {labels: {pointStyle, textAlign, color, useBorderRadius, borderRadius}} = chart.legend.options;
-            if (data.labels.length && data.datasets.length) {
-              return data.labels.map((label, i) => {
+            const {labels, datasets} = chart.data || {};
+            if (labels && labels.length && datasets && datasets.length) {
+              const {labels: {pointStyle, textAlign, color, useBorderRadius, borderRadius}} = chart.legend.options;
+
+              return labels.map((label, i) => {
                 const meta = chart.getDatasetMeta(0);
                 const style = meta.controller.getStyle(i);
 
