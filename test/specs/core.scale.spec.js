@@ -931,6 +931,25 @@ describe('Core.scale', function() {
       expect(grid.map(s => s.dashOffset)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 
+    it('should take one grid.dashOffset per grid line from an array', () => {
+      const {grid} = strokesOf({grid: {dash: [4, 2], dashOffset: [5, 6, 7, 8]}});
+
+      expect(grid.map(s => s.dashOffset)).toEqual([5, 6, 7, 8, 5, 6, 7, 8, 5, 6, 7]);
+    });
+
+    it('should draw solid grid lines when a scriptable grid.dash returns undefined', () => {
+      const {grid} = strokesOf({grid: {dash: () => undefined}});
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s.dash).toEqual([]));
+    });
+
+    it('should draw a solid border when border.dash is null', () => {
+      const {border} = strokesOf({border: {dash: null}});
+
+      expect(border).toEqual([{color: BORDER, dash: [], dashOffset: 0}]);
+    });
+
     it('should dash the border with border.dash and border.dashOffset, and not the grid lines', () => {
       const {grid, border} = strokesOf({border: {dash: [6, 3], dashOffset: 2}});
 
