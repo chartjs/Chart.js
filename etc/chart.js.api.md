@@ -315,6 +315,9 @@ export interface BackdropOptions {
 }
 
 // @public (undocumented)
+type BarAxis = 'x' | 'y';
+
+// @public (undocumented)
 export type BarController = DatasetController;
 
 // @public (undocumented)
@@ -325,21 +328,65 @@ export const BarController: ChartComponent & {
 
 // @public (undocumented)
 class BarController_2 extends DatasetController_2 {
+    // @internal (undocumented)
+    _calculateBarIndexPixels(index: number, ruler: BarRuler): {
+        base: number;
+        head: number;
+        center: number;
+        size: number;
+    };
+    // @internal
+    _calculateBarValuePixels(index: number): {
+        size: number;
+        base: number;
+        head: number;
+    };
     // (undocumented)
+    static defaults: any;
+    // (undocumented)
+    draw(): void;
+    // @internal (undocumented)
     _getAxis(): string[];
-    // (undocumented)
+    // @internal (undocumented)
     _getAxisCount(): number;
     // (undocumented)
     getFirstScaleIdForIndexAxis(): string;
     // (undocumented)
-    static id: string;
-    protected _isDataVisible(index: any): boolean;
-    static overrides: any;
-    protected parseArrayData(meta: any, data: any, start: any, count: any): any[];
-    protected parseObjectData(meta: any, data: any, start: any, count: any): any[];
-    protected parsePrimitiveData(meta: any, data: any, start: any, count: any): any[];
+    protected getLabelAndValue(index: number): {
+        label: string;
+        value: string;
+    };
     // (undocumented)
-    update(mode: any): void;
+    protected getMaxOverflow(): number | boolean;
+    // @internal (undocumented)
+    _getRuler(): BarRuler;
+    // @internal
+    _getStackCount(index?: number): number;
+    // @internal
+    _getStackIndex(datasetIndex?: number, name?: string, dataIndex?: number): number;
+    // @internal
+    _getStacks(last?: number, dataIndex?: number): (string | undefined)[];
+    // (undocumented)
+    static id: string;
+    // (undocumented)
+    initialize(): void;
+    protected _isDataVisible(index: number): boolean;
+    // (undocumented)
+    static overrides: any;
+    protected parseArrayData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
+    protected parseObjectData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
+    protected parsePrimitiveData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
+    // @internal
+    _resolveBase(index: number): number | undefined;
+    // (undocumented)
+    update(mode: UpdateMode): void;
+    // (undocumented)
+    updateElements(bars: BarElement_2[], start: number, count: number, mode: UpdateMode): void;
+    // (undocumented)
+    protected updateRangeFromParsed(range: {
+        min: number;
+        max: number;
+    }, scale: BarScale, parsed: BarParsed, stack: unknown): void;
 }
 
 // @public (undocumented)
@@ -360,6 +407,9 @@ export interface BarControllerDatasetOptions extends ControllerDatasetOptions, S
     xAxisID: string;
     yAxisID: string;
 }
+
+// @public
+type BarCustom = NonNullable<BarParsedData['_custom']>;
 
 // @public (undocumented)
 export interface BarElement<T extends BarProps = BarProps, O extends BarOptions = BarOptions> extends Element_2<T, O>, VisualElement {
@@ -426,6 +476,14 @@ export interface BarHoverOptions extends CommonHoverOptions {
 }
 
 // @public (undocumented)
+type BarMeta = Omit<ChartMeta<'bar', BarElement_2>, 'stack' | 'iScale' | 'vScale' | '_parsed'> & {
+    stack?: string;
+    iScale: BarScale;
+    vScale: BarScale;
+    _parsed: BarParsed[];
+};
+
+// @public (undocumented)
 export interface BarOptions extends Omit<CommonElementOptions, 'borderWidth'> {
     base: number;
     borderRadius: number | BorderRadius;
@@ -438,6 +496,16 @@ export interface BarOptions extends Omit<CommonElementOptions, 'borderWidth'> {
     };
     inflateAmount: number | 'auto';
 }
+
+// @public (undocumented)
+type BarParsed = {
+    [axis in BarAxis]?: number;
+} & {
+    _custom?: BarCustom;
+    _stacks?: {
+        [axis: string]: BarStack;
+    };
+};
 
 // @public (undocumented)
 export interface BarParsedData extends CartesianParsedData {
@@ -474,6 +542,51 @@ interface BarProps_2 extends Point {
     horizontal: boolean;
     // (undocumented)
     width: number;
+}
+
+// @public (undocumented)
+interface BarRuler {
+    // (undocumented)
+    end: number;
+    // (undocumented)
+    grouped: boolean;
+    // (undocumented)
+    min: number;
+    // (undocumented)
+    pixels: number[];
+    // (undocumented)
+    ratio: number;
+    // (undocumented)
+    scale: BarScale;
+    // (undocumented)
+    stackCount: number;
+    // (undocumented)
+    start: number;
+}
+
+// @public
+type BarScale = Scale<CartesianScaleOptions> & {
+    axis: BarAxis;
+    _cache: {
+        $bar?: number[];
+    };
+    _startPixel: number;
+    _endPixel: number;
+    _length: number;
+};
+
+// @public
+interface BarStack {
+    // (undocumented)
+    [datasetIndex: number]: number;
+    // (undocumented)
+    _bottom: number | null;
+    // (undocumented)
+    _top: number | null;
+    // (undocumented)
+    _visualValues: {
+        [datasetIndex: number]: number;
+    };
 }
 
 // @public (undocumented)

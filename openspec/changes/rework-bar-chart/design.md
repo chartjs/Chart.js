@@ -89,7 +89,7 @@ Other value-axis faults:
 - Imports keep `.js` paths.
 - Internal interfaces (`BarProps`, `BarMeta`, `BarParsed`, `BarRuler`) live in the files.
 
-`controller.bar.ts` is the first `.ts` file that extends a JS class (`DatasetController`), so inherited types are loose and are narrowed locally. The unused, wrong `center` that `_calculateBarValuePixels` returns is dropped.
+`controller.bar.ts` extends a JS class (`DatasetController`), as `controller.radar.ts` and `controller.polarArea.ts` (#12547) did first, so inherited types are loose and are narrowed locally. The unused, wrong `center` that `_calculateBarValuePixels` returns is dropped.
 
 P4 waits for #12334 (rework-options P6) and #12331 to merge. #12263 is adopted as P1; #12335, #12222 and #11898 are closed as superseded or adopted (D9). Converting first and making every author rebase onto `.ts` was the alternative. It costs six contributors a rebase for no gain, since those PRs are small and near ready.
 
