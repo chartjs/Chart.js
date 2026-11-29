@@ -2282,6 +2282,37 @@ describe('Chart', function() {
       meta = chart.getDatasetMeta(0);
       expect(meta.type).toBe('bar');
     });
+
+    it('should destroy the right controller when a dataset type changes alongside an earlier insert', function() {
+      const a = {data: [1, 2, 3]};
+      const b = {data: [3, 2, 1]};
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['x', 'y', 'z'],
+          datasets: [a, b]
+        }
+      });
+
+      const aMetaBefore = chart.getDatasetMeta(0);
+      const bMetaBefore = chart.getDatasetMeta(1);
+      const aDestroySpy = vi.spyOn(aMetaBefore.controller, '_destroy');
+      const bDestroySpy = vi.spyOn(bMetaBefore.controller, '_destroy');
+
+      chart.data.datasets.unshift({data: [2, 2, 2]});
+      a.type = 'bar';
+      chart.update();
+
+      const aMetaAfter = chart.getDatasetMeta(1);
+      const bMetaAfter = chart.getDatasetMeta(2);
+
+      expect(aDestroySpy).toHaveBeenCalledTimes(1);
+      expect(bDestroySpy).not.toHaveBeenCalled();
+      expect(aMetaAfter.type).toBe('bar');
+      expect(aMetaAfter.controller).toBeInstanceOf(Chart.controllers.bar);
+      expect(bMetaAfter.type).toBe('line');
+      expect(bMetaAfter.controller).toBe(bMetaBefore.controller);
+    });
   });
 
   describe('plugin.extensions', function() {
