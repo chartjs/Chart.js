@@ -119,7 +119,11 @@ class TimeSeriesScale extends TimeScale {
   _generate() {
     const min = this.min;
     const max = this.max;
-    let timestamps = super.getDataTimestamps();
+    const timestamps = super.getDataTimestamps();
+    // determineDataLimits moves min and max 1ms apart around a single timestamp; those limits are not ticks.
+    if (timestamps.length === 1 && timestamps[0] - min === 1 && max - timestamps[0] === 1) {
+      return timestamps;
+    }
     if (!timestamps.includes(min) || !timestamps.length) {
       timestamps.splice(0, 0, min);
     }
