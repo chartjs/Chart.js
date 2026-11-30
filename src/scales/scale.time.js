@@ -380,6 +380,11 @@ export default class TimeScale extends Scale {
     if (options.bounds === 'ticks' && timestamps.length) {
       this.min = this._userMin || timestamps[0];
       this.max = this._userMax || timestamps[timestamps.length - 1];
+      // A single tick: keep max above min, as determineDataLimits does.
+      if (!(this.max > this.min)) {
+        this.min -= 1;
+        this.max += 1;
+      }
     }
 
     const min = this.min;
