@@ -387,6 +387,7 @@ export default defineConfig({
         {
           title: 'Migration',
           children: [
+            'migration/v5-migration',
             'migration/v4-migration',
             'migration/v3-migration',
           ]

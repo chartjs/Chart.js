@@ -277,7 +277,6 @@ interface BorderOptions {
     // (undocumented)
     color: Color_2;
     dash: Scriptable<number[], ScriptableScaleContext>;
-    // (undocumented)
     dashOffset: Scriptable<number, ScriptableScaleContext>;
     display: boolean;
     // (undocumented)
@@ -1925,6 +1924,8 @@ export function getStyle(el: HTMLElement, property: string): string;
 interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    dash: Scriptable<number[], ScriptableScaleContext>;
+    dashOffset: ScriptableAndArray<number, ScriptableScaleContext>;
     display: boolean;
     drawOnChartArea: boolean;
     drawTicks: boolean;
