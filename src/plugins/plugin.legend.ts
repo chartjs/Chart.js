@@ -706,10 +706,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       }
     }
 
-    const maxWidth = isHorizontal ? this.maxWidth : (options.maxWidth || this.maxWidth);
-    const maxHeight = isHorizontal ? (options.maxHeight || this.maxHeight) : this.maxHeight;
-    this.width = Math.min(width, maxWidth);
-    this.height = Math.min(height, maxHeight);
+    this.width = Math.min(width, options.maxWidth || this.maxWidth);
+    this.height = Math.min(height, options.maxHeight || this.maxHeight);
   }
 
   /**
@@ -1118,14 +1116,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
    */
   _computeTitleHeight() {
     const titleOpts = this.options.title;
-    if (!titleOpts.display) {
-      return 0;
-    }
     const titleFont = toFont(titleOpts.font);
     const titlePadding = toPadding(titleOpts.padding);
-    // A title given as an array has one line per element.
-    const lines = isArray(titleOpts.text) ? titleOpts.text.length : 1;
-    return titleFont.lineHeight * lines + titlePadding.height;
+    return titleOpts.display ? titleFont.lineHeight + titlePadding.height : 0;
   }
 
   /**

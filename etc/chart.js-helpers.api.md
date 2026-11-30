@@ -2152,9 +2152,12 @@ interface LegendOptions<TType extends ChartType> {
         maxRows: number;
         padding: Padding;
         align: 'start' | 'center' | 'end';
-        grid: boolean | { x?: boolean; y?: boolean; },
+        grid: boolean | {
+            x?: boolean;
+            y?: boolean;
+        };
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
-    }
+    };
     onClick(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onHover(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onLeave(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
