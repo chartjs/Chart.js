@@ -127,7 +127,7 @@ These paths are valid under `defaults` for global configuration and `options` fo
 
 ## animation
 
-The default configuration is defined here: <a href="https://github.com/chartjs/Chart.js/blob/master/src/core/core.animations.defaults.js" target="_blank">core.animations.defaults.js</a>
+The default configuration is defined here: <a href="https://github.com/chartjs/Chart.js/blob/master/src/core/core.animations.defaults.ts" target="_blank">core.animations.defaults.ts</a>
 
 Namespace: `options.animation`
 
@@ -149,7 +149,7 @@ Namespace: `options.animations[animation]`
 
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
-| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object.
+| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object. A name with dots is the path to a property of an inner object, see [inner objects](#animating-properties-of-inner-objects).
 | `type` | `string` | `typeof property` | Type of property, determines the interpolator used. Possible values: `'number'`, `'color'` and `'boolean'`. Only really needed for `'color'`, because `typeof` does not get that right.
 | `from`  | `number`\|`Color`\|`boolean` | `undefined` | Start value for the animation. Current value is used when `undefined`
 | `to`  | `number`\|`Color`\|`boolean` | `undefined` | End value for the animation. Updated value is used when `undefined`
@@ -168,11 +168,28 @@ Namespace: `options.animations[animation]`
 These default animations are overridden by most of the dataset controllers.
 :::
 
+### Animating properties of inner objects
+
+A property of an inner object of the element or of its options is named by its path, the keys joined with dots. This animates the top left corner of the bars when their `borderRadius` changes:
+
+```javascript
+options: {
+  animations: {
+    corners: {
+      properties: ['borderRadius.topLeft'],
+      type: 'number'
+    }
+  }
+}
+```
+
+The other properties of the inner object change to their new values at once. When the previous value was a number, as `borderRadius: 0` is for every corner, the path starts from that number. When the new value is not an object, the property changes as a whole, animated if its own name is in `properties` too (`['borderRadius', 'borderRadius.topLeft']`). A key that has a dot in it is written with `\.`, as in `'my\\.key.size'` in JavaScript.
+
 ## transitions
 
 The core transitions are `'active'`, `'hide'`, `'reset'`, `'resize'`, `'show'`.
 A custom transition can be used by passing a custom `mode` to [update](../developers/api.md#updatemode).
-Transition extends the main [animation configuration](#animation-configuration) and [animations configuration](#animations-configuration).
+Transition extends the main [animation configuration](#animation-configuration) and [animations configuration](#animations-2).
 
 ### Default transitions
 

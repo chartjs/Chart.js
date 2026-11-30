@@ -1,11 +1,11 @@
 import Animations from '../core/core.animations.js';
 import Element from '../core/core.element.js';
 import {addRoundedRectPath} from '../helpers/helpers.canvas.js';
-import {each, noop, isNullOrUndef, isArray, _elementsEqual, isObject} from '../helpers/helpers.core.js';
+import {each, noop, isNullOrUndef, isArray, _elementsEqual, isObject, _pointerOwnsActive} from '../helpers/helpers.core.js';
 import {toFont, toPadding, toTRBLCorners} from '../helpers/helpers.options.js';
 import {getRtlAdapter, overrideTextDirection, restoreTextDirection} from '../helpers/helpers.rtl.js';
 import {distanceBetweenPoints, _limitValue} from '../helpers/helpers.math.js';
-import {createContext, drawPoint} from '../helpers/index.js';
+import {createContext, drawPoint, _isPointInArea} from '../helpers/index.js';
 
 /**
  * @typedef { import('../platform/platform.base.js').Chart } Chart
@@ -13,6 +13,40 @@ import {createContext, drawPoint} from '../helpers/index.js';
  * @typedef { import('../types/index.js').ActiveElement } ActiveElement
  * @typedef { import('../core/core.interaction.js').InteractionItem } InteractionItem
  */
+
+/**
+ * The chart area of the tooltip a positioner runs for, when it runs for one.
+ * A positioner can also be called on its own, without a tooltip as `this`.
+ */
+function getChartArea(tooltip) {
+  return tooltip && tooltip.chart ? tooltip.chart.chartArea : undefined;
+}
+
+/**
+ * The point the interaction modes measure an element by: the centre of the visible part
+ * for a bar, the centre point for any other element.
+ */
+function getMeasurePoint(el, chartArea) {
+  const areaCenter = chartArea && el._getAreaCenter && el._getAreaCenter(chartArea);
+  return areaCenter || el.getCenterPoint();
+}
+
+/**
+ * The point the tooltip anchors to. A bar cut off by the chart area points at the centre
+ * of its visible part; a bar wholly inside, and any other element, at its `tooltipPosition`.
+ */
+function getAnchorPosition(el, chartArea) {
+  const position = el.tooltipPosition();
+  const areaCenter = chartArea && el._getAreaCenter && el._getAreaCenter(chartArea);
+  if (!areaCenter) {
+    return position;
+  }
+  // A bar's tooltip position is its head, and its centre is midway to its base,
+  // so the base is the head mirrored through the centre.
+  const center = el.getCenterPoint();
+  const base = {x: 2 * center.x - position.x, y: 2 * center.y - position.y};
+  return _isPointInArea(position, chartArea) && _isPointInArea(base, chartArea) ? position : areaCenter;
+}
 
 const positioners = {
   /**
@@ -23,6 +57,7 @@ const positioners = {
       return false;
     }
 
+    const chartArea = getChartArea(this);
     let i, len;
     let xSet = new Set();
     let y = 0;
@@ -31,7 +66,7 @@ const positioners = {
     for (i = 0, len = items.length; i < len; ++i) {
       const el = items[i].element;
       if (el && el.hasValue()) {
-        const pos = el.tooltipPosition();
+        const pos = getAnchorPosition(el, chartArea);
         xSet.add(pos.x);
         y += pos.y;
         ++count;
@@ -59,6 +94,7 @@ const positioners = {
       return false;
     }
 
+    const chartArea = getChartArea(this);
     let x = eventPosition.x;
     let y = eventPosition.y;
     let minDistance = Number.POSITIVE_INFINITY;
@@ -67,7 +103,7 @@ const positioners = {
     for (i = 0, len = items.length; i < len; ++i) {
       const el = items[i].element;
       if (el && el.hasValue()) {
-        const center = el.getCenterPoint();
+        const center = getMeasurePoint(el, chartArea);
         const d = distanceBetweenPoints(eventPosition, center);
 
         if (d < minDistance) {
@@ -78,7 +114,7 @@ const positioners = {
     }
 
     if (nearestElement) {
-      const tp = nearestElement.tooltipPosition();
+      const tp = getAnchorPosition(nearestElement, chartArea);
       x = tp.x;
       y = tp.y;
     }
@@ -466,6 +502,8 @@ export class Tooltip extends Element {
 
     this.opacity = 0;
     this._active = [];
+    // Whether `_active` was set by `setActiveElements`: such a set stays outside chartArea.
+    this._activeSetByCode = false;
     this._eventPosition = undefined;
     this._size = undefined;
     this._cachedAnimations = undefined;
@@ -641,7 +679,28 @@ export class Tooltip extends Element {
     let properties;
     let tooltipItems = [];
 
-    if (!active.length) {
+    if (active.length) {
+      tooltipItems = this._createItems(options);
+    }
+
+    // Hide the tooltip when nothing is active or every item was filtered
+    // out, so content callbacks are not invoked with an empty item array
+    if (!tooltipItems.length) {
+      if (active.length) {
+        // Every item was filtered out: clear the content so the previous
+        // body is not drawn with the cleared label colors while fading out
+        this.title = [];
+        this.beforeBody = [];
+        this.body = [];
+        this.afterBody = [];
+        this.footer = [];
+        const position = positioners[options.position].call(this, active, this._eventPosition);
+        if (position !== false) {
+          // _positionChanged() compares against the caret, so a repeated event on a filtered item is not a position change
+          this.caretX = position.x;
+          this.caretY = position.y;
+        }
+      }
       if (this.opacity !== 0) {
         properties = {
           opacity: 0
@@ -649,7 +708,6 @@ export class Tooltip extends Element {
       }
     } else {
       const position = positioners[options.position].call(this, active, this._eventPosition);
-      tooltipItems = this._createItems(options);
 
       this.title = this.getTitle(tooltipItems, options);
       this.beforeBody = this.getBeforeBody(tooltipItems, options);
@@ -1084,9 +1142,26 @@ export class Tooltip extends Element {
       // Footer
       this.drawFooter(pt, ctx, options);
 
-      restoreTextDirection(ctx, options.textDirection);
+      restoreTextDirection(ctx);
 
       ctx.restore();
+    }
+  }
+
+  /**
+   * Drops the active elements whose data is hidden or no longer exists, after the chart
+   * updated its datasets, as the chart does with its own. The tooltip hides when none is left.
+   * @private
+   */
+  _dropHiddenActive() {
+    const lastActive = this._active;
+    const active = this.chart._filterActive(lastActive);
+    if (active.length !== lastActive.length) {
+      this._active = active;
+      // As in handleEvent: a tooltip that is neither drawn nor external is not laid out.
+      if (this.options.enabled || this.options.external) {
+        this.update(true);
+      }
     }
   }
 
@@ -1117,7 +1192,9 @@ export class Tooltip extends Element {
         element: meta.data[index],
         index,
       };
-    });
+    }).filter(({element}) => element);
+    // Before the "changed" test: setting the elements that are already active still makes them the code's.
+    this._activeSetByCode = true;
     const changed = !_elementsEqual(lastActive, active);
     const positionChanged = this._positionChanged(active, eventPosition);
 
@@ -1152,7 +1229,13 @@ export class Tooltip extends Element {
     const positionChanged = this._positionChanged(active, e);
 
     // Remember Last Actives
-    const changed = replay || !_elementsEqual(active, lastActive) || positionChanged;
+    const elementsChanged = !_elementsEqual(active, lastActive);
+    const changed = replay || elementsChanged || positionChanged;
+
+    // A position change alone does not count: only the elements do, as in the chart.
+    if (_pointerOwnsActive(inChartArea, replay, elementsChanged)) {
+      this._activeSetByCode = false;
+    }
 
     // Only handle target event on tooltip change
     if (changed) {
@@ -1188,12 +1271,9 @@ export class Tooltip extends Element {
     }
 
     if (!inChartArea) {
-      // Let user control the active elements outside chartArea. Eg. using Legend.
-      // But make sure that active elements are still valid.
-      return lastActive.filter(i =>
-        this.chart.data.datasets[i.datasetIndex] &&
-        this.chart.getDatasetMeta(i.datasetIndex).controller.getParsed(i.index) !== undefined
-      );
+      // Outside chartArea, the elements set by code stay (eg. by a legend onHover), and the pointer's end.
+      // The chart's filter leaves out the ones that are hidden, removed, or whose controller is gone.
+      return this._activeSetByCode ? this.chart._filterActive(lastActive) : [];
     }
 
     // Find Active Elements for tooltips
@@ -1234,6 +1314,12 @@ export default {
   beforeUpdate(chart, _args, options) {
     if (chart.tooltip) {
       chart.tooltip.initialize(options);
+    }
+  },
+
+  afterUpdate(chart) {
+    if (chart.tooltip) {
+      chart.tooltip._dropHiddenActive();
     }
   },
 
