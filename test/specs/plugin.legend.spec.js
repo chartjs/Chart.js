@@ -2388,8 +2388,8 @@ describe('Legend block tests', function() {
         expect(chart.legend.navigation.page).toBe(0);
 
         const next = {
-          x: chart.legend.navigation.next.x + (chart.legend.navigation.next.width / 2),
-          y: chart.legend.navigation.next.y + (chart.legend.navigation.next.height / 2)
+          x: chart.legend.navigation.next.x + (chart.legend.options.navigation.arrowSize / 2),
+          y: chart.legend.navigation.next.y + (chart.legend.options.navigation.arrowSize / 2)
         };
 
         await triggerMouseEvent(chart, 'click', next);
@@ -2411,8 +2411,8 @@ describe('Legend block tests', function() {
         expect(chart.legend.legendHitBoxes.length).toBe(2);
 
         const prev = {
-          x: chart.legend.navigation.prev.x + (chart.legend.navigation.prev.width / 2),
-          y: chart.legend.navigation.prev.y + (chart.legend.navigation.prev.height / 2)
+          x: chart.legend.navigation.prev.x + (chart.legend.options.navigation.arrowSize / 2),
+          y: chart.legend.navigation.prev.y + (chart.legend.options.navigation.arrowSize / 2)
         };
 
         await triggerMouseEvent(chart, 'click', prev);
@@ -2982,8 +2982,8 @@ describe('Legend block tests', function() {
         expect(chart.legend.navigation.page).toBe(0);
 
         const next = {
-          x: chart.legend.navigation.next.x + (chart.legend.navigation.next.width / 2),
-          y: chart.legend.navigation.next.y + (chart.legend.navigation.next.height / 2)
+          x: chart.legend.navigation.next.x + (chart.legend.options.navigation.arrowSize / 2),
+          y: chart.legend.navigation.next.y + (chart.legend.options.navigation.arrowSize / 2)
         };
 
         await triggerMouseEvent(chart, 'click', next);
@@ -3005,8 +3005,8 @@ describe('Legend block tests', function() {
         expect(chart.legend.legendHitBoxes.length).toBe(2);
 
         const prev = {
-          x: chart.legend.navigation.prev.x + (chart.legend.navigation.prev.width / 2),
-          y: chart.legend.navigation.prev.y + (chart.legend.navigation.prev.height / 2)
+          x: chart.legend.navigation.prev.x + (chart.legend.options.navigation.arrowSize / 2),
+          y: chart.legend.navigation.prev.y + (chart.legend.options.navigation.arrowSize / 2)
         };
 
         await triggerMouseEvent(chart, 'click', prev);
@@ -3438,8 +3438,8 @@ describe('Legend block tests', function() {
           expect(rtl.right).toBeCloseTo(ltr.right, 3);
 
           for (const button of ['prev', 'next']) {
-            const {x, y, width} = ltr.navigation[button];
-            expect(rtl.navigation[button].x, button).toBeCloseTo(mirrorX(ltr, x, width), 3);
+            const {x, y} = ltr.navigation[button];
+            expect(rtl.navigation[button].x, button).toBeCloseTo(mirrorX(ltr, x, ltr.options.navigation.arrowSize), 3);
             expect(rtl.navigation[button].y, button).toBeCloseTo(y, 3);
           }
 
@@ -3448,8 +3448,8 @@ describe('Legend block tests', function() {
           expect(rtl.navigation.prev.x).toBeGreaterThan(rtl.navigation.next.x);
 
           // The page count is drawn between the buttons, so the gap keeps its width.
-          const ltrGap = ltr.navigation.next.x - (ltr.navigation.prev.x + ltr.navigation.prev.width);
-          const rtlGap = rtl.navigation.prev.x - (rtl.navigation.next.x + rtl.navigation.next.width);
+          const ltrGap = ltr.navigation.next.x - (ltr.navigation.prev.x + ltr.options.navigation.arrowSize);
+          const rtlGap = rtl.navigation.prev.x - (rtl.navigation.next.x + rtl.options.navigation.arrowSize);
           expect(rtlGap).toBeCloseTo(ltrGap, 3);
         });
       }
@@ -3457,8 +3457,8 @@ describe('Legend block tests', function() {
       it('should change pages when clicking on the mirrored navigation', async function() {
         const chart = createChart('top', true, {maxRows: 1});
         const center = (button) => ({
-          x: chart.legend.navigation[button].x + (chart.legend.navigation[button].width / 2),
-          y: chart.legend.navigation[button].y + (chart.legend.navigation[button].height / 2)
+          x: chart.legend.navigation[button].x + (chart.legend.options.navigation.arrowSize / 2),
+          y: chart.legend.navigation[button].y + (chart.legend.options.navigation.arrowSize / 2)
         });
 
         expect(chart.legend.navigation.page).toBe(0);
@@ -3475,15 +3475,16 @@ describe('Legend block tests', function() {
         const chart = createChart('top', true, {maxRows: 1});
         const legend = chart.legend;
         const {prev, next} = legend.navigation;
-        const padding = chart.options.plugins.legend.navigation.arrowSize * 0.3;
-        const y = prev.y + (prev.height / 2);
+        const {arrowSize} = chart.options.plugins.legend.navigation;
+        const padding = arrowSize * 0.3;
+        const y = prev.y + (arrowSize / 2);
 
         // The previous button is on the right: its outer side is the right one.
-        expect(legend._getNavigationDirAt(prev.x + prev.width + padding - 0.5, y)).toBe(-1);
+        expect(legend._getNavigationDirAt(prev.x + arrowSize + padding - 0.5, y)).toBe(-1);
         expect(legend._getNavigationDirAt(prev.x - padding + 0.5, y)).toBe(0);
         // The next button is on the left: its outer side is the left one.
         expect(legend._getNavigationDirAt(next.x - padding + 0.5, y)).toBe(1);
-        expect(legend._getNavigationDirAt(next.x + next.width + padding - 0.5, y)).toBe(0);
+        expect(legend._getNavigationDirAt(next.x + arrowSize + padding - 0.5, y)).toBe(0);
       });
     });
   });

@@ -5,20 +5,23 @@ import {addRoundedRectPath, drawPointLegend, renderText} from '../helpers/helper
 import {
   _isBetween,
   _isClickEvent,
+  _limitValue,
   callback as call,
   clipArea,
+  color as helpersColor,
   getRtlAdapter,
   isArray,
+  isPatternOrGradient,
   overrideTextDirection,
   restoreTextDirection,
   toFont,
   toPadding,
+  toRadians,
   unclipArea,
   valueOrDefault,
 } from '../helpers/index.js';
 import {_alignStartEnd, _textX, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {toTRBLCorners} from '../helpers/helpers.options.js';
-import {Color} from '@kurkle/color';
 import type {AnyObject} from '../types/basic.js';
 import type {TRBL} from '../types/geometric.js';
 import type {
@@ -142,11 +145,12 @@ interface LegendNavigationBlock {
   right?: number;
 }
 
+/**
+ * The top left corner of a navigation button, which is `arrowSize` wide and tall.
+ */
 interface LegendNavigationButton {
   x: number;
   y: number;
-  width: number;
-  height: number;
 }
 
 interface LegendNavigationState {
@@ -157,13 +161,10 @@ interface LegendNavigationState {
   itemWidth: number;
   /** The height of every item when the grid aligns them vertically, else 0. */
   itemHeight: number;
-  navWidth: number;
   navHeight: number;
   /** The number of rows or columns on a page. */
   maxBlocks: number;
   blocks: LegendNavigationBlock[];
-  /** The page count label. */
-  text: string;
   prev: LegendNavigationButton;
   next: LegendNavigationButton;
   /** The legend items on the current page. */
@@ -397,11 +398,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       totalPages: 0,
       itemWidth: 0,
       itemHeight: 0,
-      navWidth: 0,
       navHeight: 0,
       maxBlocks: 0,
       blocks: undefined,
-      text: undefined,
       prev: undefined,
       next: undefined,
       legendItems: this.legendItems,
@@ -586,12 +585,11 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     }
 
     const font = toFont(navOpts.font);
-    const page = navigation.page = Math.max(0, Math.min(totalPages - 1, navigation.page));
-    const text = navigation.text = `${page + 1}/${totalPages}`;
+    const page = navigation.page = _limitValue(navigation.page, 0, totalPages - 1);
 
     ctx.save();
     ctx.font = font.string;
-    const textWidth = ctx.measureText(text).width;
+    const textWidth = ctx.measureText(getPageText(page, totalPages)).width;
     ctx.restore();
 
     this._placeNavigationControls(textWidth, font);
@@ -613,7 +611,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     const {arrowSize} = navOpts;
 
     const padding = toPadding(navOpts.padding);
-    const navWidth = navigation.navWidth = (arrowSize * 2) + padding.width + textWidth + font.size;
+    const navWidth = (arrowSize * 2) + padding.width + textWidth + font.size;
 
     let left = this.left;
     let right = this.right;
@@ -632,8 +630,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     const nextX = prevX + arrowSize + textWidth + font.size;
     const y = (this.top || 0) + this.height - navHeight + padding.top;
 
-    navigation.prev = {x: rtlHelper.leftForLtr(rtlHelper.x(prevX), arrowSize), y, width: arrowSize, height: arrowSize};
-    navigation.next = {x: rtlHelper.leftForLtr(rtlHelper.x(nextX), arrowSize), y, width: arrowSize, height: arrowSize};
+    navigation.prev = {x: rtlHelper.leftForLtr(rtlHelper.x(prevX), arrowSize), y};
+    navigation.next = {x: rtlHelper.leftForLtr(rtlHelper.x(nextX), arrowSize), y};
   }
 
   /**
@@ -1010,7 +1008,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       return;
     }
     const {ctx, options: {navigation: navOpts}} = this;
-    const {page, totalPages, maxBlocks, prev, next, text} = this.navigation;
+    const {page, totalPages, maxBlocks, prev, next} = this.navigation;
 
     if (totalPages <= 1 && navOpts.display === 'auto') {
       return;
@@ -1052,7 +1050,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     // The page count sits between the buttons: after the left one, which is
     // the previous button, or the next one when mirrored for right-to-left.
     const textX = Math.min(prev.x, next.x) + arrowSize + (font.size / 2);
-    renderText(ctx, text, textX, prev.y + (arrowSize / 2), font);
+    renderText(ctx, getPageText(page, totalPages), textX, prev.y + (arrowSize / 2), font);
     ctx.restore();
   }
 
@@ -1216,7 +1214,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     }
 
     const {page, totalPages} = navigation;
-    const newPage = navigation.page = Math.max(0, Math.min(totalPages - 1, page + dir));
+    const newPage = navigation.page = _limitValue(page + dir, 0, totalPages - 1);
 
     if (newPage !== page) {
       this.buildNavigation();
@@ -1285,6 +1283,13 @@ function calculateItemHeight(_itemHeight: number, legendItem: LegendItem, fontLi
 }
 
 /**
+ * The page count label, such as "2/5".
+ */
+function getPageText(page: number, totalPages: number) {
+  return `${page + 1}/${totalPages}`;
+}
+
+/**
  * The corners of a navigation arrow, a triangle centered on (cx, cy) that
  * points down, turned by `rotation` degrees counterclockwise.
  */
@@ -1296,7 +1301,7 @@ function getNavArrow(cx: number, cy: number, size: number, rotation = 0) {
     {x: cx + half, y: cy - half}
   ];
 
-  const radians = (Math.PI / 180) * rotation;
+  const radians = toRadians(rotation);
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
 
@@ -1414,7 +1419,11 @@ export default {
       align: 'start',
       grid: true,
       activeColor: (ctx) => ctx.chart.options.color,
-      inactiveColor: (ctx) => new Color(ctx.chart.options.plugins.legend.navigation.activeColor).alpha(0.4).rgbString(),
+      inactiveColor: (ctx) => {
+        // A gradient or a pattern cannot be made transparent, so it is kept.
+        const activeColor = ctx.chart.options.plugins.legend.navigation.activeColor;
+        return isPatternOrGradient(activeColor) ? activeColor : helpersColor(activeColor as string).alpha(0.4).rgbString();
+      },
       font: {
         weight: 'bold',
         size: 14

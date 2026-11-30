@@ -1982,7 +1982,7 @@ const _default_3: {
             align: string;
             grid: boolean;
             activeColor: (ctx: any) => any;
-            inactiveColor: (ctx: any) => string;
+            inactiveColor: (ctx: any) => string | CanvasGradient | CanvasPattern;
             font: {
                 weight: string;
                 size: number;
@@ -2937,12 +2937,8 @@ interface LegendNavigationBlock {
     width: number;
 }
 
-// @public (undocumented)
+// @public
 interface LegendNavigationButton {
-    // (undocumented)
-    height: number;
-    // (undocumented)
-    width: number;
     // (undocumented)
     x: number;
     // (undocumented)
@@ -2966,13 +2962,10 @@ interface LegendNavigationState {
     // (undocumented)
     navHeight: number;
     // (undocumented)
-    navWidth: number;
-    // (undocumented)
     next: LegendNavigationButton;
     page: number;
     // (undocumented)
     prev: LegendNavigationButton;
-    text: string;
     // (undocumented)
     totalPages: number;
     // (undocumented)
