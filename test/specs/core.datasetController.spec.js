@@ -1221,6 +1221,79 @@ describe('Chart.DatasetController', function() {
     expect(meta._parsed[0]._stacks).toEqual(expect.objectContaining({y: {0: 10, 1: 20, _top: 1, _bottom: null, _visualValues: {0: 10, 1: 20}}}));
   });
 
+  describe('hidden datasets', function() {
+    function createChart(hidden) {
+      return acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{
+            data: [1, 2, 3]
+          }, {
+            data: [3, 2, 1],
+            hidden
+          }]
+        },
+        options: {
+          animation: false
+        }
+      });
+    }
+
+    it('should not update the elements of a dataset configured as hidden', function() {
+      var chart = createChart(true);
+      var meta = chart.getDatasetMeta(1);
+      var spy = vi.spyOn(meta.controller, 'update');
+
+      chart.update();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(meta.data.length).toBe(3);
+      expect(meta.data[0].x).toBeUndefined();
+    });
+
+    it('should not update the elements of a dataset hidden by the api', function() {
+      var chart = createChart(false);
+      var meta = chart.getDatasetMeta(1);
+      chart.setDatasetVisibility(1, false);
+      var spy = vi.spyOn(meta.controller, 'update');
+
+      chart.update();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('should update the elements of a hidden dataset when animations are enabled', function() {
+      var chart = createChart(true);
+      var meta = chart.getDatasetMeta(1);
+      var spy = vi.spyOn(meta.controller, 'update');
+
+      chart.options.animation = {duration: 0};
+      chart.update();
+
+      expect(spy).toHaveBeenCalled();
+      expect(meta.data[0].x).toBeCloseToPixel(chart.scales.x.getPixelForValue(0));
+    });
+
+    it('should update the elements of a hidden dataset when it is shown', function() {
+      var chart = createChart(true);
+      var meta = chart.getDatasetMeta(1);
+
+      chart.data.datasets[1].data = [4, 5, 6, 7];
+      chart.data.labels.push('d');
+      chart.update();
+      expect(meta.data.length).toBe(4);
+
+      chart.show(1);
+
+      expect(meta.data.length).toBe(4);
+      meta.data.forEach(function(point, i) {
+        expect(point.x).toBeCloseToPixel(chart.scales.x.getPixelForValue(i));
+        expect(point.y).toBeCloseToPixel(chart.scales.y.getPixelForValue(4 + i));
+      });
+    });
+  });
+
   describe('resolveDataElementOptions', function() {
     it('should cache options when possible', function() {
       const chart = acquireChart({

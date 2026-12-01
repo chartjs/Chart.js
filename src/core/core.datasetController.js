@@ -716,6 +716,11 @@ export default class DatasetController {
 	 */
   _update(mode) {
     const meta = this._cachedMeta;
+    // The elements of a hidden dataset are kept up to date only as the starting point of
+    // the animations when it is shown. Without animations, they need no update until then.
+    if (this.chart._animationsDisabled && !this.chart.isDatasetVisible(this.index)) {
+      return;
+    }
     this.update(mode || 'default');
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
