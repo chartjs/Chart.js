@@ -16,6 +16,11 @@ describe('Chart.helpers.options', function() {
     it ('should support percentage values', function() {
       expect(toLineHeight('140%', 16)).toBe(16 * 1.4);
     });
+    it ('should support values without a leading zero', function() {
+      expect(toLineHeight('.5', 16)).toBe(16 * 0.5);
+      expect(toLineHeight('.5em', 16)).toBe(16 * 0.5);
+      expect(toLineHeight('.5px', 16)).toBe(0.5);
+    });
     it ('should fallback to default (1.2) for invalid values', function() {
       expect(toLineHeight(null, 16)).toBe(16 * 1.2);
       expect(toLineHeight(undefined, 16)).toBe(16 * 1.2);
