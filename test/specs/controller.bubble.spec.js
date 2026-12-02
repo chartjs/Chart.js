@@ -58,6 +58,44 @@ describe('Chart.controllers.bubble', function() {
     expect(meta.data[3] instanceof Chart.elements.PointElement).toBe(true);
   });
 
+  describe.each([
+    ['object', (x, y, r) => ({x, y, r})],
+    ['tuple', (x, y, r) => [x, y, r]],
+  ])('%s data', function(_format, point) {
+    function chartFor(data) {
+      return window.acquireChart({
+        type: 'bubble',
+        data: {datasets: [{data}]},
+        options: {animation: false},
+      });
+    }
+
+    it('should skip null point placeholders between coordinates', function() {
+      const chart = chartFor([point(1, 2, 5), null, point(4, 8, 9)]);
+      const points = chart.getDatasetMeta(0).data;
+
+      expect(points.map(item => item.skip)).toEqual([false, true, false]);
+      expect(points[0].options.radius).toBe(5);
+      expect(points[2].options.radius).toBe(9);
+    });
+
+    it('should retain the coordinates after a leading null point', function() {
+      const chart = chartFor([null, point(1, 2, 5), point(4, 8, 9)]);
+      const points = chart.getDatasetMeta(0).data;
+
+      expect(points.map(item => item.skip)).toEqual([true, false, false]);
+      expect(points[1].x).toBeCloseTo(chart.scales.x.getPixelForValue(1));
+      expect(points[1].y).toBeCloseTo(chart.scales.y.getPixelForValue(2));
+      expect(points[1].options.radius).toBe(5);
+
+      chart.data.datasets[0].data.push(null, point(6, 10, 12));
+      chart.update();
+
+      expect(points.map(item => item.skip)).toEqual([true, false, false, true, false]);
+      expect(points[4].options.radius).toBe(12);
+    });
+  });
+
   it('should draw all elements', function() {
     var chart = window.acquireChart({
       type: 'bubble',
