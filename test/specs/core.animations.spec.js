@@ -353,6 +353,42 @@ describe('Chart.animations', function() {
       expect(target.level).toBe(level);
     });
 
+    it('should remove an omitted bar corner while the other corner continues animating', function() {
+      let borderRadius = {topLeft: 10, topRight: 20};
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A'], datasets: [{data: [5], borderRadius: () => borderRadius}]},
+        options: {
+          animation: false,
+          animations: {
+            corners: {
+              properties: ['borderRadius.topLeft', 'borderRadius.topRight'],
+              type: 'number',
+              easing: 'linear'
+            }
+          }
+        }
+      });
+      const bar = chart.getDatasetMeta(0).data[0];
+
+      chart.options.animation = {duration: 500};
+      borderRadius = {topLeft: 30, topRight: 40};
+      chart.update();
+
+      const left = bar.options.$animations['borderRadius.topLeft'];
+      tickTo(bar.options, 0.5);
+      expect(bar.options.borderRadius.topRight).toBe(30);
+
+      borderRadius = {topRight: 0};
+      chart.update();
+
+      expect(bar.options.borderRadius).not.toHaveProperty('topLeft');
+      expect(left.active()).toBe(false);
+      expect(bar.options.borderRadius.topRight).toBe(30);
+      tickTo(bar.options, 1);
+      expect(bar.options.borderRadius).toEqual({topRight: 0});
+    });
+
     it('should animate the whole property when it is configured beside one of its paths', function() {
       const anims = new Chart.Animations({}, {value: {properties: ['level', 'level.value'], type: 'number', easing: 'linear', duration: 500}});
       const target = {level: 0};
