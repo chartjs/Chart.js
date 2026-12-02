@@ -290,15 +290,16 @@ function animateProperty(cfg, running, name, target, key, value, date, animation
 }
 
 /**
- * The paths of `items` that are animated in `value`: those that lead to an inner object
- * and have a duration or an animation running. Cancels the animations of the others.
+ * The paths of `items` that resolve to a property in `value` and have a duration
+ * or an animation running. Cancels the animations of the others.
  */
 function animatedPaths(animatedProps, running, value, items) {
   const animated = [];
   for (const item of items) {
     const animation = running[item.prop];
     const active = animation && animation.active();
-    if (innerObject(value, item.path) && (active || animatedProps.get(item.prop).duration)) {
+    const inner = innerObject(value, item.path);
+    if (inner && item.key in inner && (active || animatedProps.get(item.prop).duration)) {
       animated.push(item);
     } else if (active) {
       animation.cancel();
