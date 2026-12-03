@@ -2417,10 +2417,36 @@ export interface LegendItem {
   textAlign?: TextAlign;
 }
 
+/**
+ * The state of the legend navigation, which splits the legend items into pages.
+ */
+export interface LegendNavigation {
+  /**
+   * Index of the current page, starting at 0.
+   */
+  page: number;
+  /**
+   * Number of pages.
+   */
+  totalPages: number;
+  /**
+   * Index, in the legend's `legendItems`, of the first item on the current page.
+   */
+  start: number;
+  /**
+   * Index, in the legend's `legendItems`, after the last item on the current page.
+   */
+  end: number;
+}
+
 export interface LegendElement<TType extends ChartType> extends Element<AnyObject, LegendOptions<TType>>, LayoutItem {
   chart: Chart<TType>;
   ctx: CanvasRenderingContext2D;
   legendItems?: LegendItem[];
+  /**
+   * The navigation state. It is undefined unless the navigation is displayed.
+   */
+  navigation?: LegendNavigation;
   options: LegendOptions<TType>;
   fit(): void;
 }
@@ -2579,6 +2605,57 @@ export interface LegendOptions<TType extends ChartType> {
      * The string title.
      */
     text: string;
+  };
+
+  /**
+   * Paging of the legend items: the items are split into pages, and the
+   * legend shows one page with buttons to move to the previous and next one.
+   */
+  navigation: {
+    /**
+     * Show/hide the legend navigation.
+     *
+     * With `true`, the buttons and the page count are shown even when there is
+     * a single page ("1/1"). With `'auto'`, they are shown only when the items
+     * need more than one page.
+     *
+     * The buttons respond to the same events as `onClick`: a `'click'`, or a
+     * `'mouseup'` when the legend's events do not include `'click'`.
+     * @default false
+     */
+    display: 'auto' | boolean;
+    /**
+     * Size of navigation arrows.
+     * @default 12
+     */
+    arrowSize: number;
+    /**
+     * Maximum number of lines shown on one page: rows in a top or bottom legend,
+     * columns in a left or right legend. Fewer fit if `maxHeight` (top,
+     * bottom) or `maxWidth` (left, right) leaves less room. By default, as
+     * many lines as fit, and at least one.
+     */
+    maxLines?: number;
+    /**
+     * Alignment of navigation buttons.
+     * @default 'start'
+     */
+    align: 'start' | 'center' | 'end';
+    /**
+     * Gives the legend items the same size, so that they stay aligned from page to page.
+     *
+     * `x` makes every item as wide as the widest one, and `y` as tall as the
+     * tallest one, in any legend position. A boolean sets both; an object such
+     * as `{x: true}` sets one axis and leaves the other off.
+     * @default true
+     */
+    grid: boolean | { x?: boolean; y?: boolean; };
+    /**
+     * Font style of the navigation page count label.
+     * @default
+     * { weight: 'bold', size: 14 }
+     */
+    font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
   };
 }
 

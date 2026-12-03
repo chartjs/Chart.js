@@ -218,6 +218,7 @@ export default defineConfig({
           children: [
             'legend/events',
             'legend/html',
+            'legend/navigation',
             'legend/point-style',
             'legend/position',
             'legend/title',
