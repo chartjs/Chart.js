@@ -3460,5 +3460,323 @@ describe('Legend block tests', function() {
         expect(legend._getNavigationDirAt(next.x + arrowSize + padding - 0.5, y)).toBe(0);
       });
     });
+
+    describe('paging', function() {
+      const makeLabels = (count, text = (i) => `Label ${i + 1}`) => Array.from({length: count}, (_, i) => text(i));
+
+      function createChart(legend, labels = makeLabels(30), canvas) {
+        return acquireChart({
+          type: 'doughnut',
+          data: {labels, datasets: [{data: labels.map(() => 1)}]},
+          options: {animation: false, plugins: {legend}}
+        }, canvas && {canvas});
+      }
+
+      // The number of rows or columns on the current page.
+      function pageLines(legend) {
+        const {legendHitBoxes: boxes, navigation: {start, end}} = legend;
+        const line = legend.isHorizontal() ? 'row' : 'col';
+        return boxes[end - 1][line] - boxes[start][line] + 1;
+      }
+
+      function clickButton(chart, button) {
+        const {arrowSize} = chart.legend.options.navigation;
+        const {x, y} = chart.legend.navigation[button];
+        return triggerMouseEvent(chart, 'click', {x: x + arrowSize / 2, y: y + arrowSize / 2});
+      }
+
+      async function goToLastPage(chart) {
+        const {totalPages} = chart.legend.navigation;
+        for (let i = 1; i < totalPages; i++) {
+          await clickButton(chart, 'next');
+        }
+        expect(chart.legend.navigation.page).toBe(totalPages - 1);
+      }
+
+      for (const width of [230, 200, 120]) {
+        it(`should not leave a page empty when the first item is wider than a ${width}px legend`, function() {
+          const chart = createChart(
+            {position: 'top', navigation: {display: true, maxLines: 1}},
+            ['Quarterly revenue by region north', 'b', 'c'],
+            {width, height: 300}
+          );
+          const {navigation, legendHitBoxes} = chart.legend;
+
+          expect(navigation.totalPages).toBe(3);
+          expect(navigation.start).toBe(0);
+          expect(navigation.end).toBe(1);
+          expect(legendHitBoxes.map((box) => box.row)).toEqual([0, 1, 2]);
+          // The buttons stay inside the legend.
+          expect(navigation.prev.x).toBeGreaterThanOrEqual(chart.legend.left);
+          expect(navigation.next.x).toBeGreaterThanOrEqual(chart.legend.left);
+        });
+      }
+
+      for (const position of ['top', 'right']) {
+        it(`should not show the navigation of a ${position} legend in auto mode when everything fits`, function() {
+          const chart = createChart({position, navigation: {display: 'auto', maxLines: 1}}, ['a', 'b', 'c']);
+
+          expect(chart.legend.navigation).toBeUndefined();
+          expect(chart.legend.legendHitBoxes.length).toBe(3);
+        });
+      }
+
+      it('should show a single page when display is true', function() {
+        const chart = createChart({position: 'top', navigation: {display: true}}, ['a', 'b', 'c']);
+        const fillText = vi.spyOn(chart.ctx, 'fillText');
+
+        chart.draw();
+
+        expect(chart.legend.navigation.totalPages).toBe(1);
+        expect(fillText.mock.calls.map((call) => call[0])).toContain('1/1');
+      });
+
+      for (const position of ['top', 'left']) {
+        it(`should keep the hit boxes of a ${position} legend paired with the legend items on every page`, async function() {
+          const chart = createChart({position, navigation: {display: true, maxLines: 1}}, makeLabels(60));
+          const legend = chart.legend;
+
+          expect(legend.navigation.totalPages).toBeGreaterThan(1);
+          expect(legend.legendHitBoxes.length).toBe(legend.legendItems.length);
+
+          await clickButton(chart, 'next');
+
+          const {page, start, end} = legend.navigation;
+          expect(page).toBe(1);
+          expect(start).toBeGreaterThan(0);
+          expect(legend.legendHitBoxes.length).toBe(legend.legendItems.length);
+          for (let i = start; i < end; i++) {
+            const box = legend.legendHitBoxes[i];
+            expect(legend._getLegendItemAt(box.left + box.width / 2, box.top + box.height / 2), `${i}`).toBe(legend.legendItems[i]);
+          }
+        });
+      }
+
+      it('should change the page without fitting the legend again', async function() {
+        const chart = createChart({position: 'top', navigation: {display: true, maxLines: 1}});
+        const fit = vi.spyOn(chart.legend, 'fit');
+        const {width, height} = chart.legend;
+
+        await clickButton(chart, 'next');
+
+        expect(chart.legend.navigation.page).toBe(1);
+        expect(fit).not.toHaveBeenCalled();
+        expect(chart.legend.width).toBe(width);
+        expect(chart.legend.height).toBe(height);
+      });
+
+      it('should measure each label once on update', function() {
+        const count = (display) => {
+          const chart = createChart({position: 'top', navigation: {display}}, makeLabels(100));
+          const measureText = vi.spyOn(chart.ctx, 'measureText');
+          chart.update();
+          return measureText.mock.calls.length;
+        };
+        const withoutNavigation = count(false);
+
+        // The page count label is measured too.
+        expect(count('auto')).toBeLessThanOrEqual(withoutNavigation + 1);
+        expect(count(true)).toBeLessThanOrEqual(withoutNavigation + 1);
+      });
+
+      it('should take as many rows as fit in maxHeight', function() {
+        const chart = createChart({position: 'top', maxHeight: 100, navigation: {display: true}});
+        const legend = chart.legend;
+        const padding = legend.options.labels.padding;
+        const navHeight = legend.navigation._navHeight;
+        const rowHeight = legend._rowHeights[0];
+
+        // 100 - 10 (padding) - 24 (controls) - 10 leaves 56: two rows of 12 + 10.
+        expect(rowHeight).toBe(12);
+        expect(navHeight).toBe(24);
+        expect(pageLines(legend)).toBe(2);
+        expect(legend.height).toBe(padding + 2 * (rowHeight + padding) + navHeight + 10);
+        expect(legend.navigation.totalPages).toBe(Math.ceil(legend._rowHeights.length / 2));
+      });
+
+      it('should take as many columns as fit in maxWidth', function() {
+        // Labels without text: every column is 40 (box) + 6 wide.
+        const chart = createChart({position: 'left', maxWidth: 200, navigation: {display: true}}, makeLabels(40, () => ''), {width: 800, height: 150});
+        const legend = chart.legend;
+
+        expect(legend.columnSizes[0].width).toBe(46);
+        // 200 - 10 leaves 190: three columns of 46 + 10.
+        expect(pageLines(legend)).toBe(3);
+        expect(legend.width).toBe(3 * 56 + 10);
+        expect(legend.navigation.totalPages).toBe(Math.ceil(legend.columnSizes.length / 3));
+      });
+
+      it('should show one row per page when maxHeight is smaller than a row', function() {
+        const chart = createChart({position: 'top', maxHeight: 20, navigation: {display: true}});
+        const legend = chart.legend;
+
+        expect(legend._rowHeights.length).toBeGreaterThan(1);
+        expect(pageLines(legend)).toBe(1);
+        expect(legend.navigation.totalPages).toBe(legend._rowHeights.length);
+      });
+
+      it('should keep a row that fits exactly on the page', function() {
+        // Two rows: 10 (padding) + 2 * (12 + 10) + 24 (controls) + 10.
+        const chart = createChart({position: 'top', maxHeight: 88, navigation: {display: true}});
+
+        expect(pageLines(chart.legend)).toBe(2);
+
+        chart.options.plugins.legend.maxHeight = 87;
+        chart.update();
+
+        expect(pageLines(chart.legend)).toBe(1);
+      });
+
+      it('should keep a column that fits exactly on the page', function() {
+        // Two columns: 2 * (46 + 10) + 10.
+        const chart = createChart({position: 'left', maxWidth: 122, navigation: {display: true}}, makeLabels(40, () => ''), {width: 800, height: 150});
+
+        expect(pageLines(chart.legend)).toBe(2);
+
+        chart.options.plugins.legend.maxWidth = 121;
+        chart.update();
+
+        expect(pageLines(chart.legend)).toBe(1);
+      });
+
+      it('should limit the lines of a page to maxLines when more would fit', function() {
+        const chart = createChart({position: 'top', maxHeight: 100, navigation: {display: true, maxLines: 1}});
+
+        expect(pageLines(chart.legend)).toBe(1);
+      });
+
+      it('should stay on a valid page when the data shrinks', async function() {
+        const chart = createChart({position: 'top', navigation: {display: true, maxLines: 1}});
+        await goToLastPage(chart);
+
+        chart.data.labels = ['a', 'b', 'c'];
+        chart.data.datasets[0].data = [1, 2, 3];
+        chart.update();
+
+        const {page, totalPages, start, end} = chart.legend.navigation;
+        expect(totalPages).toBe(1);
+        expect(page).toBe(0);
+        expect(start).toBe(0);
+        expect(end).toBe(3);
+      });
+
+      it('should stay on a valid page when the chart is resized', async function() {
+        const chart = createChart({position: 'top', navigation: {display: true, maxLines: 1}}, makeLabels(30), {width: 300, height: 300});
+        const pagesBefore = chart.legend.navigation.totalPages;
+        await goToLastPage(chart);
+
+        chart.resize(1200, 300);
+
+        const {page, totalPages, start, end} = chart.legend.navigation;
+        expect(totalPages).toBeLessThan(pagesBefore);
+        expect(page).toBe(totalPages - 1);
+        expect(end).toBe(30);
+        expect(start).toBeLessThan(end);
+      });
+
+      for (const [grid, x, y] of [[true, true, true], [false, false, false], [{x: true}, true, false], [{y: true}, false, true]]) {
+        it(`should size the cells for grid ${JSON.stringify(grid)}`, function() {
+          const chart = createChart({position: 'top', navigation: {display: true, grid}}, [['Two', 'lines'], 'A longer label', 'c']);
+          const {legendHitBoxes: boxes, _labelLayout: {cellWidth, cellHeight}} = chart.legend;
+
+          expect(cellWidth).toBe(x ? Math.max(...boxes.map((box) => box.width)) : 0);
+          expect(cellHeight).toBe(y ? Math.max(...boxes.map((box) => box.height)) : 0);
+        });
+      }
+
+      describe('arrows', function() {
+        const color = '#ff0000';
+
+        // The triangles that drawing the navigation fills: where they point,
+        // their colour and their opacity.
+        function drawnArrows(chart) {
+          const ctx = chart.ctx;
+          const arrows = [];
+          let points = [];
+          vi.spyOn(ctx, 'beginPath').mockImplementation(() => {
+            points = [];
+          });
+          vi.spyOn(ctx, 'moveTo').mockImplementation((x, y) => points.push({x, y}));
+          vi.spyOn(ctx, 'lineTo').mockImplementation((x, y) => points.push({x, y}));
+          vi.spyOn(ctx, 'fill').mockImplementation(() => {
+            const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+            const y = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+            // The first point is the tip.
+            const dx = points[0].x - x;
+            const dy = points[0].y - y;
+            const direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+            arrows.push({direction, color: ctx.fillStyle, active: ctx.globalAlpha === 1, count: points.length});
+          });
+
+          chart.legend._drawNavigation();
+          vi.restoreAllMocks();
+
+          return arrows;
+        }
+
+        function createArrowChart(legend) {
+          return createChart({position: 'top', ...legend, labels: {color}, navigation: {display: true, maxLines: 1, ...legend.navigation}});
+        }
+
+        it('should draw the previous arrow inactive on the first page', function() {
+          const chart = createArrowChart({});
+
+          expect(drawnArrows(chart)).toEqual([
+            {direction: 'left', color, active: false, count: 3},
+            {direction: 'right', color, active: true, count: 3}
+          ]);
+        });
+
+        it('should draw both arrows active on a middle page', async function() {
+          const chart = createArrowChart({});
+          await clickButton(chart, 'next');
+
+          expect(chart.legend.navigation.page).toBe(1);
+          expect(chart.legend.navigation.totalPages).toBeGreaterThan(2);
+          expect(drawnArrows(chart)).toEqual([
+            {direction: 'left', color, active: true, count: 3},
+            {direction: 'right', color, active: true, count: 3}
+          ]);
+        });
+
+        it('should draw the next arrow inactive on the last page', async function() {
+          const chart = createArrowChart({});
+          await goToLastPage(chart);
+
+          expect(drawnArrows(chart)).toEqual([
+            {direction: 'left', color, active: true, count: 3},
+            {direction: 'right', color, active: false, count: 3}
+          ]);
+        });
+
+        it('should turn the sideways arrows around for rtl', function() {
+          const chart = createArrowChart({rtl: true});
+
+          expect(drawnArrows(chart)).toEqual([
+            {direction: 'right', color, active: false, count: 3},
+            {direction: 'left', color, active: true, count: 3}
+          ]);
+        });
+
+        it('should point the arrows up and down when a page has several rows', function() {
+          for (const rtl of [false, true]) {
+            const chart = createArrowChart({rtl, navigation: {maxLines: 2}});
+
+            expect(drawnArrows(chart), `rtl ${rtl}`).toEqual([
+              {direction: 'up', color, active: false, count: 3},
+              {direction: 'down', color, active: true, count: 3}
+            ]);
+          }
+        });
+
+        it('should point the arrows of a vertical legend along the pages', function() {
+          const one = createArrowChart({position: 'right', navigation: {maxLines: 1}});
+          expect(drawnArrows(one).map((arrow) => arrow.direction)).toEqual(['up', 'down']);
+
+          const several = createChart({position: 'right', navigation: {display: true, maxLines: 2}}, makeLabels(60), {width: 800, height: 150});
+          expect(drawnArrows(several).map((arrow) => arrow.direction)).toEqual(['left', 'right']);
+        });
+      });
+    });
   });
 });
