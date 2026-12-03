@@ -2656,7 +2656,7 @@ export interface LegendOptions<TType extends ChartType> {
      * { weight: 'bold', size: 14 }
      */
     font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
-  }
+  };
 }
 
 export declare const SubTitle: Plugin;
