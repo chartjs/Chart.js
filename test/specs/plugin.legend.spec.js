@@ -77,6 +77,41 @@ describe('Legend block tests', function() {
     });
   });
 
+  describe('multi-line titles', function() {
+    function createChart(position, text) {
+      return window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {
+          plugins: {
+            legend: {position, align: 'start', title: {display: true, text}}
+          }
+        }
+      }, {canvas: {width: 600, height: 400}});
+    }
+
+    for (const position of ['top', 'left']) {
+      it(`should reserve one line per element of the title, legend ${position}`, function() {
+        const single = createChart(position, 'Title').legend;
+        const multi = createChart(position, ['Title', 'Second line', 'Third line']).legend;
+        const lineHeight = Chart.helpers.toFont(multi.options.title.font).lineHeight;
+
+        // The items start below the last line of the title.
+        expect(multi.legendHitBoxes[0].top - single.legendHitBoxes[0].top).toBeCloseTo(2 * lineHeight, 6);
+        if (position === 'top') {
+          expect(multi.height - single.height).toBeCloseTo(2 * lineHeight, 6);
+        }
+      });
+    }
+
+    it('should not change the height of a title given as a string or a single line', function() {
+      const single = createChart('top', 'Title').legend;
+      const array = createChart('top', ['Title']).legend;
+
+      expect(array.height).toBe(single.height);
+    });
+  });
+
   describe('title padding', function() {
     function titleX(position, legendPosition) {
       const chart = window.acquireChart({
