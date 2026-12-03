@@ -37,7 +37,7 @@
           "maxHeight": 300,
           "navigation": {
             "display": true,
-            "maxRows": 2,
+            "maxLines": 2,
             "grid": {
               "x": true
             }

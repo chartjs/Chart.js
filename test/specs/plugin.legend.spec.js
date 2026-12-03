@@ -139,20 +139,10 @@ describe('Legend block tests', function() {
       },
 
       navigation: {
-        color: expect.any(Function),
         display: false,
         arrowSize: 12,
-        maxCols: 1,
-        maxRows: 3,
-        padding: {
-          x: 10,
-          y: 10,
-          top: 0
-        },
         align: 'start',
         grid: true,
-        activeColor: expect.any(Function),
-        inactiveColor: expect.any(Function),
         font: {
           weight: 'bold',
           size: 14
@@ -1880,12 +1870,7 @@ describe('Legend block tests', function() {
         Chart.defaults.plugins.legend,
         {
           labels: {color: Chart.defaults.color},
-          title: {color: Chart.defaults.color},
-          navigation: {
-            color: Chart.defaults.color,
-            activeColor: Chart.defaults.color,
-            inactiveColor: 'rgba(102, 102, 102, 0.4)'
-          }
+          title: {color: Chart.defaults.color}
         }
       ));
     });
@@ -2154,6 +2139,9 @@ describe('Legend block tests', function() {
   });
 
   describe('navigation', function() {
+    // The number of items on the current page; the hit boxes cover every item.
+    const pageItemCount = (legend) => (legend.navigation ? legend.navigation.end - legend.navigation.start : legend.legendHitBoxes.length);
+
     it('should not change legendItems when navigation is active', function() {
       const chart = acquireChart({
         type: 'doughnut',
@@ -2170,7 +2158,7 @@ describe('Legend block tests', function() {
               position: 'top',
               navigation: {
                 display: true,
-                maxRows: 1
+                maxLines: 1
               }
             }
           },
@@ -2179,7 +2167,7 @@ describe('Legend block tests', function() {
 
       expect(chart.legend.navigation).toBeTruthy();
       expect(chart.legend.legendItems.length).toBe(10);
-      expect(chart.legend.navigation.legendItems.length).toBe(4);
+      expect(chart.legend.navigation.end - chart.legend.navigation.start).toBe(4);
     });
 
     describe('horizontal', function() {
@@ -2204,7 +2192,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2231,7 +2219,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2261,7 +2249,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2282,7 +2270,7 @@ describe('Legend block tests', function() {
                   position: 'top',
                   navigation: {
                     display: true,
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2294,8 +2282,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(3);
-        expect(chart.legend.navigation.legendItems.length).toBe(3);
+        expect(pageItemCount(chart.legend)).toBe(3);
       });
 
       it('should not show navigation if display auto and enough space', function() {
@@ -2315,7 +2302,7 @@ describe('Legend block tests', function() {
                   position: 'top',
                   navigation: {
                     display: 'auto',
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2327,7 +2314,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
         expect(chart.legend.legendItems.length).toBe(2);
       });
 
@@ -2347,7 +2334,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: 'auto',
-                  maxRows: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2355,8 +2342,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
       });
 
       it('should change pages when clicking on the navigation', async function() {
@@ -2375,7 +2361,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: true,
-                  maxRows: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2383,7 +2369,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.navigation).toBeTruthy();
         expect(chart.legend.navigation.page).toBe(0);
 
@@ -2396,19 +2382,19 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation.page).toBe(1);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', next);
 
         expect(chart.legend.navigation.page).toBe(2);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
 
         await triggerMouseEvent(chart, 'click', next);
 
         expect(chart.legend.navigation.page).toBe(2);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
 
         const prev = {
           x: chart.legend.navigation.prev.x + (chart.legend.options.navigation.arrowSize / 2),
@@ -2419,19 +2405,19 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation.page).toBe(1);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', prev);
 
         expect(chart.legend.navigation.page).toBe(0);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', prev);
 
         expect(chart.legend.navigation.page).toBe(0);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
       });
 
       it('should show navigation after changing the options', function() {
@@ -2451,7 +2437,7 @@ describe('Legend block tests', function() {
                   position: 'top',
                   navigation: {
                     display: false,
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2463,7 +2449,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
 
         chart.options.plugins.legend.navigation.display = true;
@@ -2471,8 +2457,7 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation).toBeTruthy();
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
       });
 
       it('should hide navigation after changing the options', function() {
@@ -2492,7 +2477,7 @@ describe('Legend block tests', function() {
                   position: 'top',
                   navigation: {
                     display: true,
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2505,14 +2490,13 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation).toBeTruthy();
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         chart.options.plugins.legend.navigation.display = false;
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2532,7 +2516,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: 'auto',
-                  maxRows: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2540,15 +2524,14 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(4);
 
         chart.data.labels.push('Label 5', 'Label 6', 'Label 7', 'Label 8', 'Label 9', 'Label 10');
         chart.update();
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2568,7 +2551,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: 'auto',
-                  maxRows: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2576,15 +2559,14 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
 
         chart.data.labels.splice(4, 6);
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(4);
       });
 
@@ -2604,7 +2586,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: 'auto',
-                  maxRows: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2612,23 +2594,21 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
 
-        chart.options.plugins.legend.navigation.maxRows = 2;
+        chart.options.plugins.legend.navigation.maxLines = 2;
         chart.update();
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(8);
-        expect(chart.legend.navigation.legendItems.length).toBe(8);
+        expect(pageItemCount(chart.legend)).toBe(8);
         expect(chart.legend.legendItems.length).toBe(10);
 
-        chart.options.plugins.legend.navigation.maxRows = 3;
+        chart.options.plugins.legend.navigation.maxLines = 3;
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2648,7 +2628,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: true,
-                  maxRows: 5,
+                  maxLines: 5,
                   grid: {
                     x: true
                   }
@@ -2660,25 +2640,33 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation).toBeTruthy();
 
-        const largestLabel = chart.legend.legendHitBoxes[0];
+        const padding = chart.options.plugins.legend.labels.padding;
+        const widest = Math.max(...chart.legend.legendHitBoxes.map((box) => box.width));
+        // The distance between two short items next to each other in a row.
+        const step = () => {
+          const boxes = chart.legend.legendHitBoxes;
+          const i = boxes.findIndex((box, index) => index > 0 && boxes[index + 1] && boxes[index + 1].row === box.row);
+          expect(i).toBeGreaterThan(0);
+          return boxes[i + 1].left - boxes[i].left;
+        };
 
-        chart.legend.legendHitBoxes.forEach((box) => {
-          expect(box._cellWidth).toBe(largestLabel._cellWidth);
-        });
+        // Every item takes the width of the widest one.
+        expect(chart.legend._labelLayout.cellWidth).toBe(widest);
+        expect(step()).toBeCloseTo(widest + padding, 6);
 
         chart.options.plugins.legend.navigation.grid.x = false;
         chart.update();
 
-        chart.legend.legendHitBoxes.slice(1).forEach((box) => {
-          expect(largestLabel._cellWidth).toBeGreaterThan(box._cellWidth);
-        });
+        expect(chart.legend._labelLayout.cellWidth).toBe(0);
+        expect(step()).toBeLessThan(widest + padding);
       });
 
       it('should respect vertical grid', function() {
         const chart = acquireChart({
           type: 'doughnut',
           data: {
-            labels: [['Label 1', 'Multiline'], 'Label 2', 'Label 3', 'Label 4', 'Label 5', 'Label 6', 'Label 7', 'Label 8', 'Label 9', 'Label 10'],
+            labels: [['Label 1', 'Multiline'], 'Label 2', 'Label 3', 'Label 4', 'Label 5', 'Label 6', 'Label 7', 'Label 8', 'Label 9', 'Label 10',
+              'Label 11', 'Label 12', 'Label 13', 'Label 14', 'Label 15', 'Label 16', 'Label 17', 'Label 18', 'Label 19', 'Label 20'],
             datasets: [{
               data: [10, 20, 30, 40, 50, 60, 70, 80, 90, 10]
             }]
@@ -2690,7 +2678,7 @@ describe('Legend block tests', function() {
                 position: 'top',
                 navigation: {
                   display: true,
-                  maxRows: 5,
+                  maxLines: 5,
                   grid: {
                     y: true
                   }
@@ -2703,32 +2691,29 @@ describe('Legend block tests', function() {
         expect(chart.legend.navigation).toBeTruthy();
 
         const padding = chart.options.plugins.legend.labels.padding;
-        let highestLabel = chart.legend.legendHitBoxes[0];
-        let topBlock = chart.legend.navigation.blocks[0];
-
-        expect(topBlock.height).toBe(highestLabel.height + padding);
-
-        chart.legend.navigation.blocks.forEach((block, blockIndex) => {
-          for (let i = block.start; i < block.end; i++) {
-            const legend = chart.legend.legendHitBoxes[i];
-            expect(legend.top - padding).toBe(topBlock.height * blockIndex);
+        // The top of each row on the current page, from the first one.
+        const rowTops = () => {
+          const {legendHitBoxes} = chart.legend;
+          const {start, end} = chart.legend._getPageRange();
+          const tops = [];
+          for (let i = start; i < end; i++) {
+            tops[legendHitBoxes[i].row - legendHitBoxes[start].row] = legendHitBoxes[i].top;
           }
-        });
+          return tops.map((top) => top - tops[0]);
+        };
+        const tallest = Math.max(...chart.legend.legendHitBoxes.map((box) => box.height));
+
+        // Every row is as tall as the tallest item, the two-line one in the first row.
+        const tops = rowTops();
+        expect(tops.length).toBeGreaterThan(2);
+        tops.forEach((top, row) => expect(top).toBeCloseTo(row * (tallest + padding), 6));
 
         chart.options.plugins.legend.navigation.grid.y = false;
         chart.update();
 
-        highestLabel = chart.legend.legendHitBoxes[0];
-        topBlock = chart.legend.navigation.blocks[0];
-
-        expect(topBlock.height).toBe(highestLabel.height + padding);
-
-        chart.legend.navigation.blocks.slice(1).forEach((block) => {
-          for (let i = block.start; i < block.end; i++) {
-            const legend = chart.legend.legendHitBoxes[i];
-            expect((legend.top + block.height) - topBlock.height - padding).toBeLessThan(topBlock.height);
-          }
-        });
+        // Without the grid, the rows after the first one keep the height of their one-line items.
+        const ownTops = rowTops();
+        expect(ownTops[2] - ownTops[1]).toBeLessThan(tallest + padding);
       });
 
       it('should show navigation on resize when display auto', function() {
@@ -2748,7 +2733,7 @@ describe('Legend block tests', function() {
                   position: 'top',
                   navigation: {
                     display: 'auto',
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2760,14 +2745,13 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(8);
+        expect(pageItemCount(chart.legend)).toBe(8);
         expect(chart.legend.legendItems.length).toBe(8);
 
         chart.resize(512, 512);
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(5);
-        expect(chart.legend.navigation.legendItems.length).toBe(5);
+        expect(pageItemCount(chart.legend)).toBe(5);
         expect(chart.legend.legendItems.length).toBe(8);
       });
     });
@@ -2800,7 +2784,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(15);
+        expect(pageItemCount(chart.legend)).toBe(15);
         expect(chart.legend.legendItems.length).toBe(15);
       });
 
@@ -2827,7 +2811,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2852,7 +2836,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2872,7 +2856,7 @@ describe('Legend block tests', function() {
                 position: 'right',
                 navigation: {
                   display: true,
-                  maxCols: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2880,8 +2864,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(3);
-        expect(chart.legend.navigation.legendItems.length).toBe(3);
+        expect(pageItemCount(chart.legend)).toBe(3);
       });
 
       it('should not show navigation if display auto and enough space', function() {
@@ -2900,7 +2883,7 @@ describe('Legend block tests', function() {
                 position: 'right',
                 navigation: {
                   display: 'auto',
-                  maxCols: 1
+                  maxLines: 1
                 }
               }
             },
@@ -2908,7 +2891,7 @@ describe('Legend block tests', function() {
         });
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
         expect(chart.legend.legendItems.length).toBe(2);
       });
 
@@ -2930,7 +2913,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: 'auto',
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2942,8 +2925,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -2965,7 +2947,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: true,
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -2977,7 +2959,7 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.navigation).toBeTruthy();
         expect(chart.legend.navigation.page).toBe(0);
 
@@ -2990,19 +2972,19 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation.page).toBe(1);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', next);
 
         expect(chart.legend.navigation.page).toBe(2);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
 
         await triggerMouseEvent(chart, 'click', next);
 
         expect(chart.legend.navigation.page).toBe(2);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(2);
 
         const prev = {
           x: chart.legend.navigation.prev.x + (chart.legend.options.navigation.arrowSize / 2),
@@ -3013,19 +2995,19 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation.page).toBe(1);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', prev);
 
         expect(chart.legend.navigation.page).toBe(0);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
 
         await triggerMouseEvent(chart, 'click', prev);
 
         expect(chart.legend.navigation.page).toBe(0);
         expect(chart.legend.legendItems.length).toBe(10);
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
       });
 
       it('should show navigation after changing the options', function() {
@@ -3046,7 +3028,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: false,
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3058,15 +3040,14 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
 
         chart.options.plugins.legend.navigation.display = true;
         chart.update();
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -3087,7 +3068,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: true,
-                    maxRows: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3099,15 +3080,14 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
 
         chart.options.plugins.legend.navigation.display = false;
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -3129,7 +3109,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: 'auto',
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3141,15 +3121,14 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(4);
 
         chart.data.labels.push('Label 5', 'Label 6', 'Label 7', 'Label 8', 'Label 9', 'Label 10');
         chart.update();
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -3171,7 +3150,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: 'auto',
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3183,15 +3162,14 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
 
         chart.data.labels.splice(4, 6);
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(4);
       });
 
@@ -3213,7 +3191,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: 'auto',
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3225,23 +3203,17 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(10);
 
-        chart.options.plugins.legend.navigation.maxCols = 2;
-        chart.update();
-
-        expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(8);
-        expect(chart.legend.navigation.legendItems.length).toBe(8);
-        expect(chart.legend.legendItems.length).toBe(10);
-
-        chart.options.plugins.legend.navigation.maxCols = 3;
+        // Without the room for the controls, the items fit in two columns, so
+        // the navigation is not needed.
+        chart.options.plugins.legend.navigation.maxLines = 2;
         chart.update();
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(10);
+        expect(chart.legend.columnSizes.length).toBe(2);
+        expect(pageItemCount(chart.legend)).toBe(10);
         expect(chart.legend.legendItems.length).toBe(10);
       });
 
@@ -3264,7 +3236,7 @@ describe('Legend block tests', function() {
                   maxWidth: 800,
                   navigation: {
                     display: true,
-                    maxCols: 5,
+                    maxLines: 5,
                     grid: {
                       x: true
                     }
@@ -3281,34 +3253,29 @@ describe('Legend block tests', function() {
         expect(chart.legend.navigation).toBeTruthy();
 
         const padding = chart.options.plugins.legend.labels.padding;
-        let largestLabel = chart.legend.legendHitBoxes[0];
-        let leftBlock = chart.legend.navigation.blocks[0];
-
-        expect(leftBlock.width).toBe(largestLabel.width + padding);
-
-        chart.legend.navigation.blocks.forEach((block, blockIndex) => {
-          for (let i = block.start; i < block.end; i++) {
-            const legend = chart.legend.legendHitBoxes[i];
-            expect(legend.left - padding).toBe(chart.legend.left + (leftBlock.width * blockIndex));
+        // The left of each column on the current page, from the first one.
+        const columnLefts = () => {
+          const {legendHitBoxes} = chart.legend;
+          const {start, end} = chart.legend._getPageRange();
+          const lefts = [];
+          for (let i = start; i < end; i++) {
+            lefts[legendHitBoxes[i].col - legendHitBoxes[start].col] = legendHitBoxes[i].left;
           }
-        });
+          return lefts.map((left) => left - lefts[0]);
+        };
+        const widest = Math.max(...chart.legend.legendHitBoxes.map((box) => box.width));
+
+        // Every column is as wide as the widest item, the first one.
+        const lefts = columnLefts();
+        expect(lefts.length).toBeGreaterThan(2);
+        lefts.forEach((left, col) => expect(left).toBeCloseTo(col * (widest + padding), 6));
 
         chart.options.plugins.legend.navigation.grid.x = false;
         chart.update();
 
-        largestLabel = chart.legend.legendHitBoxes[0];
-        leftBlock = chart.legend.navigation.blocks[0];
-
-        expect(leftBlock.width).toBe(largestLabel.width + padding);
-
-        let leftOffset = leftBlock.width;
-        chart.legend.navigation.blocks.slice(1).forEach((block) => {
-          for (let i = block.start; i < block.end; i++) {
-            const legend = chart.legend.legendHitBoxes[i];
-            expect((legend.left - chart.legend.left + block.width) - leftOffset - padding).toBeLessThan(leftBlock.width);
-          }
-          leftOffset += block.width;
-        });
+        // Without the grid, the columns after the first one keep the width of their items.
+        const ownLefts = columnLefts();
+        expect(ownLefts[2] - ownLefts[1]).toBeLessThan(widest + padding);
       });
 
       it('should respect vertical grid', function() {
@@ -3329,7 +3296,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: true,
-                    maxCols: 5,
+                    maxLines: 5,
                     grid: {
                       y: true
                     }
@@ -3345,18 +3312,25 @@ describe('Legend block tests', function() {
 
         expect(chart.legend.navigation).toBeTruthy();
 
-        const highestLabel = chart.legend.legendHitBoxes[0];
+        const padding = chart.options.plugins.legend.labels.padding;
+        const tallest = Math.max(...chart.legend.legendHitBoxes.map((box) => box.height));
+        // The distance between two one-line items, one under the other in a column.
+        const step = () => {
+          const boxes = chart.legend.legendHitBoxes;
+          const i = boxes.findIndex((box, index) => index > 0 && boxes[index + 1] && boxes[index + 1].col === box.col);
+          expect(i).toBeGreaterThan(0);
+          return boxes[i + 1].top - boxes[i].top;
+        };
 
-        chart.legend.legendHitBoxes.forEach((box) => {
-          expect(box._cellHeight).toBe(highestLabel._cellHeight);
-        });
+        // Every item takes the height of the tallest one.
+        expect(chart.legend._labelLayout.cellHeight).toBe(tallest);
+        expect(step()).toBeCloseTo(tallest + padding, 6);
 
         chart.options.plugins.legend.navigation.grid.y = false;
         chart.update();
 
-        chart.legend.legendHitBoxes.slice(1).forEach((box) => {
-          expect(highestLabel._cellHeight).toBeGreaterThan(box._cellHeight);
-        });
+        expect(chart.legend._labelLayout.cellHeight).toBe(0);
+        expect(step()).toBeLessThan(tallest + padding);
       });
 
       it('should show navigation on resize when display auto', function() {
@@ -3377,7 +3351,7 @@ describe('Legend block tests', function() {
                   position: 'right',
                   navigation: {
                     display: 'auto',
-                    maxCols: 1
+                    maxLines: 1
                   }
                 }
               },
@@ -3389,14 +3363,13 @@ describe('Legend block tests', function() {
         );
 
         expect(chart.legend.navigation).toBeUndefined();
-        expect(chart.legend.legendHitBoxes.length).toBe(8);
+        expect(pageItemCount(chart.legend)).toBe(8);
         expect(chart.legend.legendItems.length).toBe(8);
 
         chart.resize(512, 130);
 
         expect(chart.legend.navigation).toBeTruthy();
-        expect(chart.legend.legendHitBoxes.length).toBe(4);
-        expect(chart.legend.navigation.legendItems.length).toBe(4);
+        expect(pageItemCount(chart.legend)).toBe(4);
         expect(chart.legend.legendItems.length).toBe(8);
       });
     });
@@ -3428,7 +3401,7 @@ describe('Legend block tests', function() {
         return legend.left + legend.right - x - width;
       }
 
-      for (const [position, navigation] of [['top', {maxRows: 1}], ['top', {maxRows: 2}], ['right', {maxCols: 1}], ['left', {maxCols: 2}]]) {
+      for (const [position, navigation] of [['top', {maxLines: 1}], ['top', {maxLines: 2}], ['right', {maxLines: 1}], ['left', {maxLines: 2}]]) {
         it(`should mirror the navigation controls of a ${position} legend with ${JSON.stringify(navigation)}`, function() {
           const ltr = createChart(position, false, navigation).legend;
           const rtl = createChart(position, true, navigation).legend;
@@ -3455,7 +3428,7 @@ describe('Legend block tests', function() {
       }
 
       it('should change pages when clicking on the mirrored navigation', async function() {
-        const chart = createChart('top', true, {maxRows: 1});
+        const chart = createChart('top', true, {maxLines: 1});
         const center = (button) => ({
           x: chart.legend.navigation[button].x + (chart.legend.options.navigation.arrowSize / 2),
           y: chart.legend.navigation[button].y + (chart.legend.options.navigation.arrowSize / 2)
@@ -3472,7 +3445,7 @@ describe('Legend block tests', function() {
       });
 
       it('should give the outer side of the mirrored buttons the larger click area', function() {
-        const chart = createChart('top', true, {maxRows: 1});
+        const chart = createChart('top', true, {maxLines: 1});
         const legend = chart.legend;
         const {prev, next} = legend.navigation;
         const {arrowSize} = chart.options.plugins.legend.navigation;

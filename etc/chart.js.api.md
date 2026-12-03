@@ -1969,20 +1969,10 @@ const _default_3: {
         onHover: any;
         onLeave: any;
         navigation: {
-            color: (ctx: any) => any;
             display: boolean;
             arrowSize: number;
-            maxCols: number;
-            maxRows: number;
-            padding: {
-                x: number;
-                y: number;
-                top: number;
-            };
             align: string;
             grid: boolean;
-            activeColor: (ctx: any) => any;
-            inactiveColor: (ctx: any) => string | CanvasGradient | CanvasPattern;
             font: {
                 weight: string;
                 size: number;
@@ -2735,25 +2725,20 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     });
     // (undocumented)
     _added: boolean;
-    // (undocumented)
     adjustHitBoxes(): void;
     // (undocumented)
     bottom: number;
     // (undocumented)
     buildLabels(): void;
-    buildNavigation(): void;
     // (undocumented)
     chart: Chart;
-    _columnRight(x: number, col: number): number;
+    _columnRight(x: number, col: number, lastCol?: number): number;
     // (undocumented)
     columnSizes: LegendColumnSize[];
-    _computeHorizontalNavigation(titleHeight: number, lineItemHeight: number, boxWidth: number, labelFont: LegendFont): void;
-    _computeNavigation(): void;
     // (undocumented)
     _computeTitleHeight(): number;
     // (undocumented)
     _computeTitleWidth(): number;
-    _computeVerticalNavigation(titleHeight: number, lineItemHeight: number, boxWidth: number, labelFont: LegendFont): void;
     // (undocumented)
     ctx: CanvasRenderingContext2D;
     // (undocumented)
@@ -2768,28 +2753,27 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, reserved?: number, textWidths?: number[]): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, textWidths?: number[]): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)
     _getLegendItemAt(x: number, y: number): LegendItem | null;
-    _getLegendItemSize(legendItem: LegendItem, boxWidth: number, lineItemHeight: number, labelFont: LegendFont): {
-        hitboxWidth: number;
-        hitboxHeight: number;
-        itemWidth: number;
-        itemHeight: number;
-    };
     _getNavigationDirAt(x: number, y: number): 0 | 1 | -1;
-    _getVisibleLegendItems(): LegendItem[];
+    _getPageRange(): LegendNavigationPage;
+    _getPages(space: number): {
+        pages: LegendNavigationPage[];
+        lines: number;
+        size: number;
+    };
+    _getPageSpace(titleHeight: number, navHeight: number): number;
     handleEvent(e: ChartEvent): void;
     _handleNavigationEvent(e: ChartEvent): void;
     // (undocumented)
     height: number;
     // (undocumented)
     _hoveredItem: LegendItem | null;
-    _initNavigation(): LegendNavigationState;
     // (undocumented)
     isHorizontal(): boolean;
     // (undocumented)
@@ -2808,12 +2792,15 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     maxHeight: number;
     // (undocumented)
     maxWidth: number;
+    _measureItems(layout: LegendLabelLayout): number[];
     navigation: LegendNavigationState | undefined;
-    _placeNavigationControls(textWidth: number, font: LegendFont): void;
+    _paginate(titleHeight: number, layout: LegendLabelLayout, textWidths: number[]): number;
+    _placeNavigationControls(): void;
     // (undocumented)
     position: LayoutPosition;
     // (undocumented)
     right: number;
+    _rowHeights: number[];
     // (undocumented)
     setDimensions(): void;
     // (undocumented)
@@ -2857,8 +2844,6 @@ type LegendFont = ReturnType<typeof toFont>;
 
 // @public
 interface LegendHitBox {
-    _cellHeight: number;
-    _cellWidth: number;
     // (undocumented)
     col?: number;
     // (undocumented)
@@ -2910,6 +2895,8 @@ interface LegendLabelLayout {
     boxHeight: number;
     // (undocumented)
     boxWidth: number;
+    cellHeight: number;
+    cellWidth: number;
     // (undocumented)
     font: LegendFont;
     itemHeight: number;
@@ -2920,56 +2907,35 @@ interface LegendLabelLayout {
 
 // @public
 export interface LegendNavigation {
-    legendItems: LegendItem[];
-    page: number;
-    totalPages: number;
-}
-
-// @public
-interface LegendNavigationBlock {
-    bottom?: number;
     end: number;
-    // (undocumented)
-    height: number;
-    right?: number;
+    page: number;
     start: number;
-    // (undocumented)
-    width: number;
+    totalPages: number;
 }
 
 // @public
 interface LegendNavigationButton {
-    // (undocumented)
     x: number;
-    // (undocumented)
     y: number;
 }
 
-// @public (undocumented)
+// @public
+interface LegendNavigationPage {
+    end: number;
+    start: number;
+}
+
+// @public
 interface LegendNavigationState {
-    // (undocumented)
-    blocks: LegendNavigationBlock[];
-    // (undocumented)
-    _height: number;
-    itemHeight: number;
-    itemWidth: number;
-    legendItems: LegendItem[];
-    maxBlocks: number;
-    // (undocumented)
-    _maxHeight: number;
-    // (undocumented)
-    _maxWidth: number;
-    // (undocumented)
-    navHeight: number;
-    // (undocumented)
+    end: number;
+    _lines: number;
+    _navHeight: number;
     next: LegendNavigationButton;
     page: number;
-    // (undocumented)
+    _pages: LegendNavigationPage[];
     prev: LegendNavigationButton;
-    // (undocumented)
+    start: number;
     totalPages: number;
-    // (undocumented)
-    _width: number;
 }
 
 // @public (undocumented)
@@ -2996,16 +2962,10 @@ export interface LegendOptions<TType extends ChartType> {
     };
     maxHeight: number;
     maxWidth: number;
-    // (undocumented)
     navigation: {
         display: 'auto' | boolean;
-        color: Color;
-        activeColor: Color;
-        inactiveColor: Color;
         arrowSize: number;
-        maxCols: number;
-        maxRows: number;
-        padding: Padding;
+        maxLines?: number;
         align: 'start' | 'center' | 'end';
         grid: boolean | {
             x?: boolean;
@@ -3040,9 +3000,7 @@ interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'nav
         generateLabels: LegendCallback<LegendItem[]>;
     };
     // (undocumented)
-    navigation: WithResolvedFont<Omit<PublicLegendOptions['navigation'], 'padding'>> & {
-        padding: number | TRBL;
-    };
+    navigation: WithResolvedFont<PublicLegendOptions['navigation']>;
     // (undocumented)
     onClick: LegendCallback;
     // (undocumented)

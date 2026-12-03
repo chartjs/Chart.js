@@ -23,7 +23,7 @@
           },
           "navigation": {
             "display": true,
-            "maxCols": 2
+            "maxLines": 2
           }
         }
       }

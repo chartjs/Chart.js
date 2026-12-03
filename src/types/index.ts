@@ -2430,9 +2430,13 @@ export interface LegendNavigation {
    */
   totalPages: number;
   /**
-   * Legend items shown on the current page.
+   * Index, in the legend's `legendItems`, of the first item on the current page.
    */
-  legendItems: LegendItem[];
+  start: number;
+  /**
+   * Index, in the legend's `legendItems`, after the last item on the current page.
+   */
+  end: number;
 }
 
 export interface LegendElement<TType extends ChartType> extends Element<AnyObject, LegendOptions<TType>>, LayoutItem {
@@ -2603,63 +2607,49 @@ export interface LegendOptions<TType extends ChartType> {
     text: string;
   };
 
+  /**
+   * Paging of the legend items: the items are split into pages, and the
+   * legend shows one page with buttons to move to the previous and next one.
+   */
   navigation: {
     /**
-     * Show/hide legend navigation.
+     * Show/hide the legend navigation.
      *
-     * If `auto` is used, the navigation will be shown only if the legend overflows.
+     * With `true`, the buttons and the page count are shown even when there is
+     * a single page ("1/1"). With `'auto'`, they are shown only when the items
+     * need more than one page.
+     *
+     * The buttons respond to the same events as `onClick`: a `'click'`, or a
+     * `'mouseup'` when the legend's events do not include `'click'`.
      * @default false
      */
     display: 'auto' | boolean;
-    /**
-     * Color of the navigation page count label.
-     * @see Defaults.color
-     */
-    color: Color;
-    /**
-     * Color of active navigation arrows.
-     * @see Defaults.color
-     */
-    activeColor: Color;
-    /**
-     * Color of inactive navigation arrows.
-     *
-     * Defaults to 40% opacity of the active color.
-     */
-    inactiveColor: Color;
     /**
      * Size of navigation arrows.
      * @default 12
      */
     arrowSize: number;
     /**
-     * Maximum number of columns, in vertical legends, for navigation to be activated.
-     * @default 1
+     * Maximum number of lines shown on one page: rows in a top or bottom legend,
+     * columns in a left or right legend. Fewer fit if `maxHeight` (top,
+     * bottom) or `maxWidth` (left, right) leaves less room. By default, as
+     * many lines as fit, and at least one.
      */
-    maxCols: number;
-    /**
-     * Maximum number of rows, in horizontal legends, for navigation to be activated.
-     * @default 3
-     */
-    maxRows: number;
-    /**
-     * Navigation buttons padding.
-     * @default
-     * { x: 10, y: 10, top: 0 }
-     */
-    padding: Padding;
+    maxLines?: number;
     /**
      * Alignment of navigation buttons.
      * @default 'start'
      */
     align: 'start' | 'center' | 'end';
     /**
-     * Align legends horizontally and vertically.
+     * Gives the legend items the same size, so that they stay aligned from page to page.
      *
-     * Fixes the width/height of all legends according to the widest/tallest legend, to form a grid and keep legends aligned when changing pages.
+     * `x` makes every item as wide as the widest one, and `y` as tall as the
+     * tallest one, in any legend position. A boolean sets both; an object such
+     * as `{x: true}` sets one axis and leaves the other off.
      * @default true
      */
-    grid: boolean | { x?: boolean; y?: boolean; },
+    grid: boolean | { x?: boolean; y?: boolean; };
     /**
      * Font style of the navigation page count label.
      * @default

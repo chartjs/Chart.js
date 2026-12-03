@@ -29,7 +29,7 @@
           "align": "start",
           "navigation": {
             "display": true,
-            "maxCols": 1
+            "maxLines": 1
           }
         }
       }

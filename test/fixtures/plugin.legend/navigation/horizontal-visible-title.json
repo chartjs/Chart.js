@@ -33,7 +33,7 @@
           },
           "navigation": {
             "display": true,
-            "maxRows": 1
+            "maxLines": 1
           }
         }
       }

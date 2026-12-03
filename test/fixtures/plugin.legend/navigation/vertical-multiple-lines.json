@@ -37,7 +37,7 @@
           "maxWidth": 300,
           "navigation": {
             "display": true,
-            "maxCols": 1,
+            "maxLines": 1,
             "grid": false
           }
         }

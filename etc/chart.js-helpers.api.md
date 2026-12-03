@@ -2112,8 +2112,9 @@ interface LegendItem {
 
 // @public
 interface LegendNavigation {
-    legendItems: LegendItem[];
+    end: number;
     page: number;
+    start: number;
     totalPages: number;
 }
 
@@ -2141,16 +2142,10 @@ interface LegendOptions<TType extends ChartType> {
     };
     maxHeight: number;
     maxWidth: number;
-    // (undocumented)
     navigation: {
         display: 'auto' | boolean;
-        color: Color_2;
-        activeColor: Color_2;
-        inactiveColor: Color_2;
         arrowSize: number;
-        maxCols: number;
-        maxRows: number;
-        padding: Padding;
+        maxLines?: number;
         align: 'start' | 'center' | 'end';
         grid: boolean | {
             x?: boolean;
