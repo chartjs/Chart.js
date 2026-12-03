@@ -22,7 +22,7 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `rtl` | `boolean` | | `true` for rendering the legends from right to left.
 | `textDirection` | `string` | canvas' default | This will force the text direction `'rtl'` or `'ltr'` on the canvas for rendering the legend, regardless of the css specified on the canvas
 | `title` | `object` | | See the [Legend Title Configuration](#legend-title-configuration) section below.
-| `navigation` | `object` | | Handle large sets of legends with pagination. [more...](#legend-navigation-configuration)
+| `navigation` | `object` | | Splits the legend items into pages. See the [Legend Navigation Configuration](#legend-navigation-configuration) section below.
 
 :::warning
 The doughnut, pie, and polar area charts override the legend defaults. To change the defaults for one of these chart types, use `Chart.overrides[type].plugins.legend`, where `type` is `'doughnut'`, `'pie'`, or `'polarArea'` (for example, `Chart.overrides.pie.plugins.legend`).
@@ -97,17 +97,16 @@ Namespace: `options.plugins.legend.navigation`
 
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
-| `display` | `string`\|`boolean` | `false` | Show/hide legend navigation. If `auto` is used, the navigation will be shown only if the legend overflows.
-| `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of the navigation page count label.
-| `activeColor` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of active navigation arrows.
-| `inactiveColor` | [`Color`](../general/colors.md) | 40% opacity of the active color | Color of inactive navigation arrows.
+| `display` | `boolean`\|`string` | `false` | Show/hide the legend navigation. With `true`, the buttons and the page count are shown even when there is a single page ("1/1"). With `'auto'`, they are shown only when the items need more than one page.
 | `arrowSize` | `number` | `12` | Size of navigation arrows.
-| `maxCols` | `number` | `1` | Maximum number of columns, in vertical legends, for navigation to be activated.
-| `maxRows` | `number` | `3` | Maximum number of rows, in horizontal legends, for navigation to be activated.
-| `padding` | [`Padding`](../general/padding.md) | `{ x: 10, y: 10, top: 0 }` | Navigation buttons padding.
+| `maxLines` | `number` | | Maximum number of lines shown on one page: rows in a top or bottom legend, columns in a left or right legend. Fewer fit if `maxHeight` (top, bottom) or `maxWidth` (left, right) leaves less room. By default, as many lines as fit, and at least one.
 | `align` | `string` | `'start'` | Alignment of navigation buttons. Possible options are `start`, `center` and `end`.
-| `grid` | `boolean`\|`object` | `true` | Align legends horizontally and vertically. Can be a `boolean` or an object containing `x` and `y` with boolean values ​​indicating whether the axis should be aligned.
+| `grid` | `boolean`\|`object` | `true` | Gives the legend items the same size, so that they stay aligned from page to page. `x` makes every item as wide as the widest one, and `y` as tall as the tallest one, in any legend position. `true` or `false` sets both; an object such as `{x: true}` sets one axis and leaves the other off.
 | `font` | `Font` | `{ weight: 'bold', size: 14 }` | Font style of the navigation page count label. See [Fonts](../general/fonts.md)
+
+The legend items are split into pages, and the legend shows one page with buttons to move to the previous and next one. A page is a number of lines, so `maxHeight` (top, bottom) and `maxWidth` (left, right) also limit how many lines a page has. The buttons are kept `labels.padding` away from the sides and the bottom of the legend. The arrows and the page count use `labels.color`, and an arrow that has no page to go to is drawn with a lower opacity.
+
+The buttons respond to the same events as `onClick`: a `'click'`, or a `'mouseup'` (also from `'touchend'` and `'pointerup'`) when the [legend's events](./interactions.md#event-option) do not include `'click'`. Without one of these events, the buttons do nothing.
 
 ## Legend Item Interface
 
