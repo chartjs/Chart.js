@@ -94,6 +94,34 @@ describe('Chart.controllers.bubble', function() {
       expect(points.map(item => item.skip)).toEqual([true, false, false, true, false]);
       expect(points[4].options.radius).toBe(12);
     });
+
+    it('should parse incremental nulls without rereading the whole prefix', function() {
+      let reads = 0;
+      const data = new Proxy([], {
+        get(target, key, receiver) {
+          if (typeof key === 'string' && (/^\d+$/).test(key)) {
+            reads++;
+          }
+          return Reflect.get(target, key, receiver);
+        }
+      });
+      const chart = chartFor(data);
+      const meta = chart.getDatasetMeta(0);
+      const count = 128;
+      reads = 0;
+
+      for (let i = 0; i < count; i++) {
+        data.push(null);
+        meta.controller.parse(i, 1);
+      }
+      expect(reads).toBeLessThanOrEqual(5 * count);
+
+      data.push(point(6, 10, 12));
+      chart.update();
+      expect(meta.data.slice(0, count).every(item => item.skip)).toBe(true);
+      expect(meta.data[count].skip).toBe(false);
+      expect(meta.data[count].options.radius).toBe(12);
+    });
   });
 
   it('should draw all elements', function() {
