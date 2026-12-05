@@ -237,7 +237,9 @@ export default {
         return;
       }
 
-      if (chart.options.parsing) {
+      const {config} = chart;
+      const scopes = config.getOptionScopes(dataset, config.datasetScopeKeys(meta.type));
+      if (config.createResolver(scopes, meta.controller.getContext()).parsing) {
         // Plugin only supports data that does not need parsing
         return;
       }

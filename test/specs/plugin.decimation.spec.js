@@ -259,6 +259,63 @@ describe('Plugin.decimation', function() {
       expect(chart.getDatasetMeta(0).data.length).toBe(10);
     });
 
+    it('should decimate a dataset that disables parsing', function() {
+      const config = decimatedConfig({data: originalData, label: 'dataset1', parsing: false});
+      delete config.options.parsing;
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should decimate when the dataset options of the chart type disable parsing', function() {
+      const config = decimatedConfig({data: originalData, label: 'dataset1'});
+      delete config.options.parsing;
+      config.options.datasets = {line: {parsing: false}};
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should leave a dataset that needs parsing undecimated', function() {
+      const data = originalData.map(({x, y}) => ({x, value: y}));
+      const dataset = {data, label: 'dataset1', parsing: {yAxisKey: 'value'}};
+      let chart;
+
+      expect(function() {
+        chart = window.acquireChart(decimatedConfig(dataset));
+      }).not.toThrow();
+      expect(dataset.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+    });
+
+    it('should decimate on the update that disables parsing of the dataset', function() {
+      const dataset = {data: originalData, label: 'dataset1'};
+      const config = decimatedConfig(dataset);
+      delete config.options.parsing;
+      const chart = window.acquireChart(config);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+
+      dataset.parsing = false;
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should leave a dataset undecimated on the update that makes it need parsing', function() {
+      const dataset = {data: [], label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const data = originalData.map(({x, y}) => ({x, value: y}));
+
+      dataset.parsing = {yAxisKey: 'value'};
+      dataset.data = data;
+
+      expect(function() {
+        chart.update();
+      }).not.toThrow();
+      expect(dataset.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+    });
+
     it('should not throw on destroy for a dataset frozen after decimation', function() {
       const dataset = {data: originalData, label: 'dataset1'};
       const chart = window.acquireChart(decimatedConfig(dataset));
