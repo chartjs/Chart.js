@@ -138,8 +138,9 @@ function getOrCreateStack(stacks, stackKey, indexValue) {
   return subStack[indexValue] || (subStack[indexValue] = {});
 }
 
-function getLastIndexInStack(stack, vScale, positive, type) {
-  for (const meta of vScale.getMatchingVisibleMetas(type).reverse()) {
+function getLastIndexInStack(stack, metas, positive) {
+  for (let i = metas.length - 1; i >= 0; --i) {
+    const meta = metas[i];
     const value = stack[meta.index];
     if ((positive && value > 0) || (!positive && value < 0)) {
       return meta.index;
@@ -150,12 +151,17 @@ function getLastIndexInStack(stack, vScale, positive, type) {
 }
 
 function updateStacks(controller, parsed) {
+  if (!parsed.length) {
+    return;
+  }
+
   const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
   const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
+  const visibleMetas = vScale.getMatchingVisibleMetas(meta.type);
   const ilen = parsed.length;
   let stack;
 
@@ -166,8 +172,8 @@ function updateStacks(controller, parsed) {
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
 
-    stack._top = getLastIndexInStack(stack, vScale, true, meta.type);
-    stack._bottom = getLastIndexInStack(stack, vScale, false, meta.type);
+    stack._top = getLastIndexInStack(stack, visibleMetas, true);
+    stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
 
     const visualValues = stack._visualValues || (stack._visualValues = {});
     visualValues[datasetIndex] = value;

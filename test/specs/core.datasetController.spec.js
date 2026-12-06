@@ -743,6 +743,25 @@ describe('Chart.DatasetController', function() {
           return Object.keys(stacks).map(key => [stacks[key][0], stacks[key][1]]);
         }
 
+        it('should look up visible datasets once per stacked parse', function() {
+          const chart = createChart();
+          const controller = chart.getDatasetMeta(0).controller;
+          const lookup = vi.spyOn(chart.scales.y, 'getMatchingVisibleMetas');
+
+          chart.data.datasets[0].data[1] = -2;
+          controller.parse(0, 2);
+
+          expect(lookup).toHaveBeenCalledTimes(1);
+          const stacks = chart._stacks['x.y.' + type];
+          expect(stacks[0]).toMatchObject({_top: 1, _bottom: null});
+          expect(stacks[1]).toMatchObject({_top: 1, _bottom: 0});
+
+          chart.setDatasetVisibility(1, false);
+          chart.update();
+          expect(stacks[0]).toMatchObject({_top: 0, _bottom: null});
+          expect(stacks[1]).toMatchObject({_top: null, _bottom: 0});
+        });
+
         it('should stack a pushed value', function() {
           const chart = createChart();
           chart.data.datasets[0].data.push(3);
