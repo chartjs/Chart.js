@@ -1894,6 +1894,15 @@ describe('Legend block tests', function() {
       expect(legend.height).toBeLessThanOrEqual(30);
     });
 
+    it('should limit the height of a top legend without maxHeight to the height the layout offers', function() {
+      const legend = legendWith('top', {}, 40, i => 'A long dataset label ' + i);
+      const lastBox = legend.legendHitBoxes[legend.legendHitBoxes.length - 1];
+
+      // The rows need more than the layout offers.
+      expect(lastBox.top + lastBox.height - legend.top).toBeGreaterThan(legend.maxHeight);
+      expect(legend.height).toBe(legend.maxHeight);
+    });
+
     it('should fit a right legend to maxHeight before the layout places it', function() {
       // The layout then gives the legend the full height of its box.
       const legend = legendWith('right', {maxHeight: 100}, 12, i => 'Dataset ' + i);
