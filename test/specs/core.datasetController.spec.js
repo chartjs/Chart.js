@@ -743,6 +743,20 @@ describe('Chart.DatasetController', function() {
           return Object.keys(stacks).map(key => [stacks[key][0], stacks[key][1]]);
         }
 
+        it('should resolve visible stack indices once per dataset update', function() {
+          const chart = createChart();
+          const meta = chart.getDatasetMeta(1);
+          const lookup = vi.spyOn(chart, 'getSortedVisibleDatasetMetas');
+
+          meta.controller.updateElements(meta.data, 0, meta.data.length, 'none');
+          expect(lookup).toHaveBeenCalledTimes(1);
+          expect(meta.data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(11));
+
+          chart.setDatasetVisibility(0, false);
+          chart.update('none');
+          expect(meta.data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(10));
+        });
+
         it('should stack a pushed value', function() {
           const chart = createChart();
           chart.data.datasets[0].data.push(3);
