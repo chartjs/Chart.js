@@ -767,7 +767,7 @@ export default class DatasetController {
    */
   _isDataVisible(index) {
     const element = this._cachedMeta.data[index];
-    return !(element && element.hidden);
+    return !!element && !element.hidden;
   }
 
   /**
