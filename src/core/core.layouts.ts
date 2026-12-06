@@ -1,6 +1,7 @@
 import {defined, each, isObject} from '../helpers/helpers.core.js';
 import {toPadding} from '../helpers/helpers.options.js';
 import type Chart from './core.controller.js';
+import Scale, {getClippedLabelWidth} from './core.scale.js';
 import type {ChartArea, LayoutItem, LayoutPosition, TRBL} from '../types/index.js';
 
 export type {Chart, LayoutItem};
@@ -33,6 +34,7 @@ interface LayoutStack {
   weight?: number;
   size?: number;
   start?: number;
+  maxWidth?: number;
 }
 
 interface LayoutParams {
@@ -93,16 +95,19 @@ function wrapBoxes(boxes: LayoutBoxItem[]) {
   return layoutBoxes;
 }
 
-function buildStacks(layouts: LayoutBox[]) {
+function buildStacks(layouts: LayoutBox[], vBoxMaxWidth: number) {
   const stacks: Record<string, LayoutStack> = {};
   for (const wrap of layouts) {
-    const {stack, pos, stackWeight} = wrap;
+    const {box, horizontal, stack, pos, stackWeight} = wrap;
     if (!stack || !STATIC_POSITIONS.includes(pos)) {
       continue;
     }
-    const _stack = stacks[stack] || (stacks[stack] = {count: 0, placed: 0, weight: 0, size: 0});
+    const _stack = stacks[stack] || (stacks[stack] = {count: 0, placed: 0, weight: 0, size: 0, maxWidth: 0});
     _stack.count++;
     _stack.weight += stackWeight;
+    if (!horizontal && box.options.display !== false) {
+      _stack.maxWidth += vBoxMaxWidth;
+    }
   }
   return stacks;
 }
@@ -111,8 +116,8 @@ function buildStacks(layouts: LayoutBox[]) {
  * store dimensions used instead of available chartArea in fitBoxes
  **/
 function setLayoutDims(layouts: LayoutBox[], params: LayoutParams) {
-  const stacks = buildStacks(layouts);
   const {vBoxMaxWidth, hBoxMaxHeight} = params;
+  const stacks = buildStacks(layouts, vBoxMaxWidth);
   let i: number, ilen: number, layout: LayoutBox;
   for (i = 0, ilen = layouts.length; i < ilen; ++i) {
     layout = layouts[i];
@@ -252,6 +257,32 @@ function fitBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutParam
   }
 
   return refit && fitBoxes(refitBoxes, chartArea, params, stacks) || changed;
+}
+
+function fitVerticalBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutParams, stacks: Record<string, LayoutStack>) {
+  fitBoxes(boxes, chartArea, params, stacks);
+
+  const widenedStacks = new Set<LayoutStack>();
+  for (const layout of boxes) {
+    const {box, horizontal} = layout;
+    const stack = stacks[layout.stack];
+    if (horizontal || !stack || stack.maxWidth <= stack.size || !(box instanceof Scale) || box.width < params.vBoxMaxWidth) {
+      continue;
+    }
+
+    const width = Math.min(stack.maxWidth, getClippedLabelWidth(box, stack.size));
+    if (width > stack.size) {
+      stack.size = width;
+      widenedStacks.add(stack);
+    }
+  }
+
+  // Reapply each share of a widened stack using its final width.
+  for (const layout of boxes) {
+    if (widenedStacks.has(stacks[layout.stack])) {
+      updateDims(chartArea, params, layout, stacks);
+    }
+  }
 }
 
 function setBoxDims(box: LayoutBoxItem, left: number, top: number, width: number, height: number) {
@@ -447,12 +478,12 @@ export default {
     fitBoxes(boxes.fullSize, chartArea, params, stacks);
 
     // Then fit vertical boxes
-    fitBoxes(verticalBoxes, chartArea, params, stacks);
+    fitVerticalBoxes(verticalBoxes, chartArea, params, stacks);
 
     // Then fit horizontal boxes
     if (fitBoxes(horizontalBoxes, chartArea, params, stacks)) {
       // if the area changed, re-fit vertical boxes
-      fitBoxes(verticalBoxes, chartArea, params, stacks);
+      fitVerticalBoxes(verticalBoxes, chartArea, params, stacks);
     }
 
     handleMaxPadding(chartArea);
