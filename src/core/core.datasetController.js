@@ -1,6 +1,6 @@
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
+import {isArray, isFinite, isNullOrUndef, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {createContext, sign} from '../helpers/index.js';
 
@@ -275,6 +275,7 @@ export default class DatasetController {
     /** @type {boolean | object} */
     this._parsing = false;
     this._data = undefined;
+    this._dataSampleIndex = 0;
     this._objectData = undefined;
     this._sharedOptions = undefined;
     this._drawStart = undefined;
@@ -386,6 +387,7 @@ export default class DatasetController {
     if (isObject(data)) {
       const meta = this._cachedMeta;
       this._data = convertObjectDataToArray(data, meta);
+      this._dataSampleIndex = 0;
     } else if (_data !== data) {
       if (_data) {
         // This case happens when the user replaced the data array instance.
@@ -400,6 +402,7 @@ export default class DatasetController {
       }
       this._syncList = [];
       this._data = data;
+      this._dataSampleIndex = 0;
     }
   }
 
@@ -457,6 +460,27 @@ export default class DatasetController {
   }
 
   /**
+   * Select the parser's sample and remember the checked prefix for appends.
+   * @private
+   */
+  _getDataSample(start) {
+    const data = this._data;
+    let sample = data[start];
+    // Parsing from zero rechecks data for changes made by direct assignment.
+    let index = Math.min(start, this._dataSampleIndex);
+    if (isNullOrUndef(sample)) {
+      for (; index < data.length; ++index) {
+        sample = data[index];
+        if (!isNullOrUndef(sample)) {
+          break;
+        }
+      }
+    }
+    this._dataSampleIndex = index;
+    return sample;
+  }
+
+  /**
 	 * @param {number} start
 	 * @param {number} count
 	 */
@@ -474,9 +498,10 @@ export default class DatasetController {
       meta._sorted = true;
       parsed = data;
     } else {
-      if (isArray(data[start])) {
+      const sample = this._getDataSample(start);
+      if (isArray(sample)) {
         parsed = this.parseArrayData(meta, data, start, count);
-      } else if (isObject(data[start])) {
+      } else if (isObject(sample)) {
         parsed = this.parseObjectData(meta, data, start, count);
       } else {
         parsed = this.parsePrimitiveData(meta, data, start, count);
@@ -554,8 +579,8 @@ export default class DatasetController {
       index = i + start;
       item = data[index];
       parsed[i] = {
-        x: xScale.parse(item[0], index),
-        y: yScale.parse(item[1], index)
+        x: xScale.parse(item && item[0], index),
+        y: yScale.parse(item && item[1], index)
       };
     }
     return parsed;
