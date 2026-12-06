@@ -259,10 +259,10 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 - **Fixed on master:**
   - #11804 (#11858);
-  - #11263 (`initData` always defines `labels`);
   - #5665 (`pointStyleWidth`, 3.8);
-  - #11234 (#12292, in 4.6.2).
-- **Fixed by an open PR outside this change:** #11978, by #12331, which is a 4.6.3 candidate.
+  - #11234 (#12292, in 4.6.2);
+  - #11978 (#12331, in 4.6.3).
+- **Fixed by an open PR outside this change:** #11263, by #12596, which guards `data.labels` set to undefined after creation.
 - **Possible today, answered with how:**
   - #11194 and #11730 (`generateLabels`/`filter`);
   - #4438 and #11885 (the P15 sample);
