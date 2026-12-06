@@ -56,9 +56,12 @@ function toClip(value) {
   };
 }
 
-function getSortedDatasetIndices(chart, filterVisible) {
+/**
+ * @returns {number[]}
+ */
+export function getSortedDatasetIndices(chart) {
   const keys = [];
-  const metasets = chart._getSortedDatasetMetas(filterVisible);
+  const metasets = chart.getSortedVisibleDatasetMetas();
   let i, ilen;
 
   for (i = 0, ilen = metasets.length; i < ilen; ++i) {
@@ -241,7 +244,7 @@ function isNotInOrder(cur, prev, iAxis) {
 const isDirectUpdateMode = (mode) => mode === 'reset' || mode === 'none';
 const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({}, cached);
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
-  && {keys: getSortedDatasetIndices(chart, true), values: null};
+  && {keys: getSortedDatasetIndices(chart), values: null};
 
 export default class DatasetController {
 
@@ -606,12 +609,11 @@ export default class DatasetController {
   /**
 	 * @protected
 	 */
-  applyStack(scale, parsed, mode) {
-    const chart = this.chart;
+  applyStack(scale, parsed, mode, keys = getSortedDatasetIndices(this.chart)) {
     const meta = this._cachedMeta;
     const value = parsed[scale.axis];
     const stack = {
-      keys: getSortedDatasetIndices(chart, true),
+      keys,
       values: parsed._stacks[scale.axis]._visualValues
     };
     return applyStack(stack, value, meta.index, {mode});

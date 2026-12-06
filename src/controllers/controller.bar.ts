@@ -1,4 +1,4 @@
-import DatasetController from '../core/core.datasetController.js';
+import DatasetController, {getSortedDatasetIndices} from '../core/core.datasetController.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -507,15 +507,16 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale}} = this;
+    const {index, _cachedMeta: {vScale, _stacked}} = this;
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
+    const stackKeys = _stacked && !reset ? getSortedDatasetIndices(this.chart) : undefined;
     const {sharedOptions, includeOptions} = this._getSharedOptions(start, mode);
 
     for (let i = start; i < start + count; i++) {
       const parsed: BarParsed = this.getParsed(i);
-      const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
+      const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i, stackKeys);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
       const stack = (parsed._stacks || {})[vScale.axis];
 
@@ -706,7 +707,7 @@ export default class BarController extends DatasetController {
 	 * Note: pixel values are not clamped to the scale area.
 	 * @internal
 	 */
-  _calculateBarValuePixels(index: number): {size: number; base: number; head: number} {
+  _calculateBarValuePixels(index: number, stackKeys?: number[]): {size: number; base: number; head: number} {
     const {_cachedMeta: {vScale, _stacked, index: datasetIndex}, options: {minBarLength}} = this;
     const baseValue = this._resolveBase(index);
     const actualBase = baseValue || 0;
@@ -715,7 +716,7 @@ export default class BarController extends DatasetController {
     const floating = isFloatBar(custom);
     let value = parsed[vScale.axis];
     let start = 0;
-    let length = _stacked ? this.applyStack(vScale, parsed, _stacked) : value;
+    let length = _stacked ? this.applyStack(vScale, parsed, _stacked, stackKeys) : value;
     let head: number, size: number;
 
     if (length !== value) {

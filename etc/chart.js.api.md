@@ -334,7 +334,7 @@ class BarController_2 extends DatasetController_2 {
         size: number;
     };
     // @internal
-    _calculateBarValuePixels(index: number): {
+    _calculateBarValuePixels(index: number, stackKeys?: number[]): {
         size: number;
         base: number;
         head: number;
@@ -1747,7 +1747,7 @@ class DatasetController_2 {
     // (undocumented)
     addElements(): void;
     // (undocumented)
-    protected applyStack(scale: any, parsed: any, mode: any): any;
+    protected applyStack(scale: any, parsed: any, mode: any, keys?: number[]): any;
     // (undocumented)
     buildOrUpdateElements(resetNewElements: any): void;
     // (undocumented)
