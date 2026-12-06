@@ -323,14 +323,6 @@ function getAxisItems(
 }
 
 /**
- * The axis `index` mode measures along when `axis` is not set: the chart's `indexAxis` when it is
- * 'x' or 'y' (vertical or horizontal bars), else 'x' (a radial chart's 'r').
- */
-function getIndexModeAxis(chart: Chart): 'x' | 'y' {
-  return chart.options.indexAxis === 'y' ? 'y' : 'x';
-}
-
-/**
  * Contains interaction related functions
  */
 export default {
@@ -351,7 +343,8 @@ export default {
 		 */
     index(chart: Chart, e: Event, options: InteractionOptions, useFinalPosition?: boolean): InteractionItem[] {
       const position = getRelativePosition(e, chart);
-      const axis = options.axis || getIndexModeAxis(chart);
+      // Default axis for index mode is 'x' to match old behaviour
+      const axis = options.axis || 'x';
       const includeInvisible = options.includeInvisible || false;
       const items = options.intersect
         ? getIntersectItems(chart, position, axis, useFinalPosition, includeInvisible)
