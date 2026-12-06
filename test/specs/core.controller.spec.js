@@ -2732,6 +2732,26 @@ describe('Chart', function() {
       chart.destroy();
       expect(chart._metasets).toEqual([undefined, undefined, undefined, undefined]);
     });
+
+    it('destroys controllers of datasets removed before destroy without an update', function() {
+      const dataA = [1, 2, 3];
+      const dataB = [3, 2, 1];
+      const removedChart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['x', 'y', 'z'],
+          datasets: [{data: dataA}, {data: dataB}]
+        }
+      });
+      const destroySpy = vi.spyOn(removedChart.getDatasetMeta(1).controller, '_destroy');
+
+      removedChart.data.datasets.pop();
+      removedChart.destroy();
+
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(dataB._chartjs).toBeUndefined();
+      expect(removedChart._metasets).toEqual([undefined, undefined]);
+    });
   });
 
   describe('data visibility', function() {
