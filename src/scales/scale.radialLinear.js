@@ -389,7 +389,7 @@ export default class RadialLinearScale extends LinearScaleBase {
         return label;
       },
 
-      // Number - Additionl padding between scale and pointLabel
+      // Number - Additional padding between scale and pointLabel
       padding: 5,
 
       // Boolean - if true, center point labels to slices in polar chart
