@@ -664,7 +664,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     const titleOpts = this.options.title;
     const titleFont = toFont(titleOpts.font);
     const titlePadding = toPadding(titleOpts.padding);
-    return titleOpts.display ? titleFont.lineHeight + titlePadding.height : 0;
+    // A title given as an array has one line per element.
+    const lines = isArray(titleOpts.text) ? titleOpts.text.length : 1;
+    return titleOpts.display ? titleFont.lineHeight * lines + titlePadding.height : 0;
   }
 
   /**
