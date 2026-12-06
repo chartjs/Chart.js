@@ -94,8 +94,8 @@ Built after P5 and before P6; the number was added after the design's pull reque
 
 ## 17. P17: index mode follows indexAxis
 
-- [x] 17.1 Interaction specs: the input in the pieces table (fails on master), and a radar chart in `index` mode (unchanged).
-- [x] 17.2 `index` mode without `axis` uses `chart.options.indexAxis` when it is `'x'` or `'y'`, else `'x'`. Update the `axis` comment in `src/types/index.ts` and `docs/configuration/interactions.md`, with a line for `nearest` on horizontal bars. Release-note line. The pull request says `Closes #10312`.
+- [ ] 17.1 Interaction specs: the input in the pieces table (fails on master), and a radar chart in `index` mode (unchanged).
+- [ ] 17.2 `index` mode without `axis` uses `chart.options.indexAxis` when it is `'x'` or `'y'`, else `'x'`. Update the `axis` comment in `src/types/index.d.ts` and `docs/configuration/interactions.md`, with a line for `nearest` on horizontal bars. Release-note line. The pull request says `Closes #10312`.
 
 ## 18. P18: The bar drawn on top wins
 
