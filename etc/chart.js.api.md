@@ -2484,6 +2484,8 @@ class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
     // (undocumented)
+    $context?: AnyObject;
+    // (undocumented)
     active: boolean;
     // (undocumented)
     static defaultRoutes: any;
@@ -4066,7 +4068,7 @@ export class Scale {
 // @public (undocumented)
 class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;
