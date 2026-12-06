@@ -775,6 +775,139 @@ describe('Core.Interaction', function() {
         });
       });
     });
+
+    describe('the bar drawn on top', function() {
+      function nearestAt(chart, position) {
+        const evt = {type: 'click', chart, native: true, ...position};
+        return Chart.Interaction.modes.nearest(chart, evt, {intersect: true})
+          .map(item => [item.datasetIndex, item.index]);
+      }
+
+      function acquireOverlappingBars(datasets) {
+        return window.acquireChart({
+          type: 'bar',
+          data: {labels: ['a'], datasets},
+          options: {animation: false, indexAxis: 'y', scales: {x: {stacked: false}}}
+        });
+      }
+
+      it('finds the bar drawn on top, not the one whose centre is nearest', function() {
+        // One stack name on an index axis that is not stacked: the bars share a slot and overlap
+        const chart = acquireOverlappingBars([
+          {data: [5], stack: 'a'},
+          {data: [9], stack: 'a'},
+          {data: [10], stack: 'a'}
+        ]);
+        const bar = chart.getDatasetMeta(1).data[0];
+        const position = {x: chart.scales.x.getPixelForValue(6), y: bar.y};
+
+        expect(nearestAt(chart, position)).toEqual([[1, 0]]);
+      });
+
+      it('follows the order option, which sets the drawing order', function() {
+        const chart = acquireOverlappingBars([
+          {data: [10], stack: 'a', order: 1},
+          {data: [9], stack: 'a'}
+        ]);
+        const bar = chart.getDatasetMeta(1).data[0];
+        const position = {x: chart.scales.x.getPixelForValue(6), y: bar.y};
+
+        expect(nearestAt(chart, position)).toEqual([[1, 0]]);
+      });
+
+      it('finds the later of two overlapping bars of one dataset', function() {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {datasets: [{data: [{x: 0, y: 10}, {x: 0.2, y: 5}], barThickness: 100}]},
+          options: {animation: false, scales: {x: {type: 'linear', min: -1, max: 1}}}
+        });
+        const [first, second] = chart.getDatasetMeta(0).data;
+        // Inside both bars, nearer the centre of the first
+        const position = {x: (first.x + second.x) / 2 - 5, y: chart.scales.y.getPixelForValue(4.5)};
+        expect(first.inRange(position.x, position.y) && second.inRange(position.x, position.y)).toBe(true);
+
+        expect(nearestAt(chart, position)).toEqual([[0, 1]]);
+      });
+
+      it('lets the bar on top compete with points by distance', function() {
+        const chart = window.acquireChart({
+          data: {
+            labels: ['a'],
+            datasets: [
+              {type: 'bar', data: [10]},
+              {type: 'line', data: [9], pointRadius: 10}
+            ]
+          },
+          options: {animation: false}
+        });
+        const bar = chart.getDatasetMeta(0).data[0];
+        const point = chart.getDatasetMeta(1).data[0];
+
+        // On the point, inside the bar: the point is nearer than the bar's centre
+        expect(bar.inRange(point.x, point.y)).toBe(true);
+        expect(nearestAt(chart, {x: point.x, y: point.y})).toEqual([[1, 0]]);
+
+        // Inside the bar only
+        expect(nearestAt(chart, {x: bar.x, y: chart.scales.y.getPixelForValue(2)})).toEqual([[0, 0]]);
+      });
+
+      it('keeps the nearest centre for a bar element subclass with its own geometry', function() {
+        class OwnGeometryElement extends Chart.BarElement {
+          static id = 'ownGeometryTop';
+          // Only calls super on purpose: the guard compares the method's identity, as FinancialElement's override does
+          getCenterPoint(useFinalPosition) {
+            return super.getCenterPoint(useFinalPosition);
+          }
+        }
+        class OwnGeometryController extends Chart.BarController {
+          static id = 'ownGeometryTop';
+          static defaults = {...Chart.BarController.defaults, dataElementType: 'ownGeometryTop'};
+        }
+        Chart.register(OwnGeometryElement, OwnGeometryController);
+        try {
+          const chart = window.acquireChart({
+            type: 'ownGeometryTop',
+            data: {
+              labels: ['a'],
+              datasets: [{data: [5], stack: 'a'}, {data: [9], stack: 'a'}, {data: [10], stack: 'a'}]
+            },
+            options: {animation: false, indexAxis: 'y', scales: {x: {stacked: false}}}
+          });
+          const bar = chart.getDatasetMeta(1).data[0];
+          expect(bar instanceof OwnGeometryElement).toBe(true);
+          const position = {x: chart.scales.x.getPixelForValue(6), y: bar.y};
+
+          expect(nearestAt(chart, position)).toEqual([[2, 0]]);
+        } finally {
+          Chart.unregister(OwnGeometryElement, OwnGeometryController);
+        }
+      });
+
+      it('keeps the nearest centre without intersect', function() {
+        const chart = acquireOverlappingBars([
+          {data: [5], stack: 'a'},
+          {data: [9], stack: 'a'},
+          {data: [10], stack: 'a'}
+        ]);
+        const bar = chart.getDatasetMeta(1).data[0];
+        const evt = {type: 'click', chart, native: true, x: chart.scales.x.getPixelForValue(6), y: bar.y};
+        const found = Chart.Interaction.modes.nearest(chart, evt, {intersect: false})
+          .map(item => [item.datasetIndex, item.index]);
+
+        expect(found).toEqual([[2, 0]]);
+      });
+
+      it('finds both points at the same place', function() {
+        const chart = window.acquireChart({
+          type: 'scatter',
+          data: {datasets: [{data: [{x: 1, y: 1}]}, {data: [{x: 1, y: 1}]}]},
+          options: {animation: false}
+        });
+        const point = chart.getDatasetMeta(0).data[0];
+
+        expect(nearestAt(chart, {x: point.x, y: point.y})).toEqual([[0, 0], [1, 0]]);
+      });
+    });
   });
 
   describe('x mode', function() {

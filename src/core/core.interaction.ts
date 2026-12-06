@@ -219,6 +219,8 @@ function getNearestCartesianItems(
   let items: InteractionItem[] = [];
   const distanceMetric = getDistanceMetricForAxis(axis);
   let minDistance = Number.POSITIVE_INFINITY;
+  let topBar: {element: InteractionElement, datasetIndex: number, index: number} | null = null;
+  let topBarDistance = 0;
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
     const inRange = element.inRange(position.x, position.y, useFinalPosition);
@@ -228,13 +230,11 @@ function getNearestCartesianItems(
 
     const areaCenter = getAreaCenter(element, chart.chartArea, useFinalPosition);
     if (areaCenter !== undefined) {
-      // A bar (see getAreaCenter). A branch of its own: sharing the code below with it made
-      // points allocate a centre object per element and pointer event.
-      // Measured to its visible part; with no part inside the area, only with includeInvisible.
-      const barCenter = areaCenter || (includeInvisible ? element.getCenterPoint(useFinalPosition) : null);
-      if (barCenter) {
-        addItem(distanceMetric(position, barCenter), element, datasetIndex, index);
-      }
+      // A bar with BarElement's own geometry: getAreaCenter is undefined for any other element,
+      // and for a subclass with its own geometry (a financial candle), which keep the rule below.
+      // A branch of its own: sharing the code below with it made points allocate a centre
+      // object per element and pointer event.
+      evaluateBar(element, areaCenter, datasetIndex, index);
       return;
     }
 
@@ -244,6 +244,26 @@ function getNearestCartesianItems(
       return;
     }
     addItem(distanceMetric(position, center), element, datasetIndex, index);
+  }
+
+  function evaluateBar(element: InteractionElement, areaCenter: Point | null, datasetIndex: number, index: number) {
+    // Measured to its visible part; with no part inside the area, only with includeInvisible.
+    const barCenter = areaCenter || (includeInvisible ? element.getCenterPoint(useFinalPosition) : null);
+    if (!barCenter) {
+      return;
+    }
+    const distance = distanceMetric(position, barCenter);
+    if (!intersect) {
+      addItem(distance, element, datasetIndex, index);
+      return;
+    }
+    // Of the bars under the pointer, the one drawn on top wins. The datasets are visited in the
+    // reverse of their drawing order and a dataset's bars in it, so that is the last bar under the
+    // pointer of the first dataset that has one. It then competes with other elements by distance.
+    if (!topBar || topBar.datasetIndex === datasetIndex) {
+      topBar = {element, datasetIndex, index};
+      topBarDistance = distance;
+    }
   }
 
   function addItem(distance: number, element: InteractionElement, datasetIndex: number, index: number) {
@@ -257,6 +277,9 @@ function getNearestCartesianItems(
   }
 
   evaluateInteractionItems(chart, axis, position, evaluationFunc);
+  if (topBar) {
+    addItem(topBarDistance, topBar.element, topBar.datasetIndex, topBar.index);
+  }
   return items;
 }
 
