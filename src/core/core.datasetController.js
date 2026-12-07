@@ -922,6 +922,9 @@ export default class DatasetController {
     const firstOpts = this.resolveDataElementOptions(start, mode);
     const previouslySharedOptions = this._sharedOptions;
     const sharedOptions = this.getSharedOptions(firstOpts);
+    if (!sharedOptions) {
+      this._sharedOptions = undefined;
+    }
     const includeOptions = this.includeOptions(mode, sharedOptions) || (sharedOptions !== previouslySharedOptions);
     this.updateSharedOptions(sharedOptions, mode, firstOpts);
     return {sharedOptions, includeOptions};
@@ -1067,9 +1070,22 @@ export default class DatasetController {
       if (isNew && start < 0) {
         start = i;
       } else if (!isNew && start >= 0) {
-        this.updateElements(data, start, i - start, 'reset');
+        this._resetElementRange(data, start, i - start);
         start = -1;
       }
+    }
+  }
+
+  /**
+   * Resets a run of newly inserted elements without establishing `_sharedOptions`
+   * for the whole dataset when existing elements are not sharing options yet.
+   * @private
+   */
+  _resetElementRange(data, start, count) {
+    const hadSharedOptions = !!this._sharedOptions;
+    this.updateElements(data, start, count, 'reset');
+    if (!hadSharedOptions && count < data.length) {
+      this._sharedOptions = undefined;
     }
   }
 
@@ -1107,7 +1123,7 @@ export default class DatasetController {
     this.parse(start, count);
 
     if (resetNewElements) {
-      this.updateElements(data, start, count, 'reset');
+      this._resetElementRange(data, start, count);
     }
   }
 
