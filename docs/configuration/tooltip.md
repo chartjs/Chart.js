@@ -219,38 +219,21 @@ const chart = new Chart(ctx, {
 
 ### Tooltip Item Context
 
-The tooltip items passed to the tooltip callbacks implement the following interface.
+Tooltip callbacks receive [`TooltipItem`](../api/interfaces/TooltipItem.md) objects. See the [`TooltipCallbacks`](../api/interfaces/TooltipCallbacks.md) API reference for exact callback signatures.
 
-```javascript
-{
-    // The chart the tooltip is being shown on
-    chart: Chart
+| Property | Description |
+| --- | --- |
+| `chart` | The chart showing the tooltip. |
+| `label` | The label for this data point. |
+| `raw` | The original data point from the dataset. Its shape depends on the [input data](../general/data-structures.md). |
+| `parsed` | The value the chart controller uses after parsing. The shape depends on the chart type. |
+| `formattedValue` | The value formatted as a string for display. |
+| `dataset` | The dataset that contains the data point. |
+| `datasetIndex` | The index of the dataset in the chart. |
+| `dataIndex` | The index of the data point within the dataset. |
+| `element` | The chart element for the data point, such as a point, arc, or bar. |
 
-    // Label for the tooltip
-    label: string,
-
-    // Parsed data values for the given `dataIndex` and `datasetIndex`
-    parsed: object,
-
-    // Raw data values for the given `dataIndex` and `datasetIndex`
-    raw: object,
-
-    // Formatted value for the tooltip
-    formattedValue: string,
-
-    // The dataset the item comes from
-    dataset: object
-
-    // Index of the dataset the item comes from
-    datasetIndex: number,
-
-    // Index of this data item in the dataset
-    dataIndex: number,
-
-    // The chart element (point, arc, bar, etc.) for this tooltip item
-    element: Element,
-}
-```
+For example, if a doughnut dataset contains `[10, 20]`, the first item's `raw` and `parsed` values are both the number `10`. Its `formattedValue` is the string `'10'`.
 
 ## External (Custom) Tooltips
 
