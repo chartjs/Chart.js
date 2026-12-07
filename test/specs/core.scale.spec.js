@@ -947,6 +947,109 @@ describe('Core.scale', function() {
       expectInnerAlignment(getInnerLabels({reverse: true}, [1, 2, 3], ['Label1', 'Label2', 'Label3']));
     });
   });
+  describe('grid and border dash', () => {
+    const GRID = 'rgb(0, 0, 255)';
+    const BORDER = 'rgb(255, 0, 0)';
+
+    // The lines the x scale strokes, each with the dash it was stroked with.
+    // The mock context only records calls, so save/restore is followed here.
+    function strokesOf(xOptions) {
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {datasets: [{data: []}]},
+        options: {
+          scales: {
+            x: {
+              min: 0,
+              max: 10,
+              ticks: {display: false},
+              ...xOptions,
+              grid: {color: GRID, drawTicks: false, ...xOptions.grid},
+              border: {color: BORDER, ...xOptions.border}
+            },
+            y: {display: false}
+          },
+          plugins: {legend: false}
+        }
+      });
+      const scale = chart.scales.x;
+      scale.ctx = window.createMockContext();
+      chart.draw();
+
+      const stack = [];
+      let state = {color: null, dash: [], dashOffset: 0};
+      const strokes = [];
+      for (const {name, args} of scale.ctx.getCalls()) {
+        if (name === 'save') {
+          stack.push({...state});
+        } else if (name === 'restore') {
+          state = stack.pop();
+        } else if (name === 'setStrokeStyle') {
+          state.color = args[0];
+        } else if (name === 'setLineDash') {
+          state.dash = args[0];
+        } else if (name === 'setLineDashOffset') {
+          state.dashOffset = args[0];
+        } else if (name === 'stroke') {
+          strokes.push({...state});
+        }
+      }
+      return {
+        grid: strokes.filter(s => s.color === GRID),
+        border: strokes.filter(s => s.color === BORDER)
+      };
+    }
+
+    it('should dash the grid lines with grid.dash and grid.dashOffset, and not the border', () => {
+      const {grid, border} = strokesOf({grid: {dash: [4, 2], dashOffset: 3}});
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s).toEqual({color: GRID, dash: [4, 2], dashOffset: 3}));
+      expect(border).toEqual([{color: BORDER, dash: [], dashOffset: 0}]);
+    });
+
+    it('should resolve a scriptable grid.dashOffset for each grid line', () => {
+      const {grid} = strokesOf({grid: {dash: [4, 2], dashOffset: (ctx) => ctx.index}});
+
+      expect(grid.map(s => s.dashOffset)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+
+    it('should take one grid.dashOffset per grid line from an array', () => {
+      const {grid} = strokesOf({grid: {dash: [4, 2], dashOffset: [5, 6, 7, 8]}});
+
+      expect(grid.map(s => s.dashOffset)).toEqual([5, 6, 7, 8, 5, 6, 7, 8, 5, 6, 7]);
+    });
+
+    it('should draw solid grid lines when a scriptable grid.dash returns undefined', () => {
+      const {grid} = strokesOf({grid: {dash: () => undefined}});
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s.dash).toEqual([]));
+    });
+
+    it('should draw a solid border when border.dash is null', () => {
+      const {border} = strokesOf({border: {dash: null}});
+
+      expect(border).toEqual([{color: BORDER, dash: [], dashOffset: 0}]);
+    });
+
+    it('should dash the border with border.dash and border.dashOffset, and not the grid lines', () => {
+      const {grid, border} = strokesOf({border: {dash: [6, 3], dashOffset: 2}});
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s).toEqual({color: GRID, dash: [], dashOffset: 0}));
+      expect(border).toEqual([{color: BORDER, dash: [6, 3], dashOffset: 2}]);
+    });
+
+    it('should not dash the grid lines with the dash of a hidden border', () => {
+      const {grid, border} = strokesOf({border: {display: false, dash: [4, 4]}});
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s.dash).toEqual([]));
+      expect(border).toEqual([]);
+    });
+  });
+
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({

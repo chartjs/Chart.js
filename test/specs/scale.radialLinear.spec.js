@@ -463,6 +463,74 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r.getLabelForValue(5)).toBe('5');
   });
 
+  // The grid rings the r scale strokes, each with the dash it was stroked with.
+  // The mock context only records calls, so save/restore is followed here.
+  function ringStrokesOf(rOptions) {
+    const GRID = 'rgb(0, 0, 255)';
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['A', 'B', 'C', 'D', 'E'],
+        datasets: [{data: [1, 2, 3, 4, 5]}]
+      },
+      options: {
+        scales: {
+          r: {
+            min: 0,
+            max: 5,
+            angleLines: {display: false},
+            pointLabels: {display: false},
+            ticks: {display: false},
+            ...rOptions,
+            grid: {color: GRID, ...rOptions.grid}
+          }
+        },
+        plugins: {legend: false}
+      }
+    });
+    const scale = chart.scales.r;
+    scale.ctx = window.createMockContext();
+    chart.draw();
+
+    const stack = [];
+    let state = {color: null, dash: [], dashOffset: 0};
+    const rings = [];
+    for (const {name, args} of scale.ctx.getCalls()) {
+      if (name === 'save') {
+        stack.push({...state});
+      } else if (name === 'restore') {
+        state = stack.pop();
+      } else if (name === 'setStrokeStyle') {
+        state.color = args[0];
+      } else if (name === 'setLineDash') {
+        state.dash = args[0];
+      } else if (name === 'setLineDashOffset') {
+        state.dashOffset = args[0];
+      } else if (name === 'stroke' && state.color === GRID) {
+        rings.push({dash: state.dash, dashOffset: state.dashOffset});
+      }
+    }
+    // One ring per tick but the centre one.
+    expect(rings.length).toBe(scale.ticks.length - 1);
+    expect(rings.length).toBeGreaterThan(0);
+    return rings;
+  }
+
+  it('should draw solid grid rings when a scriptable grid.dash returns undefined', function() {
+    const rings = ringStrokesOf({grid: {dash: () => undefined}});
+
+    rings.forEach(s => expect(s.dash).toEqual([]));
+  });
+
+  it('should dash the grid rings with grid.dash and grid.dashOffset, not with border.dash', function() {
+    const rings = ringStrokesOf({
+      grid: {dash: [4, 2], dashOffset: 3},
+      border: {dash: [6, 3], dashOffset: 2}
+    });
+
+    rings.forEach(s => expect(s).toEqual({dash: [4, 2], dashOffset: 3}));
+  });
+
   it('should get the correct distance from the center point', function() {
     var chart = window.acquireChart({
       type: 'radar',

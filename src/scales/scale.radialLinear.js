@@ -304,7 +304,7 @@ function pathRadiusLine(scale, radius, circular, labelCount) {
   }
 }
 
-function drawRadiusLine(scale, gridLineOpts, radius, labelCount, borderOpts) {
+function drawRadiusLine(scale, gridLineOpts, radius, labelCount) {
   const ctx = scale.ctx;
   const circular = gridLineOpts.circular;
 
@@ -317,8 +317,8 @@ function drawRadiusLine(scale, gridLineOpts, radius, labelCount, borderOpts) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
-  ctx.setLineDash(borderOpts.dash || []);
-  ctx.lineDashOffset = borderOpts.dashOffset;
+  ctx.setLineDash(gridLineOpts.dash || []);
+  ctx.lineDashOffset = gridLineOpts.dashOffset;
 
   ctx.beginPath();
   pathRadiusLine(scale, radius, circular, labelCount);
@@ -567,7 +567,7 @@ export default class RadialLinearScale extends LinearScaleBase {
   drawGrid() {
     const ctx = this.ctx;
     const opts = this.options;
-    const {angleLines, grid, border} = opts;
+    const {angleLines, grid} = opts;
     const labelCount = this._pointLabels.length;
 
     let i, offset, position;
@@ -582,9 +582,8 @@ export default class RadialLinearScale extends LinearScaleBase {
           offset = this.getDistanceFromCenterForValue(tick.value);
           const context = this.getContext(index);
           const optsAtIndex = grid.setContext(context);
-          const optsAtIndexBorder = border.setContext(context);
 
-          drawRadiusLine(this, optsAtIndex, offset, labelCount, optsAtIndexBorder);
+          drawRadiusLine(this, optsAtIndex, offset, labelCount);
         }
       });
     }

@@ -647,7 +647,6 @@ export interface BorderOptions {
     // (undocumented)
     color: Color;
     dash: Scriptable<number[], ScriptableScaleContext>;
-    // (undocumented)
     dashOffset: Scriptable<number, ScriptableScaleContext>;
     display: boolean;
     // (undocumented)
@@ -2584,6 +2583,8 @@ export interface FontSpec {
 export interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color, ScriptableScaleContext>;
+    dash: Scriptable<number[], ScriptableScaleContext>;
+    dashOffset: ScriptableAndArray<number, ScriptableScaleContext>;
     display: boolean;
     drawOnChartArea: boolean;
     drawTicks: boolean;
