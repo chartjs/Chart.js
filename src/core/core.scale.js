@@ -104,6 +104,60 @@ function getTitleHeight(options, fallback) {
   return (lines * font.lineHeight) + padding.height;
 }
 
+function getLabelInkExtent(scale, textAlign, clipLeft) {
+  const {ctx} = scale;
+  const measurements = new Map();
+  const divisor = textAlign === 'center' ? 2 : 1;
+  let extent = -Infinity;
+
+  ctx.save();
+  ctx.textAlign = textAlign;
+  for (const [index, {label}] of scale.ticks.entries()) {
+    ctx.font = scale._resolveTickFontOptions(index).string;
+    const font = ctx.font;
+    let fontMeasurements = measurements.get(font);
+    if (!fontMeasurements) {
+      fontMeasurements = new Map();
+      measurements.set(font, fontMeasurements);
+    }
+
+    const lines = isArray(label) ? label : [label];
+    for (const line of lines) {
+      let metrics = fontMeasurements.get(line);
+      if (!metrics) {
+        metrics = ctx.measureText(line);
+        fontMeasurements.set(line, metrics);
+      }
+      const {width, actualBoundingBoxLeft: left, actualBoundingBoxRight: right} = metrics;
+      if (left !== -right) {
+        extent = Math.max(extent, valueOrDefault(clipLeft ? left : right, width / divisor));
+      }
+    }
+  }
+  ctx.restore();
+
+  return extent;
+}
+
+export function getClippedLabelWidth(scale, width) {
+  const {position, ticks, grid, title} = scale.options;
+  if (!ticks.display || ticks.mirror || scale.labelRotation !== 0 || !scale.ticks.length || !scale._isVisible()) {
+    return 0;
+  }
+
+  const tickLength = getTickMarkLength(grid);
+  const tickOffset = tickLength + ticks.padding;
+  const {textAlign} = scale._getYAxisLabelAlignment(tickLength);
+  const center = textAlign === 'center';
+  const near = ticks.crossAlign === 'near' || center;
+  const clipLeft = (position === 'left') === near;
+  const labelOffset = center ? scale._getLabelSizes().widest.width / 2 : 0;
+  const inkWidth = getLabelInkExtent(scale, textAlign, clipLeft) + labelOffset;
+  return inkWidth + (near ? tickOffset : 0) > width
+    ? inkWidth + tickOffset + ticks.padding + getTitleHeight(title, scale.chart.options.font)
+    : 0;
+}
+
 function createScaleContext(parent, scale) {
   return createContext(parent, {
     scale,
