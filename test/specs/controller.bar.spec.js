@@ -1144,6 +1144,8 @@ describe('Chart.controllers.bar', function() {
         labels: ['label1', 'label2']
       },
       options: {
+        // Elements of hidden datasets are only updated when animations are enabled
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false
@@ -2111,6 +2113,8 @@ describe('Chart.controllers.bar', function() {
         labels: ['A', 'B', 'C', 'D']
       },
       options: {
+        // Elements of hidden datasets are only updated when animations are enabled
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false

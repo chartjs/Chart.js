@@ -37,8 +37,8 @@ export function _resolveTarget(sources, index, propagate) {
   return false;
 }
 
-export function _decodeFill(line: LineElement, index: number, count: number) {
-  const fill: string | {value: number} = parseFillOption(line);
+export function _decodeFill(options: LineElement['options'], index: number, count: number) {
+  const fill: string | {value: number} = parseFillOption(options);
 
   if (isObject(fill)) {
     return isNaN(fill.value) ? false : fill;
@@ -98,9 +98,8 @@ export function _getTargetValue(
   return value;
 }
 
-function parseFillOption(line: LineElement) {
+function parseFillOption(options: AnyObject) {
   // `fill` is a number, a string, a boolean or an object, told apart at runtime here and in `_decodeFill`
-  const options: AnyObject = line.options;
   const fillOption = options.fill;
   let fill = valueOrDefault(fillOption && fillOption.target, fillOption);
 
