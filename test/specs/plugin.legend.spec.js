@@ -136,7 +136,18 @@ describe('Legend block tests', function() {
         display: false,
         position: 'center',
         text: '',
-      }
+      },
+
+      navigation: {
+        display: false,
+        arrowSize: 12,
+        align: 'start',
+        grid: true,
+        font: {
+          weight: 'bold',
+          size: 14
+        }
+      },
     });
   });
 

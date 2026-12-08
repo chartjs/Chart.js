@@ -1966,6 +1966,16 @@ const _default_3: {
         onClick(_e: any, legendItem: any, legend: any): void;
         onHover: any;
         onLeave: any;
+        navigation: {
+            display: boolean;
+            arrowSize: number;
+            align: string;
+            grid: boolean;
+            font: {
+                weight: string;
+                size: number;
+            };
+        };
         labels: {
             color: (ctx: any) => any;
             boxWidth: number;
@@ -2713,7 +2723,6 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     });
     // (undocumented)
     _added: boolean;
-    // (undocumented)
     adjustHitBoxes(): void;
     // (undocumented)
     bottom: number;
@@ -2721,7 +2730,7 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     buildLabels(): void;
     // (undocumented)
     chart: Chart;
-    _columnRight(x: number, col: number): number;
+    _columnRight(x: number, col: number, lastCol?: number): number;
     // (undocumented)
     columnSizes: LegendColumnSize[];
     // (undocumented)
@@ -2736,19 +2745,29 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     draw(): void;
     // (undocumented)
     _draw(): void;
+    _drawNavigation(): void;
     // (undocumented)
     drawTitle(): void;
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number, textWidths?: number[]): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number, textWidths?: number[]): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)
     _getLegendItemAt(x: number, y: number): LegendItem | null;
+    _getNavigationDirAt(x: number, y: number): 0 | 1 | -1;
+    _getPageRange(): LegendNavigationPage;
+    _getPages(space: number): {
+        pages: LegendNavigationPage[];
+        lines: number;
+        size: number;
+    };
+    _getPageSpace(titleHeight: number, navHeight: number): number;
     handleEvent(e: ChartEvent): void;
+    _handleNavigationEvent(e: ChartEvent): void;
     // (undocumented)
     height: number;
     // (undocumented)
@@ -2771,10 +2790,15 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     maxHeight: number;
     // (undocumented)
     maxWidth: number;
+    _measureItems(layout: LegendLabelLayout): number[];
+    navigation: LegendNavigationState | undefined;
+    _paginate(titleHeight: number, layout: LegendLabelLayout, textWidths: number[]): void;
+    _placeNavigationControls(): void;
     // (undocumented)
     position: LayoutPosition;
     // (undocumented)
     right: number;
+    _rowHeights: number[];
     // (undocumented)
     setDimensions(): void;
     // (undocumented)
@@ -2808,6 +2832,7 @@ export interface LegendElement<TType extends ChartType> extends Element_2<AnyObj
     fit(): void;
     // (undocumented)
     legendItems?: LegendItem[];
+    navigation?: LegendNavigation;
     // (undocumented)
     options: LegendOptions<TType>;
 }
@@ -2868,12 +2893,47 @@ interface LegendLabelLayout {
     boxHeight: number;
     // (undocumented)
     boxWidth: number;
+    cellHeight: number;
+    cellWidth: number;
     // (undocumented)
     font: LegendFont;
     itemHeight: number;
     // (undocumented)
     pointStyleWidth: number;
     usePointStyle: boolean;
+}
+
+// @public
+export interface LegendNavigation {
+    end: number;
+    page: number;
+    start: number;
+    totalPages: number;
+}
+
+// @public
+interface LegendNavigationButton {
+    x: number;
+    y: number;
+}
+
+// @public
+interface LegendNavigationPage {
+    end: number;
+    start: number;
+}
+
+// @public
+interface LegendNavigationState {
+    end: number;
+    _lines: number;
+    _navHeight: number;
+    next: LegendNavigationButton;
+    page: number;
+    _pages: LegendNavigationPage[];
+    prev: LegendNavigationButton;
+    start: number;
+    totalPages: number;
 }
 
 // @public (undocumented)
@@ -2900,6 +2960,17 @@ export interface LegendOptions<TType extends ChartType> {
     };
     maxHeight: number;
     maxWidth: number;
+    navigation: {
+        display: 'auto' | boolean;
+        arrowSize: number;
+        maxLines?: number;
+        align: 'start' | 'center' | 'end';
+        grid: boolean | {
+            x?: boolean;
+            y?: boolean;
+        };
+        font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
+    };
     onClick(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onHover(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onLeave(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
@@ -2919,13 +2990,15 @@ export interface LegendOptions<TType extends ChartType> {
 }
 
 // @public
-interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
+interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'navigation' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
     // (undocumented)
     events?: string[];
     // (undocumented)
     labels: WithResolvedFont<Omit<PublicLegendOptions['labels'], 'generateLabels'>> & {
         generateLabels: LegendCallback<LegendItem[]>;
     };
+    // (undocumented)
+    navigation: WithResolvedFont<PublicLegendOptions['navigation']>;
     // (undocumented)
     onClick: LegendCallback;
     // (undocumented)
