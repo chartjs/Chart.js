@@ -1204,7 +1204,7 @@ export interface ChartConfiguration<TType extends ChartType = ChartType, TData =
     // (undocumented)
     platform?: typeof BasePlatform;
     // (undocumented)
-    plugins?: Plugin_2<NoInferType<TType>>[];
+    plugins?: Plugin_2<NoInferType<TType>, AnyObject, NoInferType<TData>, NoInferType<TLabel>>[];
     // (undocumented)
     type: TType;
 }
@@ -1216,7 +1216,7 @@ export interface ChartConfigurationCustomTypesPerDataset<TType extends ChartType
     // (undocumented)
     options?: ChartOptions<TType> | undefined;
     // (undocumented)
-    plugins?: Plugin_2<NoInferType<TType>>[];
+    plugins?: Plugin_2<NoInferType<TType>, AnyObject, NoInferType<TData>, NoInferType<TLabel>>[];
 }
 
 // @public
@@ -2534,11 +2534,11 @@ export { elements }
 type EmptyObject = Record<string, never>;
 
 // @public (undocumented)
-export interface ExtendedPlugin<TType extends ChartType, O = AnyObject, Model = TooltipModel<TType>> {
-    afterTooltipDraw?(chart: Chart, args: {
+export interface ExtendedPlugin<TType extends ChartType, O = AnyObject, Model = TooltipModel<TType>, TData = DefaultDataPoint<TType>, TLabel = unknown> {
+    afterTooltipDraw?(chart: Chart<TType, TData, TLabel>, args: {
         tooltip: Model;
     }, options: O): void;
-    beforeTooltipDraw?(chart: Chart, args: {
+    beforeTooltipDraw?(chart: Chart<TType, TData, TLabel>, args: {
         tooltip: Model;
         cancelable: true;
     }, options: O): boolean | void;
@@ -3267,85 +3267,85 @@ export type PieDataPoint = DoughnutDataPoint;
 export type PieMetaExtensions = DoughnutMetaExtensions;
 
 // @public (undocumented)
-interface Plugin_2<TType extends ChartType = ChartType, O = AnyObject> extends ExtendedPlugin<TType, O> {
-    afterBuildTicks?(chart: Chart<TType>, args: {
+interface Plugin_2<TType extends ChartType = ChartType, O = AnyObject, TData = DefaultDataPoint<TType>, TLabel = unknown> extends ExtendedPlugin<TType, O, TooltipModel<TType>, TData, TLabel> {
+    afterBuildTicks?(chart: Chart<TType, TData, TLabel>, args: {
         scale: Scale;
     }, options: O): void;
-    afterDataLimits?(chart: Chart<TType>, args: {
+    afterDataLimits?(chart: Chart<TType, TData, TLabel>, args: {
         scale: Scale;
     }, options: O): void;
-    afterDatasetDraw?(chart: Chart<TType>, args: {
+    afterDatasetDraw?(chart: Chart<TType, TData, TLabel>, args: {
         index: number;
         meta: ChartMeta;
     }, options: O): void;
-    afterDatasetsDraw?(chart: Chart<TType>, args: EmptyObject, options: O, cancelable: false): void;
-    afterDatasetsUpdate?(chart: Chart<TType>, args: {
+    afterDatasetsDraw?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O, cancelable: false): void;
+    afterDatasetsUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         mode: UpdateMode;
         cancelable: true;
     }, options: O): void;
-    afterDatasetUpdate?(chart: Chart<TType>, args: {
+    afterDatasetUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         index: number;
         meta: ChartMeta;
         mode: UpdateMode;
         cancelable: false;
     }, options: O): void;
-    afterDestroy?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    afterDraw?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    afterEvent?(chart: Chart<TType>, args: {
+    afterDestroy?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    afterDraw?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    afterEvent?(chart: Chart<TType, TData, TLabel>, args: {
         event: ChartEvent;
         replay: boolean;
         changed?: boolean;
         cancelable: false;
         inChartArea: boolean;
     }, options: O): void;
-    afterInit?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    afterLayout?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    afterRender?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    afterUpdate?(chart: Chart<TType>, args: {
+    afterInit?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    afterLayout?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    afterRender?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    afterUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         mode: UpdateMode;
     }, options: O): void;
-    beforeBuildTicks?(chart: Chart<TType>, args: {
+    beforeBuildTicks?(chart: Chart<TType, TData, TLabel>, args: {
         scale: Scale;
     }, options: O): void;
-    beforeDataLimits?(chart: Chart<TType>, args: {
+    beforeDataLimits?(chart: Chart<TType, TData, TLabel>, args: {
         scale: Scale;
     }, options: O): void;
-    beforeDatasetDraw?(chart: Chart<TType>, args: {
+    beforeDatasetDraw?(chart: Chart<TType, TData, TLabel>, args: {
         index: number;
         meta: ChartMeta;
     }, options: O): boolean | void;
-    beforeDatasetsDraw?(chart: Chart<TType>, args: {
+    beforeDatasetsDraw?(chart: Chart<TType, TData, TLabel>, args: {
         cancelable: true;
     }, options: O): boolean | void;
-    beforeDatasetsUpdate?(chart: Chart<TType>, args: {
+    beforeDatasetsUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         mode: UpdateMode;
     }, options: O): boolean | void;
-    beforeDatasetUpdate?(chart: Chart<TType>, args: {
+    beforeDatasetUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         index: number;
         meta: ChartMeta;
         mode: UpdateMode;
         cancelable: true;
     }, options: O): boolean | void;
-    beforeDestroy?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    beforeDraw?(chart: Chart<TType>, args: {
+    beforeDestroy?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    beforeDraw?(chart: Chart<TType, TData, TLabel>, args: {
         cancelable: true;
     }, options: O): boolean | void;
-    beforeElementsUpdate?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    beforeEvent?(chart: Chart<TType>, args: {
+    beforeElementsUpdate?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    beforeEvent?(chart: Chart<TType, TData, TLabel>, args: {
         event: ChartEvent;
         replay: boolean;
         changed?: boolean;
         cancelable: true;
         inChartArea: boolean;
     }, options: O): boolean | void;
-    beforeInit?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    beforeLayout?(chart: Chart<TType>, args: {
+    beforeInit?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    beforeLayout?(chart: Chart<TType, TData, TLabel>, args: {
         cancelable: true;
     }, options: O): boolean | void;
-    beforeRender?(chart: Chart<TType>, args: {
+    beforeRender?(chart: Chart<TType, TData, TLabel>, args: {
         cancelable: true;
     }, options: O): boolean | void;
-    beforeUpdate?(chart: Chart<TType>, args: {
+    beforeUpdate?(chart: Chart<TType, TData, TLabel>, args: {
         mode: UpdateMode;
         cancelable: true;
     }, options: O): boolean | void;
@@ -3353,17 +3353,17 @@ interface Plugin_2<TType extends ChartType = ChartType, O = AnyObject> extends E
     events?: (keyof HTMLElementEventMap)[];
     // (undocumented)
     id: string;
-    install?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    reset?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    resize?(chart: Chart<TType>, args: {
+    install?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    reset?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    resize?(chart: Chart<TType, TData, TLabel>, args: {
         size: {
             width: number;
             height: number;
         };
     }, options: O): void;
-    start?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    stop?(chart: Chart<TType>, args: EmptyObject, options: O): void;
-    uninstall?(chart: Chart<TType>, args: EmptyObject, options: O): void;
+    start?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    stop?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
+    uninstall?(chart: Chart<TType, TData, TLabel>, args: EmptyObject, options: O): void;
 }
 export { Plugin_2 as Plugin }
 
