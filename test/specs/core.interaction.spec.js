@@ -738,6 +738,65 @@ describe('Core.Interaction', function() {
       elements = Chart.Interaction.modes.x(chart, evt, {intersect: true}).map(item => item.element);
       expect(elements).toEqual([meta0.data[1], meta1.data[1]]);
     });
+
+    it('should return every item at the same x value in sorted data', function() {
+      const scatter = window.acquireChart({
+        type: 'scatter',
+        data: {
+          datasets: [{
+            data: [{x: 1, y: 10}, {x: 2, y: 20}, {x: 2, y: 50}, {x: 2, y: 80}, {x: 3, y: 30}]
+          }]
+        }
+      });
+      const meta = scatter.getDatasetMeta(0);
+      const point = meta.data[3];
+      const evt = {
+        type: 'click',
+        chart: scatter,
+        native: true, // needed otherwise things its a DOM event
+        x: point.x,
+        y: point.y
+      };
+      const expected = [meta.data[1], meta.data[2], meta.data[3]];
+
+      expect(Chart.Interaction.modes.x(scatter, evt, {intersect: false}).map(item => item.element)).toEqual(expected);
+      expect(Chart.Interaction.modes.x(scatter, evt, {intersect: true}).map(item => item.element)).toEqual(expected);
+    });
+  });
+
+  describe('reversed index scale', function() {
+    it('should find the item under the position when its neighbours are within its range', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: Array.from({length: 20}, (_, i) => 'L' + i),
+          datasets: [{
+            data: Array.from({length: 20}, (_, i) => i * 5),
+            pointRadius: 40
+          }]
+        },
+        options: {
+          scales: {
+            x: {reverse: true}
+          }
+        }
+      });
+      const meta = chart.getDatasetMeta(0);
+      const point = meta.data[10];
+
+      // The neighbours are within the hit range, so the lookup returns a range of indices
+      expect(Math.abs(meta.data[9].x - point.x)).toBeLessThan(point.getRange('x'));
+      const evt = {
+        type: 'click',
+        chart: chart,
+        native: true, // needed otherwise things its a DOM event
+        x: point.x,
+        y: point.y
+      };
+
+      expect(Chart.Interaction.modes.point(chart, evt, {axis: 'x'}).map(item => item.element)).toContain(point);
+      expect(Chart.Interaction.modes.index(chart, evt, {intersect: true}).length).toBe(1);
+    });
   });
 
   describe('y mode', function() {
