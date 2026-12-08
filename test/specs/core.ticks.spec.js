@@ -167,6 +167,16 @@ describe('Test tick generators', function() {
       expect(getLabels(chart.scales.y)).toEqual(['1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8']);
     });
 
+    it('should not add a decimal for floating point error in an off-step bound', function() {
+      // 4.1 - 4 is 0.09999999999999964
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [5, 9]}]},
+        options: {locale: 'en-US', scales: {y: {min: 4.1, max: 9, ticks: {stepSize: 1}}}}
+      });
+      expect(getLabels(chart.scales.y)).toEqual(['4.1', '5', '6', '7', '8', '9']);
+    });
+
     it('should not fail when the format sets only one fraction digits bound', function() {
       const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {format: {style: 'percent', maximumFractionDigits: 0}}}};
       expect(Chart.Ticks.formatters.numeric.apply(scale, [0.15, 1, [{value: 0.1}, {value: 0.15}, {value: 0.2}]])).toEqual('15%');
