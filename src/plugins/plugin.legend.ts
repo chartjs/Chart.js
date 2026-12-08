@@ -418,13 +418,12 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   /**
    * Cut the lines that `_fitRows()` or `_fitCols()` made into pages, and keep
    * the navigation state. The navigation is left out when there are no items,
-   * or when everything fits on one page in `auto` mode.
-   * @returns the legend's height (horizontal) or width (vertical) with the
-   * navigation, or 0 without it
+   * or when everything fits on one page in `auto` mode. With the navigation,
+   * the legend is as large as its largest page.
    * @private
    */
   _paginate(titleHeight: number, layout: LegendLabelLayout, textWidths: number[]) {
-    const {options: {labels: {padding}, navigation: navOpts}} = this;
+    const {options: {maxWidth, maxHeight, labels: {padding}, navigation: navOpts}} = this;
     const isHorizontal = this.isHorizontal();
     const navHeight = getNavHeight(navOpts, padding);
     const space = this._getPageSpace(titleHeight, navHeight);
@@ -436,14 +435,14 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     // The controls sit under the columns of a vertical legend. In `auto` mode,
     // fit() left them out, so the columns are fitted again when they are shown.
     if (!isHorizontal && minPages > 1 && paging.pages.length > 1) {
-      this._fitCols(titleHeight, layout, navHeight, textWidths);
+      this._fitCols(titleHeight, layout, this.height - navHeight, textWidths);
       paging = this._getPages(space);
     }
 
     const {pages, lines, size} = paging;
     if (pages.length < minPages) {
       this.navigation = undefined;
-      return 0;
+      return;
     }
 
     // The current page is kept, within the pages there are now.
@@ -462,9 +461,11 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     };
 
     // The legend is as large as its largest page, so it keeps its size when the page changes.
-    return isHorizontal
-      ? titleHeight + padding + size + navHeight + 10
-      : Math.max(this._computeTitleWidth(), size) + 10;
+    if (isHorizontal) {
+      this.height = Math.min(titleHeight + padding + size + navHeight + 10, maxHeight || this.maxHeight);
+    } else {
+      this.width = Math.min(Math.max(this._computeTitleWidth(), size) + 10, maxWidth || this.maxWidth);
+    }
   }
 
   /**
@@ -556,42 +557,40 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       cellHeight: 0
     };
 
-    let width: number, height: number;
-
     ctx.font = font.string;
 
     // With the navigation, the labels are measured once, before fitting: the
     // grid needs the largest item, and a vertical legend may be fitted twice.
     const textWidths = paged ? this._measureItems(layout) : undefined;
 
+    // On the main axis, maxWidth (top, bottom) or maxHeight (left, right)
+    // limits how far the items wrap; 0 or no value means no limit. On the
+    // other axis, it limits the legend's size.
     if (this.isHorizontal()) {
-      width = this.maxWidth; // fill all the width
-      height = this._fitRows(titleHeight, layout, textWidths) + 10;
+      const limit = Math.min(this.maxWidth, options.maxWidth || Infinity);
+      this.width = limit;
+      this.height = Math.min(this._fitRows(titleHeight, layout, limit, textWidths) + 10, options.maxHeight || this.maxHeight);
     } else {
-      height = this.maxHeight; // fill all the height
-      width = Math.max(this._fitCols(titleHeight, layout, getReservedNavHeight(navOpts, labelOpts.padding), textWidths), this._computeTitleWidth()) + 10;
+      const limit = Math.min(this.maxHeight, options.maxHeight || Infinity);
+      this.height = limit;
+      const width = Math.max(this._fitCols(titleHeight, layout, limit - getReservedNavHeight(navOpts, labelOpts.padding), textWidths), this._computeTitleWidth()) + 10;
+      this.width = Math.min(width, options.maxWidth || this.maxWidth);
     }
 
-    // With the navigation, the legend is as large as its largest page.
-    const pagedSize = paged ? this._paginate(titleHeight, layout, textWidths) : 0;
-    if (!pagedSize) {
+    if (paged) {
+      this._paginate(titleHeight, layout, textWidths);
+    } else {
       this.navigation = undefined;
-    } else if (this.isHorizontal()) {
-      height = pagedSize;
-    } else {
-      width = pagedSize;
     }
-
-    this.width = Math.min(width, options.maxWidth || this.maxWidth);
-    this.height = Math.min(height, options.maxHeight || this.maxHeight);
   }
 
   /**
+   * @param maxWidth - the width a row may take, its outer padding included
    * @param textWidths - the text width of each item, when they are measured beforehand
    * @private
    */
-  _fitRows(titleHeight: number, layout: LegendLabelLayout, textWidths?: number[]) {
-    const {ctx, maxWidth, legendItems, options: {labels: {padding}}} = this;
+  _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number, textWidths?: number[]) {
+    const {ctx, legendItems, options: {labels: {padding}}} = this;
     const {font, boxWidth, itemHeight: lineItemHeight, cellWidth: gridWidth, cellHeight: gridHeight} = layout;
     const fontSize = font.size;
     const hitboxes: LegendHitBox[] = this.legendHitBoxes = [];
@@ -641,16 +640,16 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   }
 
   /**
-   * @param reserved - the height kept free under the columns, for the navigation controls
+   * @param maxHeight - the height of the legend, title included, that a column may take with its padding
    * @param textWidths - the text width of each item, when they are measured beforehand
    * @private
    */
-  _fitCols(titleHeight: number, layout: LegendLabelLayout, reserved = 0, textWidths?: number[]) {
+  _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number, textWidths?: number[]) {
     const {font, boxWidth, itemHeight: lineItemHeight, cellWidth: gridWidth, cellHeight: gridHeight} = layout;
-    const {ctx, maxHeight, options: {labels: {padding}}} = this;
+    const {ctx, options: {labels: {padding}}} = this;
     const hitboxes: LegendHitBox[] = this.legendHitBoxes = [];
     const columnSizes: LegendColumnSize[] = this.columnSizes = [];
-    const heightLimit = maxHeight - titleHeight - reserved;
+    const heightLimit = maxHeight - titleHeight;
 
     let totalWidth = padding;
     let currentColWidth = 0;

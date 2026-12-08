@@ -76,8 +76,6 @@ class Animation_4 {
     }[];
     // @internal (undocumented)
     _prop: string;
-    // @internal
-    retarget(target: AnyObject): void;
     // @internal (undocumented)
     _start: number;
     // @internal (undocumented)
@@ -2753,9 +2751,9 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout, reserved?: number, textWidths?: number[]): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number, textWidths?: number[]): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout, textWidths?: number[]): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number, textWidths?: number[]): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)
@@ -2794,7 +2792,7 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     maxWidth: number;
     _measureItems(layout: LegendLabelLayout): number[];
     navigation: LegendNavigationState | undefined;
-    _paginate(titleHeight: number, layout: LegendLabelLayout, textWidths: number[]): number;
+    _paginate(titleHeight: number, layout: LegendLabelLayout, textWidths: number[]): void;
     _placeNavigationControls(): void;
     // (undocumented)
     position: LayoutPosition;
