@@ -76,8 +76,10 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
       const el = data[0] as InteractionElement;
       const range = typeof el.getRange === 'function' && el.getRange(axis as 'x' | 'y');
       if (range) {
-        const start = lookupMethod(data as unknown as LookupTable, axis, value - range);
-        const end = lookupMethod(data as unknown as LookupTable, axis, value + range);
+        // On a reversed index scale the pixels descend, so the low index is at the high pixel
+        const delta = iScale._reversePixels ? -range : range;
+        const start = lookupMethod(data as unknown as LookupTable, axis, value - delta);
+        const end = lookupMethod(data as unknown as LookupTable, axis, value + delta);
         return {lo: start.lo, hi: end.hi};
       }
     }
@@ -312,7 +314,7 @@ function getAxisItems(
       items.push({element, datasetIndex, index});
       intersectsItem = intersectsItem || element.inRange(position.x, position.y, useFinalPosition);
     }
-  });
+  }, true); // every element whose range covers the position, not only the nearest ones
 
   // If we want to trigger on an intersect and we don't have any items
   // that intersect the position, return nothing
