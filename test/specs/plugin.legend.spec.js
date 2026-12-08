@@ -3794,6 +3794,36 @@ describe('Legend block tests', function() {
         expect(pageLines(chart.legend)).toBe(1);
       });
 
+      it('should cut the pages from the rows wrapped within maxWidth', function() {
+        const chart = createChart({position: 'top', maxWidth: 300, navigation: {display: true, maxLines: 2}}, makeLabels(12), {width: 600, height: 300});
+        const legend = chart.legend;
+        const {start, end, totalPages, prev} = legend.navigation;
+        const rows = legend.lineWidths.length;
+
+        // The rows wrap within maxWidth, not within the width of the canvas.
+        legend.lineWidths.forEach((width) => expect(width).toBeLessThanOrEqual(300));
+        expect(rows).toBeGreaterThan(createChart({position: 'top'}, makeLabels(12), {width: 600, height: 300}).legend.lineWidths.length);
+        expect(totalPages).toBe(Math.ceil(rows / 2));
+        expect(pageLines(legend)).toBe(2);
+        // The rows of the page are above the controls, inside the legend.
+        legend.legendHitBoxes.slice(start, end).forEach((box) => expect(box.top + box.height).toBeLessThanOrEqual(prev.y));
+        expect(prev.y + legend.options.navigation.arrowSize).toBeLessThanOrEqual(legend.bottom);
+      });
+
+      it('should keep room for the controls in the columns wrapped within maxHeight', function() {
+        for (const display of [true, 'auto']) {
+          const chart = createChart({position: 'right', maxHeight: 150, navigation: {display, maxLines: 1}}, makeLabels(30), {width: 600, height: 400});
+          const legend = chart.legend;
+          const {totalPages, _navHeight: navHeight} = legend.navigation;
+          const columns = legend.columnSizes;
+          const unlimited = createChart({position: 'right', navigation: {display, maxLines: 1}}, makeLabels(30), {width: 600, height: 400}).legend;
+
+          expect(columns.length, `display ${display}`).toBeGreaterThan(unlimited.columnSizes.length);
+          columns.forEach((column) => expect(column.height, `display ${display}`).toBeLessThanOrEqual(150 - navHeight));
+          expect(totalPages, `display ${display}`).toBe(columns.length);
+        }
+      });
+
       it('should stay on a valid page when the data shrinks', async function() {
         const chart = createChart({position: 'top', navigation: {display: true, maxLines: 1}});
         await goToLastPage(chart);
