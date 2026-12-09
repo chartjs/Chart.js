@@ -66,6 +66,8 @@ const data = {
       'rgb(54, 162, 235)',
       'rgb(255, 205, 86)'
     ],
+    spacing: 6,
+    borderWidth: 0,
     hoverOffset: 4
   }]
 };
@@ -149,7 +151,7 @@ The style of each arc can be controlled with the following properties:
 | `borderJoinStyle` | arc border join style. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/lineJoin).
 | `borderWidth` | arc border width (in pixels).
 | `offset` | arc offset (in pixels).
-| `spacing` | Fixed arc offset (in pixels). Similar to `offset` but applies to all arcs.
+| `spacing` | Space between adjacent slices (in pixels). The Pie example above sets `spacing: 6` and `borderWidth: 0` to show the background between slices.
 | `weight` | The relative thickness of the dataset. Providing a value for weight will cause the pie or doughnut dataset to be drawn with a thickness relative to the sum of all the dataset weight values.
 
 All these values, if `undefined`, fallback to the associated [`elements.arc.*`](../configuration/elements.md#arc-configuration) options.
