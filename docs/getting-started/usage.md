@@ -98,6 +98,12 @@ Time to run the example with `npm run dev`, `yarn dev`, or `pnpm dev` and naviga
 
 With just a few lines of code, we’ve got a chart with a lot of features: a [legend](../configuration/legend.md), [grid lines](../samples/scale-options/grid.md), [ticks](../samples/scale-options/ticks.md), and [tooltips](../configuration/tooltip.md) shown on hover. Refresh the web page a few times to see that the chart is also [animated](../configuration/animations.md#animations). Try clicking on the “Acquisitions by year” label to see that you’re also able to toggle datasets visibility (especially useful when you have multiple datasets).
 
+### Serve the chart from a static website
+
+Run `npm run build` and copy the contents of `dist/` to your web server's document root. Keep the generated JavaScript files alongside `index.html`. You can now open the chart at your site's URL with the Parcel development server stopped.
+
+If the example will live in a subdirectory such as `/charts/`, build it with `npm run build -- --public-url ./` so the generated asset URLs are relative to `index.html`. Copy the contents of `dist/` into that subdirectory.
+
 ### Simple customizations
 
 Let’s see how Chart.js charts can be customized. First, let’s turn off the animations so the chart appears instantly. Second, let’s hide the legend and tooltips since we have only one dataset and pretty trivial data.
