@@ -823,6 +823,10 @@ export default class DatasetController {
 	 * @protected
 	 */
   resolveDataElementOptions(index, mode) {
+    if (!this.dataElementType) {
+      // No data elements, so there are no data element options to resolve
+      return {};
+    }
     return this._resolveElementOptions(this.dataElementType.id, mode, index);
   }
 
@@ -1030,7 +1034,8 @@ export default class DatasetController {
     this._syncList = [];
     this._newElements = undefined;
 
-    const numMeta = elements.length;
+    // Without a data element type there are no elements: track the parsed values instead
+    const numMeta = this.dataElementType ? elements.length : this._cachedMeta._parsed.length;
     const numData = data.length;
     const count = Math.min(numData, numMeta);
 
@@ -1088,10 +1093,12 @@ export default class DatasetController {
         arr[i] = arr[i - count];
       }
     };
-    move(data);
+    if (this.dataElementType) {
+      move(data);
 
-    for (i = start; i < end; ++i) {
-      data[i] = new this.dataElementType();
+      for (i = start; i < end; ++i) {
+        data[i] = new this.dataElementType();
+      }
     }
 
     if (this._parsing) {
@@ -1106,7 +1113,7 @@ export default class DatasetController {
 
     this.parse(start, count);
 
-    if (resetNewElements) {
+    if (resetNewElements && this.dataElementType) {
       this.updateElements(data, start, count, 'reset');
     }
   }
