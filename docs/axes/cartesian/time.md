@@ -32,11 +32,11 @@ Namespace: `options.scales[scaleId]`
 | `bounds` | `string` | `'data'` | Determines the scale bounds. [more...](./index.md#scale-bounds)
 | `offsetAfterAutoskip` | `boolean` | `false` | If true, bar chart offsets are computed with auto skipped ticks.
 | `ticks.source` | `string` | `'auto'` | How ticks are generated. [more...](#ticks-source)
-| `time.displayFormats` | `object` | | Sets how different time units are displayed. [more...](#display-formats)
+| `time.displayFormats` | `object` | | Sets formats for axis tick labels by time unit and the fallback format for time values in tooltips. [more...](#display-formats)
 | `time.isoWeekday` | `boolean`\|`number` | `false` | If `boolean` and true and the unit is set to 'week', then the first day of the week will be Monday. Otherwise, it will be Sunday. If `number`, the index of the first day of the week (0 - Sunday, 6 - Saturday)
 | `time.parser` | `string`\|`function` | | Custom parser for dates. [more...](#parser)
 | `time.round` | `string` | `false` | If defined, dates will be rounded to the start of this unit. See [Time Units](#time-units) below for the allowed units.
-| `time.tooltipFormat` | `string` | | The format string to use for the tooltip.
+| `time.tooltipFormat` | `string` | `time.displayFormats.datetime` | The format string to use for time values in tooltips.
 | `time.unit` | `string` | `false` | If defined, will force the unit to be a certain type. See [Time Units](#time-units) section below for details.
 | `time.minUnit` | `string` | `'millisecond'` | The minimum display format to be used for a time unit.
 
@@ -92,6 +92,8 @@ You may specify a map of display formats with a key for each unit:
 * `year`
 
 The format string used as a value depends on the date adapter you chose to use.
+
+The unit-specific formats apply to axis tick labels. A tooltip using the time scale, or a call to `scale.getLabelForValue(timestamp)`, uses `time.tooltipFormat` when set and `time.displayFormats.datetime` otherwise. The date adapter supplies the default `datetime` format.
 
 For example, to set the display format for the `quarter` unit to show the month and year, the following config might be passed to the chart constructor.
 
