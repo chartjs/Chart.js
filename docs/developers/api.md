@@ -103,13 +103,17 @@ myLineChart.toBase64Image('image/jpeg', 1)
 
 ## .getElementsAtEventForMode(e, mode, options, useFinalPosition)
 
-Calling `getElementsAtEventForMode(e, mode, options, useFinalPosition)` on your Chart instance passing an event and a mode will return the elements that are found. The `options` and `useFinalPosition` arguments are passed through to the handlers.
+Returns an array of items at the event position. The [interaction mode](../configuration/interactions.md#modes) determines which items are included:
 
-To get an item that was clicked on, `getElementsAtEventForMode` can be used.
+- Use `'nearest'` with `{ intersect: true }` to find the nearest item under the pointer. A click in empty space returns an empty array.
+- Use `'index'` with `{ intersect: false }` to compare values across visible datasets at the nearest data index, even when the pointer is between points.
+- Use `'dataset'` with `{ intersect: true }` to select the dataset containing the clicked item.
+
+During an animation, pass `false` for `useFinalPosition` to test against the elements' current positions, or `true` to use their target positions. For example, to read the value of a point where it appears when clicked:
 
 ```javascript
 function clickHandler(evt) {
-    const points = myChart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
+    const points = myChart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, false);
 
     if (points.length) {
         const firstPoint = points[0];
