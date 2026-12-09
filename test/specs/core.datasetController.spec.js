@@ -1861,4 +1861,28 @@ describe('Chart.DatasetController', function() {
       }));
     });
   });
+
+  describe('without a data element type', function() {
+    [null, false, undefined].forEach(function(dataElementType) {
+      it('should create a chart when dataElementType is ' + dataElementType, function() {
+        class NoElementController extends Chart.DatasetController {
+          draw() {}
+        }
+        NoElementController.id = 'noElement';
+        NoElementController.defaults = {dataElementType};
+        Chart.register(NoElementController);
+        try {
+          expect(function() {
+            window.acquireChart({
+              type: 'noElement',
+              data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}, {x: 2, y: 3}]}]},
+              options: {animation: false, scales: {x: {type: 'linear'}, y: {type: 'linear'}}}
+            });
+          }).not.toThrow();
+        } finally {
+          Chart.unregister(NoElementController);
+        }
+      });
+    });
+  });
 });

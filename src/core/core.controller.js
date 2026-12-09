@@ -452,7 +452,7 @@ class Chart {
         const ControllerClass = registry.getController(type);
         const {datasetElementType, dataElementType} = defaults.datasets[type];
         Object.assign(ControllerClass, {
-          dataElementType: registry.getElement(dataElementType),
+          dataElementType: dataElementType && registry.getElement(dataElementType),
           datasetElementType: datasetElementType && registry.getElement(datasetElementType)
         });
         meta.controller = new ControllerClass(this, i);
