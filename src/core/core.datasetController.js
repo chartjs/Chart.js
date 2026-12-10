@@ -243,6 +243,13 @@ const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({},
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};
 
+function cancelAnimations(target) {
+  const animations = target.$animations;
+  if (animations) {
+    Object.keys(animations).forEach((key) => animations[key].cancel());
+  }
+}
+
 export default class DatasetController {
 
   /**
@@ -944,7 +951,13 @@ export default class DatasetController {
 	 * @protected
 	 */
   updateSharedOptions(sharedOptions, mode, newOptions) {
-    if (sharedOptions && !isDirectUpdateMode(mode)) {
+    if (!sharedOptions) {
+      return;
+    }
+    if (isDirectUpdateMode(mode)) {
+      cancelAnimations(sharedOptions);
+      Object.assign(sharedOptions, newOptions);
+    } else {
       this._resolveAnimations(undefined, mode).update(sharedOptions, newOptions);
     }
   }
