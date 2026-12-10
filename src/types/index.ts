@@ -612,6 +612,19 @@ export declare type ChartItem =
   | { canvas: HTMLCanvasElement }
   | ArrayLike<CanvasRenderingContext2D | HTMLCanvasElement>;
 
+export interface UpdateModeRegistry {
+  resize: unknown;
+  reset: unknown;
+  none: unknown;
+  hide: unknown;
+  show: unknown;
+  default: unknown;
+  active: unknown;
+}
+
+/**
+ * @deprecated Use {@link UpdateMode} instead.
+ */
 export declare enum UpdateModeEnum {
   resize = 'resize',
   reset = 'reset',
@@ -622,7 +635,7 @@ export declare enum UpdateModeEnum {
   active = 'active'
 }
 
-export type UpdateMode = keyof typeof UpdateModeEnum;
+export type UpdateMode = keyof UpdateModeRegistry;
 
 export declare class DatasetController<
   TType extends ChartType = ChartType,
