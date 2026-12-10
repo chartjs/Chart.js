@@ -41,6 +41,19 @@ module.exports = {
 };
 ```
 
+## Component registration
+
+The docs sample runner registers the built-in components before creating the chart in this
+example. If you copy it into an app that imports from `chart.js`, register
+`PointElement` and `LinearScale` along with `Custom` before creating the chart.
+Register `Title` as well to display the title configured in this example.
+Components already registered in the same chart registry can be reused.
+
+If you import `Chart` from `chart.js/auto`, the built-in components are already
+registered. You still need to call `Chart.register(Custom)`. See the
+[Integration guide](../../getting-started/integration.md#bundle-optimization)
+for both import styles.
+
 ## DerivedBubble Implementation
 
 <<< @/scripts/derived-bubble.js
