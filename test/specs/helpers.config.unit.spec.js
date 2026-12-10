@@ -315,6 +315,26 @@ describe('Chart.helpers.config', function() {
         });
       });
 
+      it('should throw instead of looping forever on a cyclic _fallback', function() {
+        // The counter turns a runaway resolver loop into a failing test instead of a hang.
+        let calls = 0;
+        const fallbackTo = (key) => () => {
+          if (++calls > 1000) {
+            throw new Error('runaway _fallback loop');
+          }
+          return key;
+        };
+        const options = {
+          font: {_fallback: fallbackTo('b')},
+          b: {_fallback: fallbackTo('c')},
+          c: {_fallback: fallbackTo('b')}
+        };
+        const resolver = _createResolver([options]);
+
+        expect(() => resolver.font).toThrowError('Circular _fallback');
+        expect(calls).toBeLessThan(10);
+      });
+
       it('should fallback through multiple routes', function() {
         const descriptors = {
           _fallback: 'level1',
