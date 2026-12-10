@@ -39,10 +39,10 @@
 
 ## 6. P6: Augmentable update modes
 
-- [ ] 6.1 Add a type test that augments `UpdateModeRegistry` with `myMode` through `declare module 'chart.js'` and calls `chart.update('myMode')`; it fails on master.
-- [ ] 6.2 In `src/types/index.ts`, add `interface UpdateModeRegistry` with the seven built-in modes, define `UpdateMode` as `keyof UpdateModeRegistry`, and mark `UpdateModeEnum` `@deprecated` in favour of `UpdateMode`.
-- [ ] 6.3 Show that the report diff adds `UpdateModeRegistry`, changes only the text of `UpdateMode` (same union), and adds the deprecation. The bundles do not change.
-- [ ] 6.4 Document the augmentation next to the existing registry docs (`docs/developers/`).
+- [x] 6.1 Add a type test that augments `UpdateModeRegistry` with `myMode` through `declare module 'chart.js'` and calls `chart.update('myMode')`; it fails on master.
+- [x] 6.2 In `src/types/index.ts`, add `interface UpdateModeRegistry` with the seven built-in modes, define `UpdateMode` as `keyof UpdateModeRegistry`, and mark `UpdateModeEnum` `@deprecated` in favour of `UpdateMode`.
+- [x] 6.3 Show that the report diff adds `UpdateModeRegistry`, changes only the text of `UpdateMode` (same union), and adds the deprecation. The bundles do not change.
+- [x] 6.4 Document the augmentation next to the existing registry docs (`docs/developers/`).
 
 ## 7. P7: Convert the barrel modules and the defaults modules to TypeScript
 

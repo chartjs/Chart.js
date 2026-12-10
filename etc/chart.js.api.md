@@ -4942,9 +4942,9 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 type Unit = TimeUnit;
 
 // @public (undocumented)
-export type UpdateMode = keyof typeof UpdateModeEnum;
+export type UpdateMode = keyof UpdateModeRegistry;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export enum UpdateModeEnum {
     // (undocumented)
     active = "active",
@@ -4960,6 +4960,24 @@ export enum UpdateModeEnum {
     resize = "resize",
     // (undocumented)
     show = "show"
+}
+
+// @public (undocumented)
+export interface UpdateModeRegistry {
+    // (undocumented)
+    active: unknown;
+    // (undocumented)
+    default: unknown;
+    // (undocumented)
+    hide: unknown;
+    // (undocumented)
+    none: unknown;
+    // (undocumented)
+    reset: unknown;
+    // (undocumented)
+    resize: unknown;
+    // (undocumented)
+    show: unknown;
 }
 
 // @public (undocumented)
