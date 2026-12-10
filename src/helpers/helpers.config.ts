@@ -372,7 +372,12 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
+  const visited = new Set<ResolverObjectKey>();
   while (key) {
+    if (visited.has(key)) {
+      throw new Error('Circular _fallback detected: ' + Array.from(visited).join(' -> ') + ' -> ' + String(key));
+    }
+    visited.add(key);
     key = addScopes(set, allScopes, key, fallback, item);
   }
   return key;
