@@ -170,6 +170,30 @@ describe('Chart.controllers.bubble', function() {
     }
   });
 
+  it('should update scriptable radii after resizing', function() {
+    const radius = ({chart: {width}}) => width / 32;
+    const chart = acquireChart({
+      type: 'bubble',
+      data: {
+        labels: [1, 2],
+        datasets: [
+          {data: [{x: 1, y: 1}, {x: 2, y: 2, r: 5}], radius},
+          {data: [[1, 1], [2, 2, 5]], radius},
+          {data: [1, 2], radius}
+        ]
+      }
+    }, {canvas: {width: 512, height: 256}});
+    const radii = () => chart.data.datasets.map((_, index) =>
+      chart.getDatasetMeta(index).data.map(({options}) => options.radius));
+
+    expect(radii()).toEqual([[16, 5], [16, 5], [16, 16]]);
+
+    chart.resize(256, 128);
+
+    expect(chart.width).toBe(256);
+    expect(radii()).toEqual([[8, 5], [8, 5], [8, 8]]);
+  });
+
   it('should handle number of data point changes in update', function() {
     var chart = window.acquireChart({
       type: 'bubble',
