@@ -237,13 +237,20 @@ export default {
         return;
       }
 
-      if (chart.options.parsing) {
+      const threshold = options.threshold || 4 * availableWidth;
+      if (!dataset._decimated && data && data.length <= threshold) {
+        // Too few points to decimate and nothing to clean up
+        return;
+      }
+
+      const {config} = chart;
+      const scopes = config.getOptionScopes(dataset, config.datasetScopeKeys(meta.type));
+      if (config.createResolver(scopes, meta.controller.getContext()).parsing) {
         // Plugin only supports data that does not need parsing
         return;
       }
 
       let {start, count} = getStartAndCountOfVisiblePointsSimplified(meta, data);
-      const threshold = options.threshold || 4 * availableWidth;
       if (count <= threshold) {
         // No decimation is required until we are above this threshold
         cleanDecimatedDataset(dataset);
