@@ -56,7 +56,7 @@ export default class BubbleController extends DatasetController {
   parsePrimitiveData(meta, data, start, count) {
     const parsed = super.parsePrimitiveData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
-      parsed[i]._custom = this.resolveDataElementOptions(i + start).radius;
+      parsed[i]._custom = super.resolveDataElementOptions(i + start).radius;
     }
     return parsed;
   }
@@ -69,7 +69,7 @@ export default class BubbleController extends DatasetController {
     const parsed = super.parseArrayData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
       const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item[2], this.resolveDataElementOptions(i + start).radius);
+      parsed[i]._custom = valueOrDefault(item[2], super.resolveDataElementOptions(i + start).radius);
     }
     return parsed;
   }
@@ -82,7 +82,7 @@ export default class BubbleController extends DatasetController {
     const parsed = super.parseObjectData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
       const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item && item.r && +item.r, this.resolveDataElementOptions(i + start).radius);
+      parsed[i]._custom = valueOrDefault(item && item.r && +item.r, super.resolveDataElementOptions(i + start).radius);
     }
     return parsed;
   }
