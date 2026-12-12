@@ -29,11 +29,12 @@
     "allowSyntheticDefaultImports": true,
     /* Language and Environment */
     "target": "ES6",
+    "useDefineForClassFields": true,
     "lib": ["es2018", "DOM"]
   },
   "typedocOptions": {
     "name": "Chart.js",
-    "entryPoints": ["src/types/index.d.ts"],
+    "entryPoints": ["src/types/index.ts"],
     "readme": "none",
     "excludeExternals": true,
     "includeVersion": true,

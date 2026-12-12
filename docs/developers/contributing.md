@@ -22,32 +22,82 @@ Firstly, we need to ensure development dependencies are installed. With Node.js 
 > pnpm exec playwright install chromium firefox
 ```
 
-This will install the local development dependencies for Chart.js, and once, the browsers the Vitest specs run in.
+This will install the local development dependencies for Chart.js, and once, the browsers the specs run in.
 
 The following commands are now available from the repository root:
 
 ```bash
 > pnpm run build             // build dist files in ./dist
 > pnpm run autobuild         // build and watch for source changes
-> pnpm run dev               // run the Karma specs in Chrome and watch for source and test changes
-> pnpm run dev:ff            // the same in Firefox
-> pnpm run dev:vitest        // run the Vitest specs in Chromium and watch for source and test changes
-> pnpm run lint              // perform code linting (ESLint, tsc)
+> pnpm run dev               // run the unit specs in Node and the browser specs in Chromium, and watch for source and test changes
+> pnpm run dev:ff            // the same with the browser specs in Firefox
+> pnpm run dev:unit          // run only the unit specs, in Node, and watch; no browser needed
+> pnpm run test-unit         // run the unit specs once, in Node; no browser needed
+> pnpm run lint              // lint the code and Markdown (ESLint), check src/**/*.ts with the TypeScript transition flags, then build and check the types (API reports, tsc)
 > pnpm test                  // perform code linting and run all tests with coverage
-> pnpm run test-ci-karma     // run the Karma specs once, in Chrome and Firefox
-> pnpm run test-ci-vitest    // run the Vitest specs once, in Chromium and Firefox
+> pnpm run test-ci-vitest    // run the specs once: the unit specs in Node, the browser specs in Chromium and Firefox
 > pnpm run test-ci-umd       // run the smoke suite against dist/chart.umd.min.js, in Chromium and Firefox
+> pnpm run api-report        // compare the built types in ./dist with the API reports in ./etc
+> pnpm api-report --local    // rewrite the API reports in ./etc from the built types
 ```
 
-The test suite is moving from Karma and Jasmine to [Vitest](https://vitest.dev/) browser mode. Until that is done, both run, and the name of a spec file decides which one: `test/specs/*.tests.js` runs under Karma, `test/specs/*.spec.js` under Vitest. Vitest specs run against the source in `src/` with no build step, and use Vitest's API (`vi.spyOn`, `expect.objectContaining`, ...) instead of Jasmine's.
+The files `etc/chart.js.api.md` and `etc/chart.js-helpers.api.md` record the public types of `chart.js` and `chart.js/helpers`, as [API Extractor](https://api-extractor.com/) reads them from the built `dist/types.d.ts` and `dist/helpers/index.d.ts`. `pnpm run lint` (through `lint-types`) builds, then fails when the built types differ from these reports, and API Extractor leaves the report it generated in `node_modules/.cache/api-extractor/` for comparison. When a change is meant to change the published types, run `pnpm run build`, then `pnpm api-report --local`, and commit the rewritten reports with the change. Their diff is part of the pull request: within a major version it should only add, so a removed member or a type that turns into `any` needs a reason.
 
-A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace and renders a few of the image fixtures. Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
+The specs, `test/specs/*.spec.js`, run in [Vitest](https://vitest.dev/): the unit specs in Node, and the browser specs in Vitest browser mode, in Chromium and Firefox through Playwright (see [Unit specs and browser specs](#unit-specs-and-browser-specs)). They run against the source in `src/` with no build step and use Vitest's API (`vi.spyOn`, `expect.objectContaining`, ...). The suite no longer offers local Safari or Edge runs, and watch mode no longer stops at the first failing spec; pass `--bail=1` to stop a run after the first failure.
 
-`pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:vitest`, `pnpm run test-ci-karma` and `pnpm run test-ci-vitest` can be appended with a string that is used to match the spec filenames. For example: `pnpm run dev plugin` will start Karma in watch mode for `test/specs/**/*plugin*.tests.js`, and `pnpm run dev:vitest plugin` will do the same with Vitest for the `*.spec.js` files whose path contains `plugin`. `pnpm test` takes no such string.
+A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures and creates a chart in a web worker (`test/umd/worker.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
 
-All image-based tests run under Vitest from the one file `test/specs/fixtures.spec.js`, so a file name does not select them. Filter by test name with `-t` instead. Each fixture test is named after its path under `test/fixtures` without the extension (`scale.time/ticks-round`), in a group named after its top-level directory. `-t` takes a regular expression and runs every test whose full name contains a match, so `-t scale.time` runs `scale.timeseries` too. Include the slash to select one directory: `pnpm run dev:vitest fixtures -t "scale\.time/"` runs the fixtures in `test/fixtures/scale.time` and its subdirectories, and `-t "controller\.bar/stacking/"` only those in `test/fixtures/controller.bar/stacking`. End with `$` to select one fixture: `-t "scale\.time/ticks-round$"`.
+The TypeScript packages in `test/integration` compile the published types as a consumer does, with `skipLibCheck` off. `typescript-node` and `typescript-node-next` pin TypeScript 4.7.4, the oldest version the published types support; `typescript-latest` follows the newest TypeScript release. A declaration that needs newer syntax than 4.7 fails the first two.
+
+`pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:unit`, `pnpm run test-unit` and `pnpm run test-ci-vitest` can be appended with a string that is used to match the spec filenames. For example: `pnpm run dev plugin` will start watch mode for the `*.spec.js` files whose path contains `plugin`, each in the project it belongs to. `pnpm test` takes no such string.
+
+All image-based tests run from the one file `test/specs/fixtures.spec.js`, so a file name does not select them. Filter by test name with `-t` instead. Each fixture test is named after its path under `test/fixtures` without the extension (`scale.time/ticks-round`), in a group named after its top-level directory. `-t` takes a regular expression and runs every test whose full name contains a match, so `-t scale.time` runs `scale.timeseries` too. Include the slash to select one directory: `pnpm run dev fixtures -t "scale\.time/"` runs the fixtures in `test/fixtures/scale.time` and its subdirectories, and `-t "controller\.bar/stacking/"` only those in `test/fixtures/controller.bar/stacking`. End with `$` to select one fixture: `-t "scale\.time/ticks-round$"`.
 
 Vitest runs the tests in a random order and prints the seed it used (`Running tests with seed "..."`). To repeat an order, pass the seed: `pnpm run test-ci-vitest --sequence.seed=<seed>`.
+
+A spec can compare a value with a stored [snapshot](https://vitest.dev/guide/snapshot.html) (`toMatchSnapshot`), kept in `test/specs/__snapshots__`. Chromium and Firefox compare with the same file, so a snapshot holds only values that are equal in both and on every machine: no pixel positions that depend on the width of text. A local run writes a snapshot that is missing; on CI (`CI` set) a missing one fails. When a change is meant to change a snapshot, rewrite it with `pnpm exec vitest run -u --browser.headless test/specs/x.spec.js` and read its diff before committing it.
+
+### Unit specs and browser specs
+
+`vitest.config.js` has two projects, and each spec runs in exactly one of them:
+
+- **Unit specs** are the files named `*.unit.spec.js`. They run in the `unit` project, in Node, with no DOM or canvas, so `pnpm run test-unit` needs no browser installed. Their setup, `test/setup.node.js`, provides `Chart`, the Chart.js matchers (`toEqualOptions`, `toBeCloseToPoint`, ...) and `createMockContext`.
+- **Browser specs** are every other `*.spec.js` file. They run in the `browser` project, in Chromium and Firefox, with `test/setup.js`.
+
+The name alone decides, so moving a spec is a rename. A spec that needs nothing of the browser becomes a unit spec with `git mv test/specs/x.spec.js test/specs/x.unit.spec.js`; run `pnpm run test-unit` afterwards. A unit spec that uses the DOM fails, and is not skipped: `window`, `document` or `Image` throw a `ReferenceError` that names them, and `acquireChart`, `releaseChart`, `afterEvent`, `waitForResize` and `triggerMouseEvent` throw `acquireChart needs a browser: rename test/specs/x.unit.spec.js to drop .unit from its name`. Rename such a file back instead of guarding its tests with `it.skipIf(typeof window === 'undefined')`, which would run them nowhere.
+
+### Converting a Jasmine spec
+
+The specs used to run under Karma and Jasmine and were named `test/specs/*.tests.js`. If a branch still has such a file, the main Vitest config (`vitest.config.js`) refuses to start and names the file, so `pnpm test`, `pnpm run test-ci`, `pnpm run test-ci-vitest`, `pnpm run test-unit`, `pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:unit` and `pnpm run fixtures:update` fail. Rename the file with `git mv test/specs/x.tests.js test/specs/x.spec.js` and replace the Jasmine idioms as in the table below. The globals `Chart`, `moment`, `acquireChart`, `releaseChart`, `afterEvent`, `waitForResize`, `createMockContext` and `triggerMouseEvent` still exist in the browser specs, so a converted spec needs no imports. In the unit specs `moment` does not exist and the chart helpers throw (see [Unit specs and browser specs](#unit-specs-and-browser-specs)).
+
+| Jasmine | Vitest |
+| --- | --- |
+| `describe('auto', jasmine.fixture.specs('x'))` | delete the line: `test/specs/fixtures.spec.js` runs every fixture |
+| `jasmine.triggerMouseEvent(` | `triggerMouseEvent(` |
+| `spyOn(o, 'm')` | `vi.spyOn(o, 'm').mockImplementation(() => {})` |
+| `spyOn(o, 'm').and.callThrough()` | `vi.spyOn(o, 'm')` |
+| `jasmine.createSpy(...)` | `vi.fn()` |
+| `jasmine.createSpy(...).and.returnValue(v)` | `vi.fn(() => v)` |
+| `.calls.count()` / `.calls.argsFor(i)` / `.calls.first().args` / `.calls.all()` / `.calls.reset()` | `.mock.calls.length` / `.mock.calls[i]` / `.mock.calls[0]` / `.mock.calls` / `.mockClear()` |
+| `.calls.mostRecent().args` | `.mock.lastCall` |
+| `.calls.first().object` | `.mock.contexts[0]` |
+| `.calls.all()[i].object` | `.mock.contexts[i]` |
+| `jasmine.objectContaining` / `jasmine.any` | `expect.objectContaining` / `expect.any` |
+| `toBeTrue()` / `toBeFalse()` | `toBe(true)` / `toBe(false)` |
+| `expect(x).withContext(m)` | `expect(x, m)` |
+| `expect(x).withContext(i)` with a number `i` | ``expect(x, `${i}`)`` |
+| `function(done)` | an `async` test awaiting a Promise; `done.fail(m)` rejects |
+| `fail(m)` | `expect.unreachable(m)` |
+| `fail(m)` in a callback that must not run | a flag the callback sets, and `expect(flag, m).toBe(false)` after the wait (a throw from an observer or timer callback is not attributed to the test) |
+| `pending()` | `ctx.skip()` |
+| `this.x` in hooks and tests | a `let` in the enclosing `describe` |
+| `jasmine.addMatchers({...})` | `expect.extend({...})` in that spec |
+| `jasmine.clock().withMock(fn)` | `vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']})`, then the body in `try { ... } finally { vi.useRealTimers(); }` (Vitest's default would also fake `requestAnimationFrame` and stall the animations) |
+| `jasmine.clock().tick(n)` | `vi.advanceTimersByTime(n)` |
+| `toBe(0)` / `toEqual(0)` on a value that can be -0 | `toBeCloseTo(0)` (Vitest's `toBe` and `toEqual` use `Object.is`) |
+| `toBeGreaterThan(m)` / `toBeLessThan(m)` and the other comparison matchers given a non-number such as a moment | pass `m.valueOf()` (Vitest requires a number or bigint) |
+
+`toEqual` stays `toEqual`. A spy records the `this` it was called with as passed, so a call with `this` of `undefined` records `undefined`, not `window`.
 
 ### Documentation
 
@@ -74,9 +124,9 @@ Every config file under `test/fixtures` is a test: `test/specs/fixtures.spec.js`
 
 Only `pnpm run fixtures:update` writes images; every other run compares, and a fixture without a PNG fails with a message naming it. Run the update for a fixture whose image you mean to change, and look at each PNG it rewrites before committing it.
 
-Tests should pass in both browsers. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**.
+Tests should pass in both browsers, and on macOS as well as on Linux: CI checks the images on Linux, but contributors also run them on macOS. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. When the text is what the test is about, set `spriteText: true` in the fixture's `options`: the text is then drawn from a fixed bitmap rather than the system font, which differs from one operating system to another. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**. Rotated text is antialiased slightly differently on each operating system, even when it is drawn from sprites, so a fixture with rotated labels may need a `threshold` closer to the default 0.1 to pass on both.
 
-When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev:vitest`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
+When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
 
 ## Bugs and Issues
 

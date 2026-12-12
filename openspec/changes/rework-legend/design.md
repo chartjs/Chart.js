@@ -55,8 +55,10 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 - `_updateVisibility()` in `core.controller.js` animates `visible` and updates the dataset in `'hide'` mode, which sends colours to transparent.
   - When the hidden dataset was active, the update replays the last event, or re-applies `_active` when the pointer is outside the chart area.
-  - Removing or re-applying the hover style starts an `'active'` colour animation, and `Animation.update()` retargets the running hide animation to that colour.
+  - With the pointer over the chart, the replay no longer finds the hidden dataset (`meta.visible` is already false), so it removes its hover style. With the pointer outside, the update re-applies the hover style.
+  - Either one starts an `'active'` colour animation, and `Animation.update()` retargets the running hide animation to that colour: the un-hover on the pointer path, the hover on the other.
   - Probe for #10882: without hover, borderColor goes from `#FF000087` to transparent. With hover it goes from `#F10000` to `#F00`, and then the line vanishes.
+  - Every controller resolves `active ? 'active' : mode` for its elements, so a hidden element that is still active also gets its hover options (`hoverRadius`, `hoverBorderWidth`) in the hide update.
 - There are two hidden states for a data item:
   - `chart._hiddenIndices`, set by `toggleDataVisibility`, keyed by data index and shared by all datasets;
   - `meta.data[i].hidden`, set by `hide(datasetIndex, dataIndex)`.
@@ -94,10 +96,9 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 1. **The hit boxes are the layout.** `fit()` decides, for each item, everything drawing needs:
    - its row or column;
    - its size;
-   - its text lines and text width;
-   - the symbol's offset in the item.
+   - its text width.
 
-   It keeps these on the item's entry in `legendHitBoxes`. The new fields are private and start with `_`.
+   It keeps these on the item's entry in `legendHitBoxes`; what every item shares (the font, the symbol size, the one-line item height) it keeps once on the legend. The new fields are private and start with `_`. The text itself is not kept: `afterUpdate` builds `legendItems` again after `fit()`, so drawing takes the text from the item it draws the symbol of.
 
    `adjustHitBoxes()` keeps doing what only it can: placing lines in the final box, mirroring for right-to-left, and writing the absolute text and symbol positions. It does not measure or wrap. `_draw()` reads the hit boxes for geometry and `legendItems[i]` for colours and styles. The font is resolved once in fit and kept on the legend, so a later change to the defaults cannot move items (#12196).
 
@@ -113,7 +114,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
    The hit box grows to cover aligned text (P4). That is the fix for #12067, not a change of meaning.
 3. **The open PRs go first, before the refactor.** The user asked for that. Each is small and has a test that fails on master, so each is a releasable fix on its own. The refactor then keeps their tests green, and those tests guard it.
    - #12346 already makes draw follow the hit box's row or column in both orientations. That also fixes #12196, so #12205 (the same lines) is superseded, and its test moves into P1 with credit.
-   - #12346's fallback for an item without a hit box stays. A count that changes between fit and draw must not throw in a patch release.
+   - An item without a hit box is not drawn. That replaces #12346's fallback. Master's size comparison as a fallback still throws for a vertical legend: past the last column, `columnSizes[cursor.line]` is undefined. A count that changes between fit and draw must not throw in a patch release.
    - #12316 as it stands makes column-0 hit boxes 197 px wide in a two-column legend, so clicking an item in column 1 can return an item of column 0. Its author bounds the text area by the next column's left edge minus padding before it lands (P4).
    - If an author does not answer within two weeks, the piece is built by a maintainer on top of the PR, with credit.
 4. **Refactor and behaviour stay apart.** P9 changes no output.
@@ -128,18 +129,24 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
    - The chart's `onClick` is fixed in the same piece even though #11538 reports only the legend. It runs through the same helper with the same double call, and fixing one but not the other would split the rule.
 6. **Active elements remember where they came from.** The chart and the tooltip each keep a flag saying whether their active set was set by the pointer or by `setActiveElements`.
    - `setActiveElements` sets the flag before its "changed" test, so a legend `onHover` that sets the elements already active still marks them as set by code.
-   - A pointer event that changes the set clears the flag.
-   - Outside the chart area, a set made by the pointer becomes empty. A set made by code is kept, validity-filtered as today.
+   - One rule, checked once after the handlers, in a shared helper `_pointerOwnsActive(inChartArea, replay, changed)`: the flag clears when `inChartArea && (!replay || changed)`.
+     - In the chart, `changed` is measured against what the handlers left. Inside the area the event writes the pointer's set over any other set a handler wrote, so a handler's set that survives equals the pointer's and is the pointer's.
+     - In the tooltip, `changed` is the change of the elements against the last ones. A position change alone does not count.
+     - A replay that changes nothing never clears it, so code that sets the element the pointer is on keeps it through an update. Nothing reads the flag inside the area, so it does not matter that it is cleared after the handlers.
+   - Outside the chart area, a set made by the pointer becomes empty. A set made by code is kept, filtered by the chart's `_filterActive`, which also leaves out items whose element is gone. The tooltip's own validity filter is replaced by it.
 
    Both owners get the flag. Otherwise the tooltip would close while the slice stays drawn in its hover style, which is the same stale state.
 
    Rejected: #11849's extra `update()` parameter. With it, moving back onto the same slice no longer showed the tooltip (found in its review), and it spreads the rule over the update path.
 
    This restores the pointer's behaviour before 3.7.0 and keeps what #9970 wanted for code. The two pinned tests are changed to set their active elements with `setActiveElements`.
-7. **Hidden data cannot be active.** One chart method decides whether an active item is still allowed: its dataset is visible and its element is not hidden.
-   - `_updateHoverStyles` drops failing items from the activated set. It clears `active` on deactivated ones without animating, so the hide transition keeps its colours.
-   - The replay in `update()` moves into a helper that also filters `_active`, so `update()` does not grow. It is at the max-statements limit.
-   - The tooltip calls the same method for its code-set elements in P13. That is a chart method a built-in plugin may call, like `getDatasetMeta`.
+7. **Hidden data cannot be active.** One private chart method, `_filterActive(items)`, leaves out the items whose dataset is not visible, whose data item the dataset's controller does not show, or whose data item no longer exists. The tooltip's set is filtered by it too, at update (its `afterUpdate` hook) and outside the chart area; the tooltip hides when none is left.
+   - The data item part is the controller's private `_isDataVisible(index)`: by default the element is not `hidden`. Bar, doughnut and polar area also ask `chart.getDataVisibility(index)`, because they are the controllers that honour `toggleDataVisibility`. A line point at a toggled index is still drawn, so it can still be active.
+   - The dataset part is decided once for each run of a dataset's items, the data item part for each item.
+   - `_active` is filtered where it is assigned: in `setActiveElements` before its "changed" test, in `_handleEvent` before `onHover` and `onClick` get the elements and again after them (a handler may hide data, and its update has then already dropped it, so the event compares with what the update left), and at the start of `update()`, before the datasets update. The datasets then resolve their normal options, not their hover options.
+   - At the start of `update()`, the dropped items only get `active = false` (and in mode `'dataset'` the dataset element too, when none of its items is kept), with no un-hover animation: the update animates them in its own mode, so the hide transition keeps its colours. The controller's private `_clearHoverStyle(element, index)` does it, and gives an element of a controller that shares its options (line points, bars) the shared options back, because the update animates those and leaves an element's own hover options alone. `_updateHoverStyles` stays as it was. Hidden items reach its deactivated set only when visibility changed without an update, and there the un-hover animation is the right one for an element that is still drawn.
+   - The replay at the end of `update()` moves into a helper, and so does the filter at its start, so `update()` does not grow. It is at the max-statements limit.
+   - The tooltip calls the same private method for its code-set elements in P13, as a built-in plugin may.
 8. **Hidden state is re-keyed by label only when the labels array is replaced.** At update, when `data.labels` is a different array and something is hidden:
    - each hidden index is moved to its label's index in the new array;
    - equal labels match by occurrence, and arrays are compared by content;
@@ -184,12 +191,21 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 19. **P14's option is `labels.boxYOffset`.**
 20. **P15 adds `labels.decorationWidth`** (default 2), not a width that scales with the font.
 21. **#11825 rebases onto P19 and P9, and drops its copies of the #11280 and #11824 fixes.** Overflow (#10893, #11397, #12129) is designed next, for 4.8.
-22. **Collapsed hidden bars that hover can still find are a follow-up issue**, not part of P12.
+22. **Collapsed hidden bars that hover can still find are a follow-up issue**, not part of P12. P12 already keeps a bar hidden by `toggleDataVisibility` out of the active elements and out of the `active` that `onHover` and `onClick` get, although the interaction modes still find it. The follow-up is only whether the modes should skip such bars.
+
+### Decided by the user (2026-11-26)
+
+24. **A right-click never runs the legend's `onClick`.** The legend calls `_isClickEvent(e, events)` for the `mouseup` rule of decision 5, and leaves out `contextmenu`, as it did before P6. The chart's `onClick` still runs on `contextmenu`.
+25. **The open type PRs #12342, #12317, #12313, #12250 and #12221 are not 4.6.3 candidates.** P7 does not wait for them; they rebase onto P7.
+
+### Decided by the user (2026-11-27)
+
+26. **P12 lands before #12547 (the radar/polarArea TypeScript conversion); #12547 rebases over `_isDataVisible` in controller.polarArea.**
 
 ### What the review changed
 
 - The separate `_layout` became private fields on the hit boxes. The title layout piece was dropped, because its test passed on master (complexity review).
-- P1 keeps #12346's fallback for a count that changes between fit and draw (root-cause review).
+- P1 does not draw an item without a hit box, so a count that changes between fit and draw does not throw (root-cause review).
 - P5 covers all three places that test for multi-line labels, and its spec checks every position is finite (root-cause review).
 - P6 passes `events` to the replay decision too (architecture review).
 - P13's flag is set before the "changed" test (architecture and rule-readers reviews).
@@ -212,23 +228,23 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 | Piece | Builds | Files | Fails without it | Size | Waits on | Advances | Completes |
 |---|---|---|---|---|---|---|---|
-| P1 | #12346: drawing follows each hit box's row or column, falling back for an item without one; #12205's test moves in with credit | `src/plugins/plugin.legend.js`, `test/specs/plugin.legend.tests.js` | #12346's spec (master draws Beta at NaN); #12205's spec (master throws "reading 'height'"); a `generateLabels` whose count changes between calls draws without throwing | ~70 | the author's changes (drop the `1e-6`) | | #12345, #12196 |
+| P1 | #12346: drawing follows each hit box's row or column, an item without one is not drawn; #12205's test moves in with credit | `src/plugins/plugin.legend.js`, `test/specs/plugin.legend.tests.js` | #12346's spec (master draws Beta at NaN); #12205's spec (master throws "reading 'height'"); a `generateLabels` whose count changes between calls draws without throwing | ~70 | the author's changes (drop the `1e-6`) | | #12345, #12196 |
 | P2 | #12330: the title's width counts in a vertical legend | same | #12330's spec (master: legend 74 px, title 184 px) | ~70 | P1 (same lines region) | | #11850 |
 | P3 | #12187: the title's left and right padding move it | same | new specs for `'start'`, `'center'` and `'end'`, horizontal and vertical (master: x=0 with `padding.left: 50`) | ~50 | P2 (so the padding also widens a vertical legend); the author's tests | | #12066 |
-| P4 | #12316: hit boxes cover aligned text; each column's text area ends at the next column | same | #12316's 12 left/right center/right specs; a new two-column spec (clicking item 7 returns item 7) | ~110 | P1 (same lines); the author's column fix | | #12067 |
+| P4 | #12316: hit boxes cover aligned text; each column's text area ends at the next column | same | #12316's 9 specs (8 left/right center/right cases and the per-item alignment); a new two-column spec (clicking item 8 returns item 8) | ~110 | P1 (same lines); the author's column fix | | #12067 |
 | P5 | Only arrays are multi-line labels, in width, height and the draw cursor | same | pie with labels `[2010, 2011]` on the right: renders, and every hit box's and item's position is finite (master throws); a numeric label mixed with an array label | ~35 | P1 | | #11594 |
 | P6 | One press runs `onClick` once (legend and chart) | `src/helpers/helpers.core.ts`, `src/plugins/plugin.legend.js` (event lines only), `src/core/core.controller.js`, `src/types/index.d.ts` (the `onClick` doc line), `docs/configuration/interactions.md`, `docs/configuration/legend.md`, `test/specs/plugin.legend.tests.js`, `test/specs/core.controller.tests.js` | events `['click', 'mouseup']`: count 1 (master 2); `['mouseup']` only: count 1; the chart's `onClick` count 1; click then `update()`: still 1 | ~100 | P5 (same file); #12391 (same file, 4.6.3); #12438 (other lines of helpers.core.ts, 4.6.3) | | #11538 |
-| P7 | The legend callbacks do not infer the chart type | `src/types/index.d.ts`, `test/types/plugins/plugin.legend/*.ts` | `pnpm lint-types` on the #10442 snippet; a #11666 snippet (passes on master, kept as a guard; the PR says it was not reproduced) | ~50 | P6 (same file); the 4.6.3 type PRs on `index.d.ts` (#12349, #12342, #12317, #12313, #12250, #12221) | | #10442, #11666 |
+| P7 | The legend callbacks do not infer the chart type | `src/types/index.d.ts`, `src/types/utils.d.ts`, `etc/chart.js.api.md`, `etc/chart.js-helpers.api.md`, `test/types/plugins/plugin.legend/*.ts`, `test/integration/typescript-node/src/legend.ts`, `test/integration/typescript-latest/src/legend.ts` | `pnpm lint-types` on the #10442 snippet, and `pnpm test-ci-integration` on it with TypeScript 4.7.4 and the newest TypeScript; a #11666 snippet (passes on master, kept as a guard; the PR says it was not reproduced) | ~50 | P6 (same file); the 4.6.3 type PR on `index.d.ts` (#12349). The other type PRs rebase onto it (decision 25) | | #10442, #11666 |
 | P8 | Docs: the custom `onClick` per chart type; the TypeScript note for the HTML legend; a container option in the HTML legend sample that accepts an element (works in a shadow root); `onLeave` and scrolling | `docs/configuration/legend.md`, `docs/samples/legend/html.md` | none (docs) | ~60 | P6 (same doc) | | #12144, #11877, #10624, #10384 |
-| P19 | refactor: `plugin.legend.js` becomes `plugin.legend.ts`; class fields, method signatures and an internal hit-box interface are typed; public types stay in `src/types/index.d.ts` | `src/plugins/plugin.legend.js` → `src/plugins/plugin.legend.ts` | none (no behaviour change): `tsc` reports no errors in the file (124 on a plain rename), `pnpm lint-types` passes, every legend spec and fixture is unchanged | ~250 | P6 (same file); P8 only for order | | |
-| P9 | refactor: the hit boxes carry what drawing needs; drawing reads them | `src/plugins/plugin.legend.ts`, `test/specs/plugin.legend.tests.js` | `measureText` count during `draw()` is 0 for a legend without hidden or decorated items (master > 0); every legend fixture unchanged | ~220 | P19 (same file) | #9342 | |
-| P10 | Rows as tall as their tallest item | same | three-line label in a top legend: the next row starts below line 3 (master overlaps) | ~40 | P9 | | #11824 |
-| P11 | Wrap within `maxWidth` / `maxHeight` | same, plus `docs/configuration/legend.md` | right legend with `maxHeight: 100`: every hit box within 100 px of the first, in two or more columns (master: one column to 400 px); top legend with `maxWidth: 150`: every row within 150 px | ~50 | P10 | | #11805 |
-| P12 | Hidden data is not active | `src/core/core.controller.js`, `test/specs/core.controller.tests.js`, `docs/samples/legend/html.md` (hide/show instead of setDatasetVisibility + update) | hovered line, `hide(0)`: border alpha at mid-animation is below its start; a slice hidden from the legend is not in `getActiveElements()` | ~130 | P6 (same file), P8 (same sample); #12391 | | #10882 |
+| P19 | refactor: `plugin.legend.js` becomes `plugin.legend.ts`; class fields, method signatures and an internal hit-box interface are typed; public types stay in `src/types/index.d.ts` | `src/plugins/plugin.legend.js` → `src/plugins/plugin.legend.ts`; `src/core/core.layouts.js` (JSDoc only) | none (no behaviour change): `tsc` reports no errors in the file (124 on a plain rename), `pnpm lint-types` passes, every legend spec and fixture is unchanged | ~250 | P6 (same file); P8 only for order | | |
+| P9 | refactor: the hit boxes carry what drawing needs; drawing reads them | `src/plugins/plugin.legend.ts`, `test/specs/plugin.legend.spec.js` | `measureText` count during `draw()` is 0 for a legend without hidden or decorated items (master > 0); every legend fixture unchanged | ~220 | P19 (same file) | #9342 | |
+| P10 | Rows as tall as their tallest item; an item at least as tall as its symbol; an array label as wide as its widest line in a top or bottom legend | same | three-line label in a top legend: the next row starts below line 3 (master overlaps); `boxHeight: 40` with a two-line label in a left legend: the next item starts below the box (master overlaps); a top legend's array label: hit box and `lineWidths` follow the widest line (master measures the joined string) | ~60 | P9 | | #11824 |
+| P11 | Wrap within `maxWidth` / `maxHeight` | same, plus `docs/configuration/legend.md` and the `maxWidth`/`maxHeight` comments in `src/types/index.ts` | right legend with `maxHeight: 100`: every hit box within 100 px of the first, in two or more columns (master: one column to 400 px); top legend with `maxWidth: 150`: every row within 150 px | ~50 | P10 | | #11805 |
+| P12 | Hidden data is not active | `src/core/core.controller.js`, `src/core/core.datasetController.js`, `src/controllers/controller.bar.js`, `src/controllers/controller.doughnut.js`, `src/controllers/controller.polarArea.js`, `test/specs/core.controller.spec.js`, `docs/developers/api.md`, `docs/samples/legend/html.md` (hide/show instead of setDatasetVisibility + update), `etc/chart.js.api.md`, `etc/chart.js-helpers.api.md` | hovered line, `hide(0)`: border alpha at mid-animation is below its start; a slice hidden from the legend is not in `getActiveElements()`; a code-set point is back to `radius` after `hide(0)` | 176 source lines (+168/−8) | P6 (same file), P8 (same sample); #12391 | | #10882 |
 | P13 | The pointer's active elements end outside the chart area | `src/plugins/plugin.tooltip.js`, `src/core/core.controller.js`, `test/specs/plugin.tooltip.tests.js`, `test/specs/core.controller.tests.js`, `docs/configuration/tooltip.md`, `docs/configuration/interactions.md` | pie: hover a slice, move onto a legend item: tooltip active 0 (master 1); back on the slice: 1; a legend `onHover` that sets the already-active element keeps the tooltip | ~200 | P12 (same file); #12275 (same file, 4.6.3) | | #11801 |
-| P14 | feat: `labels.boxYOffset` (#12242 renamed) | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md`, `docs/samples/legend/point-style.md`, fixture | #12242's spec (the symbol moves, the text does not) | ~60 | P11 (same file); the author's rename; 4.7.0 | | #11884 |
-| P15 | feat: `LegendItem.textDecoration`, `labels.decorationWidth`; a legend item styling sample | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md`, `docs/samples/legend/item-style.md` | underline drawn; strike width 1 with `decorationWidth: 1` (master always 2); `'none'` on a hidden item draws no line | ~80 | P14 (same file); 4.7.0 | #11571, #11941 | #11692, #11725 |
-| P16 | feat: legend `padding` | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md` | the gap between a top legend and the chart area grows by `padding.bottom`; `align: 'start'` with `padding.left: 20` moves the first item 20 px right | ~60 | P15 (same file); 4.7.0 | | #11740, #11280 |
+| P14 | feat: `labels.boxYOffset` (#12242 renamed) | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/point-style.md`, fixture | #12242's spec (the symbol moves, the text does not) | ~60 | P11 (same file); the author's rename; 4.7.0 | | #11884 |
+| P15 | feat: `LegendItem.textDecoration`, `labels.decorationWidth`; a legend item styling sample | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/item-style.md` | underline drawn; strike width 1 with `decorationWidth: 1` (master always 2); `'none'` on a hidden item draws no line | ~80 | P14 (same file); 4.7.0 | #11571, #11941 | #11692, #11725 |
+| P16 | feat: legend `padding` | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md` | the gap between a top legend and the chart area grows by `padding.bottom`; `align: 'start'` with `padding.left: 20` moves the first item 20 px right | ~60 | P15 (same file); 4.7.0 | | #11740, #11280 |
 | P17 | feat: hidden state follows replaced labels | `src/core/core.controller.js`, `test/specs/core.controller.tests.js`, `docs/developers/api.md` | hide `a`, replace with `[b, c]`: `b` visible (master hidden); equal new array keeps it; splice plus replaced labels hides the right item; existing mutation specs stay green | ~150 | P13 (same file); 4.7.0 | | #10120 |
 | P18 | feat: hidden bars leave the value axis | `src/core/core.datasetController.js`, `src/controllers/controller.bar.js`, `test/specs/controller.bar.tests.js`, `docs/developers/api.md` | bar `[10, 100]`: `toggleDataVisibility(1)` and `hide(0, 1)` each give y max below 100 (master 100) | ~100 | P17 (same doc); #12332, #12241 and the 4.6.3 bar PRs (#12335, #12334, #12331, #12263) on the same files; 4.7.0 | #11949 | |
 
@@ -269,14 +285,15 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 - **P1 → P4, P9:** drawing places item `i` in `legendHitBoxes[i].row` (horizontal) or `.col` (vertical). An item without a hit box is not drawn.
 - **P4 → P9:** an item's text area runs from after its symbol to the next column's left edge minus `labels.padding`. For the last column, it runs to the legend's right edge. The hit box covers the symbol and the text inside that area.
-- **P19 → P9 and every later legend piece:** the plugin is `src/plugins/plugin.legend.ts`; its internal shapes have interfaces in that file, and its public types come from `src/types/index.d.ts`.
+- **P19 → P9 and every later legend piece:** the plugin is `src/plugins/plugin.legend.ts`; its internal shapes have interfaces in that file, and its public types come from `src/types/index.ts`.
 - **P9 → P10, P11, P14, P15, P16:**
-  - `fit()` writes each hit box's size, row or column, and private `_text` (lines, width) and `_symbol` (offset, size) fields.
-  - `adjustHitBoxes()` writes the absolute positions.
-  - `_draw()` reads the hit boxes and the styles of `legendItems`, and nothing else.
+  - `fit()` writes each hit box's size, row or column, and the private `_text.width` it measured. What every item shares (the label font, `boxWidth`, `boxHeight`, the one-line `itemHeight`, `usePointStyle` and `pointStyleWidth`) it keeps once on the legend, in private `_labelLayout`.
+  - `adjustHitBoxes()` writes the absolute positions: the hit box's, `_text` (`x`, `y`, `align`, after right-to-left mirroring) and `_symbol` (`x`, `y`: the box's top left corner, or the point style's center).
+  - `_draw()` reads the hit boxes, `_labelLayout` and the styles and text of `legendItems`, and nothing else. It draws `legendItems[i].text`, because `afterUpdate` builds the items again after `fit()`.
+  - A row's or column's size comes from the items `fit()` measured; the drawn text comes from the items `afterUpdate` rebuilt.
 - **P6:** `_isClickEvent(e, events?)`. With `events` given, `mouseup` counts only when `events` lacks `click`. The chart passes its `events` everywhere it calls the helper.
-- **P12 → P13:** one chart method decides whether an active item is still allowed (dataset visible, element not hidden). P13 calls it for the tooltip's code-set elements.
-- **P13:** the chart and the tooltip each keep a flag for "set by code". `setActiveElements` sets it before its "changed" test. A pointer event that changes the set clears it.
+- **P12 → P13:** the private chart method `_filterActive(items)` leaves out hidden data (dataset not visible, or `controller._isDataVisible(index)` false) and items whose data item no longer exists. P13 calls the same method for the tooltip's code-set elements outside the chart area and for the tooltip's set at update, and sets its "set by code" flag from the call, before the filter and the "changed" test.
+- **P13:** the chart and the tooltip each keep a flag for "set by code". `setActiveElements` sets it before its "changed" test. After the handlers, `_pointerOwnsActive(inChartArea, replay, changed)` clears it when `inChartArea && (!replay || changed)`, in both owners.
 - **P14 → P15:** `labels.boxYOffset` moves only the symbol's y.
 
 ## Open Questions

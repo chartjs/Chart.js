@@ -1,6 +1,3 @@
-env:
-  jasmine: true
-
 globals:
   acquireChart: true
   afterEvent: true
@@ -12,11 +9,10 @@ rules:
   max-statements: ["warn", 50]
 
 overrides:
-  # Specs that run under Vitest (vitest.config.js, `globals: true`) and its
-  # setup, and the smoke suite of the built bundle (vitest.umd.config.js).
-  - files: ['specs/**/*.spec.js', 'setup.js', 'vitest.shared.js', 'umd/**/*.spec.js', 'setup.umd.js']
-    env:
-      jasmine: false
+  # Specs that run under Vitest (vitest.config.js, `globals: true`) and the
+  # setups of its browser and unit projects, and the smoke suite of the built
+  # bundle (vitest.umd.config.js).
+  - files: ['specs/**/*.spec.js', 'setup.js', 'setup.node.js', 'vitest.shared.js', 'umd/**/*.spec.js', 'setup.umd.js']
     globals:
       afterAll: readonly
       afterEach: readonly
@@ -35,3 +31,7 @@ overrides:
   - files: ['fixtures/**/*.js']
     globals:
       triggerMouseEvent: readonly
+  # The classic web worker of the smoke suite (importScripts, postMessage).
+  - files: ['umd/worker.js']
+    env:
+      worker: true
