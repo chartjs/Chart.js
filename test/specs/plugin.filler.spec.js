@@ -1,3 +1,5 @@
+import {_buildStackLine} from '../../src/plugins/plugin.filler/filler.target.stack.js';
+
 describe('Plugin.filler', function() {
   const fillerPluginRegisterWarning = 'Tried to use the \'fill\' option without the \'Filler\' plugin enabled. Please import and register the \'Filler\' plugin and make sure it is not disabled in the options';
   function decodedFillValues(chart) {
@@ -9,6 +11,55 @@ describe('Plugin.filler', function() {
   }
 
   describe('dataset.fill', function() {
+    function fillY(chart, index) {
+      const meta = chart.getDatasetMeta(index);
+      const boundary = _buildStackLine(meta.$filler);
+      return boundary.points.find(point => point.x === meta.data[1].x).y;
+    }
+
+    it.each([
+      ['a different stack', {stack: 'b'}],
+      ['a different index scale', {stack: 'a', xAxisID: 'x2'}]
+    ])('should ignore a line on %s when filling a stack', function(_, other) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['A', 'B', 'C'],
+          datasets: [
+            {data: [2, 2, 2], stack: 'a'},
+            {data: [3, 3, 3], ...other, fill: 'stack'},
+            {data: [4, 4, 4], stack: 'a', fill: 'stack'}
+          ]
+        },
+        options: {scales: {x: {}, y: {stacked: true, min: 0}}}
+      });
+
+      expect(fillY(chart, 1)).toBe(chart.scales.y.bottom);
+      expect(fillY(chart, 2)).toBe(chart.getDatasetMeta(0).data[1].y);
+      chart.setDatasetVisibility(0, false);
+      chart.update();
+      expect(fillY(chart, 2)).toBe(chart.scales.y.bottom);
+    });
+
+    it('should ignore an unstacked line even when its default key matches the stack', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['A', 'B', 'C'],
+          datasets: [
+            {data: [2, 2, 2]},
+            {data: [5, 5, 5], stack: 'line', fill: 'stack'}
+          ]
+        },
+        options: {scales: {y: {min: 0}}}
+      });
+
+      expect(fillY(chart, 1)).toBe(chart.scales.y.bottom);
+      chart.options.scales.y.stacked = true;
+      chart.update();
+      expect(fillY(chart, 1)).toBe(chart.getDatasetMeta(0).data[1].y);
+    });
+
     it('Should show a warning when trying to use the filler plugin in the dataset when it\'s not registered', function() {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       Chart.unregister(Chart.Filler);
