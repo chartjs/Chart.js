@@ -37,11 +37,17 @@ export function _buildStackLine(source) {
 function getLinesBelow(scale, index) {
   const below = [];
   const metas = scale.getMatchingVisibleMetas('line');
+  const source = scale.chart.getDatasetMeta(index);
+  const stack = source.stack || source.type;
 
   for (let i = 0; i < metas.length; i++) {
     const meta = metas[i];
     if (meta.index === index) {
       break;
+    }
+    // The value scale already matches. Stacked lines must also share the index scale and stack key.
+    if (source._stacked && (!meta._stacked || meta.iScale !== source.iScale || (meta.stack || meta.type) !== stack)) {
+      continue;
     }
     if (!meta.hidden) {
       below.unshift(meta.dataset);
