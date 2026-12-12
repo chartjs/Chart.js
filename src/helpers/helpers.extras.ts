@@ -11,13 +11,14 @@ export function fontString(pixelSize: number, fontStyle: string, fontFamily: str
 /**
 * Request animation polyfill
 */
-export const requestAnimFrame = (function() {
-  if (typeof window === 'undefined') {
-    return function(callback) {
-      return callback();
-    };
+export const requestAnimFrame = (function(): (callback: FrameRequestCallback) => any {
+  const animationFrame = globalThis.requestAnimationFrame;
+  if (typeof animationFrame === 'function') {
+    return (callback) => animationFrame.call(globalThis, callback);
   }
-  return window.requestAnimationFrame;
+  // No animation frames (a SharedWorker, Node.js): a timer, so that the
+  // animator's loop does not call itself until the stack overflows.
+  return (callback) => Number(setTimeout(() => callback(performance.now()), 1000 / 60));
 }());
 
 /**
@@ -36,7 +37,7 @@ export function throttled<TArgs extends Array<any>>(
     argsToUse = args;
     if (!ticking) {
       ticking = true;
-      requestAnimFrame.call(window, () => {
+      requestAnimFrame(() => {
         ticking = false;
         fn.apply(thisArg, argsToUse);
       });
