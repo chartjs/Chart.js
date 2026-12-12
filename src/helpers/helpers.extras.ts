@@ -11,17 +11,14 @@ export function fontString(pixelSize: number, fontStyle: string, fontFamily: str
 /**
 * Request animation polyfill
 */
-export const requestAnimFrame = (function() {
-  const animationFrame = globalThis.requestAnimationFrame
-    || (typeof window !== 'undefined' && window.requestAnimationFrame);
-  if (typeof animationFrame !== 'function') {
-    return function(callback) {
-      return callback();
-    };
+export const requestAnimFrame = (function(): (callback: FrameRequestCallback) => any {
+  const animationFrame = globalThis.requestAnimationFrame;
+  if (typeof animationFrame === 'function') {
+    return (callback) => animationFrame.call(globalThis, callback);
   }
-  return function(callback) {
-    return animationFrame.call(globalThis, callback);
-  };
+  // No animation frames (a SharedWorker, Node.js): a timer, so that the
+  // animator's loop does not call itself until the stack overflows.
+  return (callback) => Number(setTimeout(() => callback(performance.now()), 1000 / 60));
 }());
 
 /**

@@ -113,6 +113,25 @@ describe('UMD bundle in a web worker', () => {
       worker.terminate();
     }
   });
+
+  it('animates with the requestAnimationFrame of the worker', async() => {
+    const canvas = document.createElement('canvas');
+    const offscreenCanvas = canvas.transferControlToOffscreen();
+    const worker = new Worker(new URL('./worker-animation.js', import.meta.url));
+
+    try {
+      const {type, errorMessage, frames} = await new Promise((resolve, reject) => {
+        worker.onmessage = (event) => resolve(event.data);
+        worker.onerror = (event) => reject(new Error(`worker failed: ${event.message}`));
+        worker.postMessage({canvas: offscreenCanvas}, [offscreenCanvas]);
+      });
+      expect(errorMessage).toBeUndefined();
+      expect(type).toBe('success');
+      expect(frames).toBeGreaterThan(1);
+    } finally {
+      worker.terminate();
+    }
+  });
 });
 
 // One fixture per controller, one filler, one legend and one that drives the

@@ -32,6 +32,6 @@ overrides:
     globals:
       triggerMouseEvent: readonly
   # The classic web worker of the smoke suite (importScripts, postMessage).
-  - files: ['umd/worker.js']
+  - files: ['umd/worker*.js']
     env:
       worker: true
