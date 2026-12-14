@@ -412,6 +412,51 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r._pointLabels).toEqual(['a', 'b', 'c', 'e', 'f']);
   });
 
+  describe('automatic point labels', function() {
+    function getItems(labels, centerPointLabels = false) {
+      const chart = window.acquireChart({
+        type: 'polarArea',
+        data: {labels, datasets: [{data: labels.map(() => 1)}]},
+        options: {
+          plugins: {legend: false},
+          scales: {
+            r: {
+              ticks: {display: false},
+              pointLabels: {display: 'auto', centerPointLabels, font: {family: 'monospace'}}
+            }
+          }
+        }
+      }, {canvas: {width: 160, height: 160}});
+
+      return chart.scales.r._pointLabelItems;
+    }
+
+    it('should hide overlapping labels at the bottom and across the start angle', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      labels[0] = labels[8] = 'A very long label';
+      const items = getItems(labels);
+
+      // The bottom label spans both sides of its narrower neighbour.
+      expect(items[7].visible).toBe(true);
+      expect(items[8].visible).toBe(false);
+      expect(items[9].visible).toBe(true);
+      expect(items[0].visible).toBe(true);
+      expect(items[15].visible).toBe(false);
+    });
+
+    it('should check earlier labels even when the previous label fits', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      labels[1] = 'January';
+      labels[3] = ['a', 'b', 'c', 'd'];
+      const items = getItems(labels, true);
+
+      // The tall label crosses January but misses the short label between them.
+      expect(items[1].visible).toBe(true);
+      expect(items[2].visible).toBe(true);
+      expect(items[3].visible).toBe(false);
+    });
+  });
+
   it('should correctly set the center point', function() {
     var chart = window.acquireChart({
       type: 'radar',
