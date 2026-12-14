@@ -6,6 +6,7 @@ Let's get started with Chart.js!
 * [Install Chart.js](./installation) from npm or a CDN
 * [Integrate Chart.js](./integration) with bundlers, loaders, and front-end frameworks
 * [Use Chart.js from Node.js](./using-from-node-js)
+* [Check the common pitfalls](./common-pitfalls) when a chart does not work as expected
 
 Alternatively, see the example below or check [samples](../samples/information.md).
 
