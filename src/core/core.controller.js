@@ -1279,11 +1279,15 @@ class Chart {
       event: e,
       replay,
       cancelable: true,
-      inChartArea: this.isPointInArea(e)
+      inChartArea: !('_outsidePress' in e) && this.isPointInArea(e)
     };
     const eventFilter = (plugin) => (plugin.options.events || this.options.events).includes(e.native.type);
 
     if (this.notifyPlugins('beforeEvent', args, eventFilter) === false) {
+      // A rejected move cannot start or take over a pending touch drag.
+      if (!replay && e.type === 'mousemove') {
+        e._canceled = true;
+      }
       return;
     }
 
@@ -1372,7 +1376,8 @@ class Chart {
    * @pravate
    */
   _getActiveElements(e, lastActive, inChartArea, useFinalPosition) {
-    if (e.type === 'mouseout') {
+    // A coordinate-less leave after a touch drag ends only the pointer's set.
+    if (e.type === 'mouseout' && !('_outsidePress' in e)) {
       return [];
     }
 

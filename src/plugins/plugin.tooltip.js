@@ -1151,6 +1151,7 @@ export class Tooltip extends Element {
   /**
    * Drops the active elements whose data is hidden or no longer exists, after the chart
    * updated its datasets, as the chart does with its own. The tooltip hides when none is left.
+   * @returns {boolean} whether any elements were dropped
    * @private
    */
   _dropHiddenActive() {
@@ -1162,7 +1163,9 @@ export class Tooltip extends Element {
       if (this.options.enabled || this.options.external) {
         this.update(true);
       }
+      return true;
     }
+    return false;
   }
 
   /**
@@ -1348,10 +1351,13 @@ export default {
   },
 
   afterEvent(chart, args) {
-    if (chart.tooltip) {
-      // If the event is replayed from `update`, we should evaluate with the final positions.
-      const useFinalPosition = args.replay;
-      if (chart.tooltip.handleEvent(args.event, useFinalPosition, args.inChartArea)) {
+    const {tooltip} = chart;
+    if (tooltip) {
+      // A leave with no position must not reposition a tooltip set by code.
+      const changed = '_outsidePress' in args.event && tooltip._activeSetByCode
+        ? tooltip._dropHiddenActive()
+        : tooltip.handleEvent(args.event, args.replay, args.inChartArea);
+      if (changed) {
         // notify chart about the change, so it will render
         args.changed = true;
       }
