@@ -103,6 +103,10 @@ function addListener(node, type, listener) {
 function removeListener(chart, type, listener) {
   if (chart && chart.canvas) {
     chart.canvas.removeEventListener(type, listener, eventListenerOptions);
+    const {touchmove} = chart.$proxies;
+    if (touchmove && (type === 'touchmove' || type === 'mouseout')) {
+      touchmove.stop();
+    }
   }
 }
 
@@ -237,19 +241,115 @@ function releaseObserver(chart, type, observer) {
   }
 }
 
-function createProxyAndListen(chart, type, listener) {
-  const canvas = chart.canvas;
+// A touch drag may leave no mouseout when the next press is elsewhere.
+// Only emit a leave. The document's press does not belong to the chart.
+function watchOutsidePress(chart, proxy) {
+  const {canvas} = chart;
+  const types = ['touchstart', 'click'].filter(type => chart.options.events.includes(type));
+  let removers;
+  let pending;
+  let moved = false;
+
+  function watch(node, type, callback) {
+    node.addEventListener(type, callback, {capture: true, passive: true});
+    removers.push(() => node.removeEventListener(type, callback, true));
+  }
+
+  function stop() {
+    if (removers) {
+      removers.forEach(remove => remove());
+      removers = null;
+      pending = null;
+      moved = false;
+    }
+  }
+
+  function press(event) {
+    if (event.touches && event.touches.length > 1) {
+      return;
+    }
+    if (event.currentTarget === canvas) {
+      stop();
+      return;
+    }
+    // Give the canvas a chance to cancel the leave, even in a closed shadow
+    // root where the document cannot see the canvas in the event path.
+    const current = removers;
+    requestAnimationFrame(() => {
+      if (current === removers) {
+        stop();
+        chart.$proxies.mouseout.leave();
+      }
+    });
+  }
+
+  function move(event) {
+    if (!removers && types.length && chart.$proxies.mouseout) {
+      removers = [];
+      // A native leave before the next frame takes precedence.
+      for (const type of ['mouseout', 'pointerout', 'pointerleave']) {
+        if (chart.$proxies[type]) {
+          watch(canvas, type, stop);
+        }
+      }
+      for (const type of types) {
+        watch(canvas.ownerDocument, type, press);
+        watch(canvas, type, press);
+      }
+    }
+    pending = removers && event;
+    proxy(event);
+  }
+
+  // Listen immediately so a press in the same frame is seen. Only an
+  // accepted move can start a drag or hand the hover back to the mouse.
+  function handled(event) {
+    const accepted = !event._canceled;
+    if (event.native === pending) {
+      pending = null;
+      moved = moved || accepted;
+      if (!moved) {
+        stop();
+      }
+    } else if (!pending && accepted && event.native.pointerType !== 'touch') {
+      stop();
+    }
+  }
+
+  return {handleEvent: move, stop, handled};
+}
+
+function createProxy(chart, type, listener) {
   const proxy = throttled((event) => {
     // This case can occur if the chart is destroyed while waiting
     // for the throttled function to occur. We prevent crashes by checking
     // for a destroyed chart
     if (chart.ctx !== null) {
-      listener(fromNativeEvent(event, chart));
+      const e = fromNativeEvent(event, chart);
+      listener(e);
+      const {touchmove} = chart.$proxies;
+      if (touchmove && e.type === 'mousemove') {
+        touchmove.handled(e);
+      }
     }
   }, chart);
 
-  addListener(canvas, type, proxy);
+  if (type === 'touchmove') {
+    return watchOutsidePress(chart, proxy);
+  }
+  if (type === 'mouseout') {
+    // The platform can have distinct listeners for movement and leaving.
+    return {
+      handleEvent: proxy,
+      leave: () => listener({type, chart, native: new MouseEvent(type), x: null, y: null, _outsidePress: true})
+    };
+  }
+  return proxy;
+}
 
+function createProxyAndListen(chart, type, listener) {
+  const proxy = createProxy(chart, type, listener);
+  addListener(chart.canvas, type, proxy);
   return proxy;
 }
 

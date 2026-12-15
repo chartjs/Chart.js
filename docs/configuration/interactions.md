@@ -24,6 +24,8 @@ Namespace: `options`
 | `onHover` | `function` | `null` | Called when any of the events fire over chartArea. Passed the event, an array of active elements (bars, points, etc), and the chart.
 | `onClick` | `function` | `null` | Called if the event is of type `'click'` or `'contextmenu'` over chartArea, or `'mouseup'` (also from `'touchend'` and `'pointerup'`) when `events` does not include `'click'`. Passed the event, an array of active elements, and the chart.
 
+After a touch drag, tapping outside the canvas in the same document dismisses the hover and tooltip. This requires `touchmove`, `mouseout` and the outside event (`touchstart` or `click`) in `options.events`. Plugins listening for `mouseout` receive a synthetic event with `null` coordinates and no native target. A later mouse hover or a selection made with `setActiveElements` is preserved. Rebinding events stops tracking the drag.
+
 ### Event Option
 
 For example, to have the chart only respond to click events, you could do:
