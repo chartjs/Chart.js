@@ -1913,6 +1913,37 @@ describe('Legend block tests', function() {
   });
 
   describe('config update', function() {
+    it('should preserve tooltip callbacks when chart options are reapplied with a hidden legend', function() {
+      const filter = vi.fn(() => true);
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: []},
+        options: {
+          animation: false,
+          scales: {x: {type: 'time'}},
+          plugins: {
+            legend: {display: false},
+            tooltip: {filter}
+          }
+        }
+      });
+
+      const previousOptions = chart.options;
+      previousOptions.scales.x.ticks.maxTicksLimit = 4;
+      chart.update();
+
+      Object.assign(chart.options, previousOptions);
+      chart.data.datasets = [{data: [{x: 1700000000000, y: 4}, {x: 1700000010000, y: 5}]}];
+      chart.update();
+
+      const point = chart.getDatasetMeta(0).data[0];
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], point);
+      expect(filter).toHaveBeenCalledTimes(1);
+      expect(chart.legend.options.display).toBe(false);
+      expect(chart.scales.x.type).toBe('time');
+      expect(chart.scales.x.options.ticks.maxTicksLimit).toBe(4);
+    });
+
     it('should update the options', function() {
       var chart = acquireChart({
         type: 'line',
