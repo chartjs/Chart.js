@@ -137,6 +137,42 @@ describe('Chart.controllers.line', function() {
     expect(meta.data[3].draw.mock.calls.length).toBe(1);
   });
 
+  it('should draw points outside the chart area when clipping is disabled', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['A', 'B', 'C'],
+        datasets: [{data: [11, 4, 20], clip: false}]
+      },
+      options: {
+        animation: false,
+        layout: {padding: {top: 80}},
+        plugins: {legend: false},
+        scales: {y: {min: 0, max: 10}}
+      }
+    });
+
+    const [point, , offscreen] = chart.getDatasetMeta(0).data;
+    expect(point.y).toBeGreaterThan(0);
+    expect(point.y).toBeLessThan(chart.chartArea.top - point.size() / 2);
+    const arc = vi.spyOn(chart.ctx, 'arc');
+    const drawn = (p) => arc.mock.calls.some(([x, y]) => x === p.x && y === p.y);
+
+    chart.draw();
+    expect(drawn(point)).toBe(true);
+    expect(drawn(offscreen)).toBe(false);
+
+    arc.mockClear();
+    chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+    chart.draw();
+    expect(drawn(point)).toBe(true);
+
+    arc.mockClear();
+    chart.data.datasets[0].clip = 0;
+    chart.update();
+    expect(drawn(point)).toBe(false);
+  });
+
   it('should update elements when modifying data', function() {
     var chart = window.acquireChart({
       type: 'line',
