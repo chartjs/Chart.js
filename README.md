@@ -33,6 +33,8 @@ In case you are looking for an older version of the docs, you will have to speci
 
 Instructions on building and testing Chart.js can be found in [the documentation](https://www.chartjs.org/docs/master/developers/contributing.html#building-and-testing). Before submitting an issue or a pull request, please take a moment to look over the [contributing guidelines](https://www.chartjs.org/docs/master/developers/contributing) first. For support, please post questions on [Stack Overflow](https://stackoverflow.com/questions/tagged/chart.js) with the `chart.js` tag.
 
+<a href="https://world.zeroshot.sh/?style=world#replay/3719d950190f431986e2f8b5"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/EivMeyer/Chart.js/33b4269f1299068473842ad22b582078c191913c/chart-js-history.jpg"><img src="https://raw.githubusercontent.com/EivMeyer/Chart.js/33b4269f1299068473842ad22b582078c191913c/chart-js-history.gif" width="416" alt="Changes to the Chart.js source, samples, tests and docs from 2013 to 2026"></picture><br>Explore the history of Chart.js on an interactive map</a>
+
 ## License
 
 Chart.js is available under the [MIT license](LICENSE.md).
