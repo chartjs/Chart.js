@@ -50,11 +50,12 @@ export default class Animations {
 
     const animations = this._createAnimations(options, newOptions);
     if (newOptions.$shared) {
-      // Going to shared options:
-      // After all animations are done, assign the shared options object to the element
-      // So any new updates to the shared options are observed
-      awaitAll(target.options.$animations, newOptions).then(() => {
-        target.options = newOptions;
+      // A direct update can replace the element's options while these
+      // animations are running. Only share the result if it still applies.
+      awaitAll(options.$animations, newOptions).then(() => {
+        if (target.options === options) {
+          target.options = newOptions;
+        }
       }, () => {
         // rejected, noop
       });
