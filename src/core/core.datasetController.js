@@ -246,7 +246,11 @@ const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta.
 function cancelAnimations(target) {
   const animations = target.$animations;
   if (animations) {
-    Object.keys(animations).forEach((key) => animations[key].cancel());
+    Object.keys(animations).forEach((key) => {
+      if (!animations[key]._loop) {
+        animations[key].cancel();
+      }
+    });
   }
 }
 
@@ -954,10 +958,10 @@ export default class DatasetController {
     if (!sharedOptions) {
       return;
     }
-    if (isDirectUpdateMode(mode)) {
+    if (mode === 'none') {
       cancelAnimations(sharedOptions);
       Object.assign(sharedOptions, newOptions);
-    } else {
+    } else if (mode !== 'reset') {
       this._resolveAnimations(undefined, mode).update(sharedOptions, newOptions);
     }
   }
