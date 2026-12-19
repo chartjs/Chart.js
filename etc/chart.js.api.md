@@ -58,6 +58,8 @@ class Animation_4 {
     // (undocumented)
     cancel(): void;
     // @internal (undocumented)
+    _cancelled: boolean;
+    // @internal (undocumented)
     _duration: number;
     // @internal (undocumented)
     _easing: (t: number) => number;
