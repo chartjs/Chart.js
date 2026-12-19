@@ -32,10 +32,10 @@
 
 ## 5. P5: Hand-kept declarations as TypeScript modules
 
-- [ ] 5.1 Wait for, or rebase after, the 14 pull requests on `src/types/index.d.ts` (Pieces table).
-- [ ] 5.2 Rename `src/types/*.d.ts` to `.ts` and add the 14 `import type` fixes.
-- [ ] 5.3 Remove `copyDeclarations` from `package.json`, and point the TypeDoc entries in `tsconfig.json`, `docs/.vitepress/typedoc.json` and `docs/.vuepress/config.ts` at `src/types/index.ts`.
-- [ ] 5.4 Show that `dist/types/utils.d.ts` and the rest are still published, the report is unchanged, and P2 passes.
+- [x] 5.1 Build ahead of the open pull requests on `src/types/index.d.ts` (Decision 34); a rebase after the rename carries their edits through rename detection.
+- [x] 5.2 Rename `src/types/*.d.ts` to `.ts` and add the 14 `import type` fixes.
+- [x] 5.3 Remove `copyDeclarations` from `package.json`, and point the TypeDoc entries in `tsconfig.json`, `docs/.vitepress/typedoc.json` and `docs/.vuepress/config.ts` at `src/types/index.ts`.
+- [x] 5.4 Show that `dist/types/utils.d.ts` and the rest are still published, the regenerated report differs from master's only in formatting and dropped non-JSDoc comments, and P2 passes.
 
 ## 6. P6: Augmentable update modes
 
@@ -87,11 +87,11 @@
 
 ## 12. P12: Convert the layout service to TypeScript
 
-- [ ] 12.1 Rename the modules to `.ts`. Show the gate's errors for the layout service before the fix.
-- [ ] 12.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
-- [ ] 12.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
-- [ ] 12.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
-- [ ] 12.5 Run the whole test suite; no fixture changes.
+- [x] 12.1 Rename the modules to `.ts`. Show the gate's errors for the layout service before the fix.
+- [x] 12.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
+- [x] 12.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
+- [x] 12.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
+- [x] 12.5 Run the whole test suite; no fixture changes.
 
 ## 13. P13: Convert the segment helpers to TypeScript
 
@@ -103,11 +103,11 @@
 
 ## 14. P14: Convert LineElement to TypeScript
 
-- [ ] 14.1 Rename the modules to `.ts`. Show the gate's errors for LineElement before the fix.
-- [ ] 14.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
-- [ ] 14.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
-- [ ] 14.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
-- [ ] 14.5 Run the whole test suite; no fixture changes.
+- [x] 14.1 Rename the modules to `.ts`. Show the gate's errors for LineElement before the fix.
+- [x] 14.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
+- [x] 14.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
+- [x] 14.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
+- [x] 14.5 Run the whole test suite; no fixture changes.
 
 ## 15. P15: Convert the filler options, targets and entry to TypeScript
 
@@ -120,11 +120,11 @@
 
 ## 16. P16: Convert the radar and polar area controllers to TypeScript
 
-- [ ] 16.1 Rename the modules to `.ts`. Show the gate's errors for the radar and polar area controllers before the fix.
-- [ ] 16.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
-- [ ] 16.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
-- [ ] 16.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
-- [ ] 16.5 Run the whole test suite; no fixture changes.
+- [x] 16.1 Rename the modules to `.ts`. Show the gate's errors for the radar and polar area controllers before the fix.
+- [x] 16.2 Apply the recipe (design.md, Decision 4): `declare` fields, annotations from JSDoc and the public declarations, `override`, `_` unused parameters, explicit returns.
+- [x] 16.3 Run the gate and `pnpm build`. Show bundle identity against master's build (`dist/*.js`, `dist/chunks/*`, `helpers/*.js`, UMD).
+- [x] 16.4 Regenerate the reports with `pnpm api-report --local`. The diff may only add (Decision 7); list any runtime-versus-type mismatch in the pull request for the ledger.
+- [x] 16.5 Run the whole test suite; no fixture changes.
 
 ## 17. P17: Convert Animations to TypeScript
 

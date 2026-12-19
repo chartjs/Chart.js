@@ -1,7 +1,7 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "name": "Chart.js",
-  "entryPoints": ["../../src/types/index.d.ts"],
+  "entryPoints": ["../../src/types/index.ts"],
   "tsconfig": "../../tsconfig.json",
   "skipErrorChecking": true,
   "plugin": [

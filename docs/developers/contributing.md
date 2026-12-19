@@ -55,6 +55,8 @@ All image-based tests run from the one file `test/specs/fixtures.spec.js`, so a 
 
 Vitest runs the tests in a random order and prints the seed it used (`Running tests with seed "..."`). To repeat an order, pass the seed: `pnpm run test-ci-vitest --sequence.seed=<seed>`.
 
+A spec can compare a value with a stored [snapshot](https://vitest.dev/guide/snapshot.html) (`toMatchSnapshot`), kept in `test/specs/__snapshots__`. Chromium and Firefox compare with the same file, so a snapshot holds only values that are equal in both and on every machine: no pixel positions that depend on the width of text. A local run writes a snapshot that is missing; on CI (`CI` set) a missing one fails. When a change is meant to change a snapshot, rewrite it with `pnpm exec vitest run -u --browser.headless test/specs/x.spec.js` and read its diff before committing it.
+
 ### Unit specs and browser specs
 
 `vitest.config.js` has two projects, and each spec runs in exactly one of them:
@@ -122,7 +124,7 @@ Every config file under `test/fixtures` is a test: `test/specs/fixtures.spec.js`
 
 Only `pnpm run fixtures:update` writes images; every other run compares, and a fixture without a PNG fails with a message naming it. Run the update for a fixture whose image you mean to change, and look at each PNG it rewrites before committing it.
 
-Tests should pass in both browsers. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**.
+Tests should pass in both browsers, and on macOS as well as on Linux: CI checks the images on Linux, but contributors also run them on macOS. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. When the text is what the test is about, set `spriteText: true` in the fixture's `options`: the text is then drawn from a fixed bitmap rather than the system font, which differs from one operating system to another. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**. Rotated text is antialiased slightly differently on each operating system, even when it is drawn from sprites, so a fixture with rotated labels may need a `threshold` closer to the default 0.1 to pass on both.
 
 When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
 

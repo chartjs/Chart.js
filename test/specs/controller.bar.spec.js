@@ -1,4 +1,294 @@
 describe('Chart.controllers.bar', function() {
+  describe('per-bar base', function() {
+    it('should avoid creating per-bar resolvers for default and scalar bases', function() {
+      [undefined, -3].forEach(function(base) {
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['a', 'b'], datasets: [{data: [10, -10], base}]},
+          options: {animation: false}
+        });
+        var controller = chart.getDatasetMeta(0).controller;
+        var context = vi.spyOn(controller, 'getContext');
+        controller._calculateBarValuePixels(0);
+        controller._calculateBarValuePixels(1);
+        expect(context).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should create no per-bar context for a numeric base from options.datasets.bar', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [10, 15]}]},
+        options: {animation: false, datasets: {bar: {base: 3}}}
+      });
+      var meta = chart.getDatasetMeta(0);
+      var context = vi.spyOn(meta.controller, 'getContext');
+      meta.controller._calculateBarValuePixels(0);
+      meta.controller._calculateBarValuePixels(1);
+      expect(context).not.toHaveBeenCalled();
+      meta.data.forEach(function(bar) {
+        expect(bar.base).toBeCloseToPixel(meta.vScale.getPixelForValue(3));
+      });
+    });
+
+    it('should read a changed base at the next update', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [12, 19], base: 3}]},
+        options: {animation: false, scales: {y: {min: -5, max: 20}}}
+      });
+      var meta = chart.getDatasetMeta(0);
+      var expectBases = function(bases) {
+        bases.forEach(function(base, index) {
+          expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+        });
+      };
+      expectBases([3, 3]);
+      chart.data.datasets[0].base = 6;
+      chart.update();
+      expectBases([6, 6]);
+      chart.data.datasets[0].base = [2, -3];
+      chart.update();
+      expectBases([2, -3]);
+      chart.data.datasets[0].base = 4;
+      chart.update();
+      expectBases([4, 4]);
+    });
+
+    it('should read base from the options of a controller derived from the bar controller', function() {
+      class DerivedBarController extends Chart.BarController {}
+      DerivedBarController.id = 'derivedBar';
+      DerivedBarController.defaults = Chart.BarController.defaults;
+      Chart.register(DerivedBarController);
+      try {
+        var chart = window.acquireChart({
+          type: 'derivedBar',
+          data: {labels: ['a', 'b'], datasets: [{data: [12, 19]}]},
+          options: {animation: false, datasets: {derivedBar: {base: 4}}, scales: {y: {min: -5, max: 20}}}
+        });
+        var meta = chart.getDatasetMeta(0);
+        meta.data.forEach(function(bar) {
+          expect(bar.base).toBeCloseToPixel(meta.vScale.getPixelForValue(4));
+        });
+      } finally {
+        Chart.unregister(DerivedBarController);
+      }
+    });
+
+    it('should resolve a numeric base once per dataset per update, and an array base per bar', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [12, 19, 7], base: 3}, {data: [12, 19, 7], base: [2, 5, -3]}]
+        },
+        options: {animation: false, scales: {y: {min: -5, max: 20}}}
+      });
+      var spy = vi.spyOn(chart.config, 'resolveNamedOptions');
+      chart.update();
+      var baseCalls = function() {
+        return spy.mock.calls.filter(function(args) {
+          return args[1].length === 1 && args[1][0] === 'base';
+        });
+      };
+      var calls = baseCalls();
+      var numeric = calls.filter(function(args) {
+        return args[0][0] === chart.data.datasets[0];
+      });
+      var array = calls.filter(function(args) {
+        return args[0][0] === chart.data.datasets[1];
+      });
+      expect(numeric.length).toBe(1);
+      expect(array.length).toBe(3);
+      spy.mockClear();
+      chart.update();
+      expect(baseCalls().length).toBe(4);
+    });
+
+    it('should resolve a base array from options.datasets.bar per bar', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b', 'c', 'd'], datasets: [{data: [12, 19, 7, 15]}]},
+        options: {
+          animation: false,
+          datasets: {bar: {base: [2, 5, -3]}},
+          scales: {y: {min: -5, max: 20}}
+        }
+      });
+      var meta = chart.getDatasetMeta(0);
+      [2, 5, -3, 2].forEach(function(base, index) {
+        expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+      });
+    });
+
+    it('should resolve a base array per bar in a dataset other than the first', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 1, 1]}, {data: [12, 19, 7], base: [2, 5, -3]}]
+        },
+        options: {animation: false, scales: {y: {min: -5, max: 20}}}
+      });
+      var meta = chart.getDatasetMeta(1);
+      [2, 5, -3].forEach(function(base, index) {
+        expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+      });
+    });
+
+    it('should call a base function with each bar\'s context and options', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{
+            data: [30, 30, 30],
+            borderWidth: 2,
+            base: (ctx, opts) => ctx.dataIndex * 10 + opts.borderWidth
+          }]
+        },
+        options: {animation: false, scales: {y: {min: 0, max: 40}}}
+      });
+      var meta = chart.getDatasetMeta(0);
+      [2, 12, 22].forEach(function(base, index) {
+        expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+      });
+    });
+
+    ['x', 'y'].forEach(function(indexAxis) {
+      it('should cycle short base arrays and retain minBarLength with indexAxis ' + indexAxis, function() {
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b', 'c', 'd'],
+            datasets: [{data: [0, -2, 0, -2], base: [0, -2], minBarLength: 10}]
+          },
+          options: {
+            animation: false,
+            indexAxis,
+            scales: {[indexAxis === 'x' ? 'y' : 'x']: {min: -20, max: 20, grid: {display: false}}}
+          }
+        });
+        var meta = chart.getDatasetMeta(0);
+        meta.data.forEach(function(bar, index) {
+          var head = bar[indexAxis === 'x' ? 'y' : 'x'];
+          expect(Math.abs(head - bar.base)).toBeCloseTo(10, 5);
+          expect((head + bar.base) / 2).toBeCloseToPixel(meta.vScale.getPixelForValue([0, -2][index % 2]));
+        });
+        chart.data.datasets[0].data = [10, -10, 10, -10];
+        chart.update();
+        meta.data.forEach(function(bar, index) {
+          expect(bar.base).toBeCloseToPixel(meta.vScale.getPixelForValue([0, -2][index % 2]));
+        });
+      });
+
+      it('should resolve callback context and sibling options for floating bars with indexAxis ' + indexAxis, function() {
+        var indices = [];
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [{
+              data: [[-5, 12], [-10, -2]],
+              borderWidth: (context) => context.dataIndex + 1,
+              base: (context, options) => {
+                if (context.type === 'data') {
+                  indices.push(context.dataIndex);
+                  expect(context.datasetIndex).toBe(0);
+                  expect(context.raw).toEqual(context.dataset.data[context.dataIndex]);
+                  expect(options.borderWidth).toBe(context.dataIndex + 1);
+                }
+                return 100;
+              }
+            }]
+          },
+          options: {animation: false, indexAxis}
+        });
+        var meta = chart.getDatasetMeta(0);
+        [-5, -2].forEach(function(base, index) {
+          expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+        });
+        expect(indices).toContain(0);
+        expect(indices).toContain(1);
+      });
+    });
+
+    it('should preserve scalar, default, floating and stacked bases', function() {
+      [undefined, 3].forEach(function(base) {
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [{data: [10, 15], base}]
+          },
+          options: {animation: false}
+        });
+        var meta = chart.getDatasetMeta(0);
+        meta.data.forEach(function(bar) {
+          expect(bar.base).toBeCloseToPixel(meta.vScale.getPixelForValue(base || 0));
+        });
+      });
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [[2, 12], [5, 19]], base: [8, 9]}]
+        },
+        options: {animation: false}
+      });
+      var meta = chart.getDatasetMeta(0);
+      [2, 5].forEach(function(base, index) {
+        expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+      });
+      var stacked = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [2, 5]}, {data: [10, 15]}]
+        },
+        options: {animation: false, scales: {x: {stacked: true}, y: {stacked: true}}}
+      });
+      var stackedMeta = stacked.getDatasetMeta(1);
+      [2, 5].forEach(function(base, index) {
+        expect(stackedMeta.data[index].base).toBeCloseToPixel(stackedMeta.vScale.getPixelForValue(base));
+      });
+    });
+
+    ['x', 'y'].forEach(function(indexAxis) {
+      [false, true].forEach(function(scriptable) {
+        it('should resolve ' + (scriptable ? 'scriptable' : 'indexed') + ' bases with indexAxis ' + indexAxis, function() {
+          var bases = [2, 5, -3];
+          var chart = window.acquireChart({
+            type: 'bar',
+            data: {
+              labels: ['a', 'b', 'c'],
+              datasets: [{
+                data: [12, 19, 7],
+                base: scriptable ? (context) => bases[context.dataIndex] : bases
+              }]
+            },
+            options: {
+              animation: false,
+              indexAxis,
+              scales: {
+                [indexAxis === 'x' ? 'y' : 'x']: {min: -5, max: 20}
+              }
+            }
+          });
+          var meta = chart.getDatasetMeta(0);
+          bases.forEach(function(base, index) {
+            expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+          });
+          chart.data.datasets[0].base = scriptable ? (context) => bases[context.dataIndex] + 1 : bases.map(base => base + 1);
+          chart.update();
+          bases.forEach(function(base, index) {
+            expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base + 1));
+          });
+        });
+      });
+    });
+  });
+
   it('should be registered as dataset controller', function() {
     expect(typeof Chart.controllers.bar).toBe('function');
   });
@@ -322,6 +612,134 @@ describe('Chart.controllers.bar', function() {
     var meta = chart.getDatasetMeta(1);
     expect(meta.controller._getStackIndex(0)).toBe(0);
     expect(meta.controller._getStackIndex(3)).toBe(1);
+  });
+
+  describe('stack order with hidden datasets', function() {
+    it('should keep the stack order when the first dataset of a stack is hidden', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [
+            {data: [10, 20], stack: 'stack1'},
+            {data: [10, 20], stack: 'stack2'},
+            {data: [10, 20], stack: 'stack1'},
+            {data: [10, 20], stack: 'stack2'}
+          ],
+          labels: ['a', 'b']
+        },
+        options: {
+          scales: {
+            x: {
+              stacked: true
+            },
+            y: {
+              stacked: true
+            }
+          }
+        }
+      });
+
+      var getX = (datasetIndex) => chart.getDatasetMeta(datasetIndex).data[0].getProps(['x'], true).x;
+      expect(getX(2)).toBeLessThan(getX(3));
+
+      chart.hide(0);
+
+      var meta = chart.getDatasetMeta(1);
+      expect(meta.controller._getStackCount()).toBe(2);
+      expect(meta.controller._getStackIndex(1, 'stack2')).toBe(1);
+      expect(meta.controller._getStackIndex(2, 'stack1')).toBe(0);
+      expect(meta.controller._getStackIndex(3, 'stack2')).toBe(1);
+      expect(getX(2)).toBeLessThan(getX(3));
+    });
+
+    it('should keep the stack order with skipNull when the hidden dataset has a null', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [
+            {data: [1, null], stack: 'stack1'},
+            {data: [1, 2], stack: 'stack2'},
+            {data: [1, 2], stack: 'stack1'}
+          ],
+          labels: ['a', 'b']
+        },
+        options: {
+          skipNull: true,
+          scales: {
+            x: {
+              stacked: true
+            },
+            y: {
+              stacked: true
+            }
+          }
+        }
+      });
+
+      var getX = (datasetIndex) => chart.getDatasetMeta(datasetIndex).data[1].getProps(['x'], true).x;
+      var before = [getX(1), getX(2)];
+      expect(before[0]).toBeLessThan(before[1]);
+
+      chart.hide(0);
+
+      expect([getX(1), getX(2)]).toEqual(before);
+    });
+
+    it('should not keep a place for a stack whose visible bars are null with skipNull', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [
+            {data: [1, 2], stack: 'stack1'},
+            {data: [1, 2], stack: 'stack2'},
+            {data: [1, null], stack: 'stack1'}
+          ],
+          labels: ['a', 'b']
+        },
+        options: {
+          skipNull: true,
+          scales: {
+            x: {
+              stacked: true
+            },
+            y: {
+              stacked: true
+            }
+          }
+        }
+      });
+
+      chart.hide(0);
+
+      var controller = chart.getDatasetMeta(1).controller;
+      expect(controller._getStackCount(0)).toBe(2);
+      expect(controller._getStackCount(1)).toBe(1);
+    });
+
+    it('should not keep a place for hidden datasets when the index axis is not stacked', function() {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [
+            {data: [1, 2], stack: 'stack1'},
+            {data: [1, 2], stack: 'stack1'},
+            {data: [1, 2], stack: 'stack1'}
+          ],
+          labels: ['a', 'b']
+        },
+        options: {
+          scales: {
+            x: {
+              stacked: false
+            }
+          }
+        }
+      });
+
+      chart.hide(0);
+
+      expect(chart.getDatasetMeta(1).controller._getStackCount()).toBe(2);
+    });
   });
 
   it('should correctly get the stack index when a group is not specified', function() {
@@ -1384,6 +1802,70 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  it('should not give a slot to a line dataset on a second index axis', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{
+          data: [1, 2, 3]
+        }, {
+          type: 'line',
+          xAxisID: 'x2',
+          data: [3, 2, 1]
+        }]
+      },
+      options: {
+        scales: {
+          x: {type: 'category'},
+          x2: {type: 'category', position: 'top'}
+        }
+      }
+    });
+    var xScale = chart.scales.x;
+    var options = Chart.defaults.datasets.bar;
+    var categoryWidth = xScale.width / 3;
+    var expectedWidth = categoryWidth * options.categoryPercentage * options.barPercentage;
+
+    expect(chart.scales.x2.width).toBe(xScale.width);
+    chart.getDatasetMeta(0).data.forEach(function(bar, i) {
+      expect(bar.width).toBeCloseToPixel(expectedWidth);
+      expect(bar.x).toBeCloseToPixel(xScale.getPixelForValue(i));
+    });
+  });
+
+  it('should not give a slot to an untyped dataset of a line chart on a second index axis', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{
+          type: 'bar',
+          data: [1, 2, 3]
+        }, {
+          xAxisID: 'x2',
+          data: [3, 2, 1]
+        }]
+      },
+      options: {
+        scales: {
+          x: {type: 'category'},
+          x2: {type: 'category', position: 'top'}
+        }
+      }
+    });
+    var xScale = chart.scales.x;
+    var options = Chart.defaults.datasets.bar;
+    var categoryWidth = xScale.width / 3;
+    var expectedWidth = categoryWidth * options.categoryPercentage * options.barPercentage;
+
+    expect(chart.scales.x2.width).toBe(xScale.width);
+    chart.getDatasetMeta(0).data.forEach(function(bar, i) {
+      expect(bar.width).toBeCloseToPixel(expectedWidth);
+      expect(bar.x).toBeCloseToPixel(xScale.getPixelForValue(i));
+    });
+  });
+
   describe('Bar height (horizontal type)', function() {
     let data;
     let config;
@@ -1703,110 +2185,180 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
-  it('should not crash with skipNull and uneven datasets', function() {
-    function unevenChart() {
-      window.acquireChart({
+  describe('skipNull', function() {
+    it('should not crash with skipNull and uneven datasets', function() {
+      function unevenChart() {
+        window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: [1, 2],
+            datasets: [
+              {data: [1, 2]},
+              {data: [1, 2, 3]},
+            ]
+          },
+          options: {
+            skipNull: true,
+          }
+        });
+      }
+
+      expect(unevenChart).not.toThrow();
+    });
+
+    it('should correctly count the number of stacks when skipNull and different order datasets', function() {
+
+      const chart = window.acquireChart({
         type: 'bar',
         data: {
-          labels: [1, 2],
           datasets: [
-            {data: [1, 2]},
-            {data: [1, 2, 3]},
+            {
+              id: '1',
+              label: 'USA',
+              data: [
+                {
+                  xScale: 'First',
+                  Country: 'USA',
+                  yScale: 524
+                },
+                {
+                  xScale: 'Second',
+                  Country: 'USA',
+                  yScale: 325
+                }
+              ],
+
+              yAxisID: 'yScale',
+              xAxisID: 'xScale',
+
+              parsing: {
+                yAxisKey: 'yScale',
+                xAxisKey: 'xScale'
+              }
+            },
+            {
+              id: '2',
+              label: 'BRA',
+              data: [
+                {
+                  xScale: 'Second',
+                  Country: 'BRA',
+                  yScale: 183
+                },
+                {
+                  xScale: 'First',
+                  Country: 'BRA',
+                  yScale: 177
+                }
+              ],
+
+              yAxisID: 'yScale',
+              xAxisID: 'xScale',
+
+              parsing: {
+                yAxisKey: 'yScale',
+                xAxisKey: 'xScale'
+              }
+            },
+            {
+              id: '3',
+              label: 'DEU',
+              data: [
+                {
+                  xScale: 'First',
+                  Country: 'DEU',
+                  yScale: 162
+                }
+              ],
+
+              yAxisID: 'yScale',
+              xAxisID: 'xScale',
+
+              parsing: {
+                yAxisKey: 'yScale',
+                xAxisKey: 'xScale'
+              }
+            }
           ]
         },
         options: {
-          skipNull: true,
+          skipNull: true
         }
       });
-    }
 
-    expect(unevenChart).not.toThrow();
-  });
+      var meta = chart.getDatasetMeta(0);
+      expect(meta.controller._getStackCount(0)).toBe(3);
+      expect(meta.controller._getStackCount(1)).toBe(2);
 
-  it('should correctly count the number of stacks when skipNull and different order datasets', function() {
-
-    const chart = window.acquireChart({
-      type: 'bar',
-      data: {
-        datasets: [
-          {
-            id: '1',
-            label: 'USA',
-            data: [
-              {
-                xScale: 'First',
-                Country: 'USA',
-                yScale: 524
-              },
-              {
-                xScale: 'Second',
-                Country: 'USA',
-                yScale: 325
-              }
-            ],
-
-            yAxisID: 'yScale',
-            xAxisID: 'xScale',
-
-            parsing: {
-              yAxisKey: 'yScale',
-              xAxisKey: 'xScale'
-            }
-          },
-          {
-            id: '2',
-            label: 'BRA',
-            data: [
-              {
-                xScale: 'Second',
-                Country: 'BRA',
-                yScale: 183
-              },
-              {
-                xScale: 'First',
-                Country: 'BRA',
-                yScale: 177
-              }
-            ],
-
-            yAxisID: 'yScale',
-            xAxisID: 'xScale',
-
-            parsing: {
-              yAxisKey: 'yScale',
-              xAxisKey: 'xScale'
-            }
-          },
-          {
-            id: '3',
-            label: 'DEU',
-            data: [
-              {
-                xScale: 'First',
-                Country: 'DEU',
-                yScale: 162
-              }
-            ],
-
-            yAxisID: 'yScale',
-            xAxisID: 'xScale',
-
-            parsing: {
-              yAxisKey: 'yScale',
-              xAxisKey: 'xScale'
-            }
-          }
-        ]
-      },
-      options: {
-        skipNull: true
-      }
     });
 
-    var meta = chart.getDatasetMeta(0);
-    expect(meta.controller._getStackCount(0)).toBe(3);
-    expect(meta.controller._getStackCount(1)).toBe(2);
+    it('should look up the other datasets by position with skipNull and sorted data', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c', 'd'],
+          datasets: [
+            {data: [1, null, 3, 4]},
+            {data: [1, 2, null, 4]},
+            {data: [null, 2, 3, 4]}
+          ]
+        },
+        options: {
+          skipNull: true
+        }
+      });
 
+      const spies = chart.data.datasets.map((_, i) => vi.spyOn(chart.getDatasetMeta(i)._parsed, 'find'));
+      chart.update();
+
+      spies.forEach(spy => expect(spy).not.toHaveBeenCalled());
+      expect(chart.getDatasetMeta(0).controller._getStackCount(1)).toBe(2);
+      expect(chart.getDatasetMeta(0).controller._getStackCount(2)).toBe(2);
+      expect(chart.getDatasetMeta(0).controller._getStackCount(3)).toBe(3);
+    });
+
+    it('should take the first entry at an index value with skipNull', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [{x: 'a', y: 1}, {x: 'b', y: 1}, {x: 'b', y: 1}]},
+            {data: [{x: 'a', y: 1}, {x: 'b', y: null}, {x: 'b', y: 2}]}
+          ]
+        },
+        options: {
+          skipNull: true
+        }
+      });
+
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller._getStackCount(0)).toBe(2);
+      expect(controller._getStackCount(1)).toBe(1);
+      expect(controller._getStackCount(2)).toBe(1);
+    });
+
+    it('should find the entry of a dataset that starts later with skipNull', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [
+            {data: [1, 2, 3]},
+            {data: [{x: 'b', y: null}, {x: 'c', y: 2}]}
+          ]
+        },
+        options: {
+          skipNull: true
+        }
+      });
+
+      const spy = vi.spyOn(chart.getDatasetMeta(1)._parsed, 'find');
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller._getStackCount(1)).toBe(1);
+      expect(controller._getStackCount(2)).toBe(2);
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   it('should not override tooltip title and label callbacks', async() => {

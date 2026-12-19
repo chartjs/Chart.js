@@ -60,6 +60,9 @@ overrides:
       # Unused arguments named with a leading underscore are intentional, as
       # for tsc's noUnusedParameters.
       '@typescript-eslint/no-unused-vars': ["warn", { "argsIgnorePattern": "^_" }]
+      # `/*!` marks a comment that tsc keeps in the emitted declarations, such
+      # as a licence notice.
+      spaced-comment: ["error", "always", { "block": { "markers": ["!"] } }]
       no-shadow: "off"
       '@typescript-eslint/no-shadow': "error"
       space-before-function-paren: "off"
