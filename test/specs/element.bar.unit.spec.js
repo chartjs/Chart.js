@@ -1,6 +1,26 @@
 // Test the bar element
 
 describe('Bar element tests', function() {
+  it('should not inflate a zero-length bar into a visible rectangle', function() {
+    for (const horizontal of [false, true]) {
+      const ctx = createMockContext();
+      const bar = new Chart.elements.BarElement({
+        horizontal,
+        x: horizontal ? 20 : 10,
+        y: horizontal ? 10 : 20,
+        base: 20,
+        width: horizontal ? 0 : 8,
+        height: horizontal ? 8 : 0,
+        inflateAmount: 0.33,
+        borderSkipped: {},
+        options: {borderWidth: 0, borderRadius: 0, backgroundColor: 'red'}
+      });
+
+      bar.draw(ctx);
+      expect(ctx.getCalls()).toEqual([]);
+    }
+  });
+
   it('Should correctly identify as in range', function() {
     var bar = new Chart.elements.BarElement({
       base: 0,
