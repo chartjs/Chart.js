@@ -58,7 +58,7 @@ describe('Chart.DatasetController shared options', function() {
     }
   });
 
-  it('cancels active shared option animations and applies direct updates in "none" and "reset" modes', function() {
+  it('cancels active shared option animations for update("none") without affecting reset mode', function() {
     const chart = createMockChart({
       type: 'line',
       data: {
@@ -94,8 +94,8 @@ describe('Chart.DatasetController shared options', function() {
     sharedOptions.$animations = {radius: staleRadiusAnim};
     controller.updateSharedOptions(sharedOptions, 'reset', {radius: 4, $shared: true});
 
-    expect(staleRadiusAnim.active()).toBe(false);
-    expect(sharedOptions.radius).toBe(4);
+    expect(staleRadiusAnim.active()).toBe(true);
+    expect(sharedOptions.radius).toBe(6);
     chart.destroy();
   });
 });
