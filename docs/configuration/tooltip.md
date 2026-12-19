@@ -46,7 +46,7 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `borderColor` | [`Color`](../general/colors.md) | `'rgba(0, 0, 0, 0)'` | Color of the border.
 | `borderWidth` | `number` | `0` | Size of the border.
 | `rtl` | `boolean` | | `true` for rendering the tooltip from right to left.
-| `textDirection` | `string` | canvas' default | This will force the text direction `'rtl'` or `'ltr'` on the canvas for rendering the tooltips, regardless of the css specified on the canvas
+| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the tooltip text, regardless of the CSS `direction` of the canvas. It sets the order of text that mixes right-to-left and left-to-right scripts; it does not move the color boxes or the lines, which `rtl` does. See [right-to-left text](./legend.md#right-to-left-text).
 | `xAlign` | `string` | `undefined` | Position of the tooltip caret in the X direction. [more](#tooltip-alignment)
 | `yAlign` | `string` | `undefined` | Position of the tooltip caret in the Y direction. [more](#tooltip-alignment)
 

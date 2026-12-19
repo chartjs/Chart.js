@@ -110,6 +110,53 @@ describe('Legend block tests', function() {
     });
   });
 
+  describe('title text direction', function() {
+    // A title that mixes Arabic, Latin letters and digits, as in issue 11806
+    const title = 'تقرير الأداء PDF 2026';
+
+    ['rtl', 'ltr'].forEach(textDirection => {
+      it(`draws the title with textDirection '${textDirection}' and restores the canvas direction`, function() {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: [], datasets: [{label: 'دمج ملفات PDF', data: []}]},
+          options: {plugins: {legend: {
+            textDirection,
+            title: {display: true, text: title}
+          }}}
+        });
+        const ctx = chart.ctx;
+        const before = ctx.direction;
+        let drawnWith;
+        vi.spyOn(ctx, 'fillText').mockImplementation(function(text) {
+          if (text === title) {
+            drawnWith = ctx.direction;
+          }
+        });
+        chart.legend.drawTitle();
+        expect(drawnWith).toBe(textDirection);
+        expect(ctx.direction).toBe(before);
+      });
+    });
+
+    it('keeps the canvas direction for the title when textDirection is not set', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: [], datasets: [{label: 'a', data: []}]},
+        options: {plugins: {legend: {title: {display: true, text: title}}}}
+      });
+      const ctx = chart.ctx;
+      const before = ctx.direction;
+      let drawnWith;
+      vi.spyOn(ctx, 'fillText').mockImplementation(function(text) {
+        if (text === title) {
+          drawnWith = ctx.direction;
+        }
+      });
+      chart.legend.drawTitle();
+      expect(drawnWith).toBe(before);
+    });
+  });
+
   it('should have the correct default config', function() {
     expect(Chart.defaults.plugins.legend).toEqual({
       display: true,
