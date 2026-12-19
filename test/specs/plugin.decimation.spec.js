@@ -178,6 +178,45 @@ describe('Plugin.decimation', function() {
       expect(chart.data.datasets[0].data[4].x).toBe(originalData[6].x);
     });
 
+    function getSamples(data, samples) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {
+              enabled: true,
+              algorithm: 'lttb',
+              samples,
+              threshold: 50
+            }
+          }
+        }
+      });
+
+      return chart.data.datasets[0].data;
+    }
+
+    it('should keep a spike at the end of the last bucket', function() {
+      const data = Array.from({length: 100}, (_, x) => ({x, y: x === 98 ? 10 : 0}));
+      const points = getSamples(data, 13);
+
+      expect(points.length).toBe(13);
+      expect(points.slice(-2)).toEqual([data[98], data[99]]);
+    });
+
+    it('should keep peaks on opposite sides of an interior bucket boundary', function() {
+      const data = Array.from({length: 132}, (_, x) => ({x, y: 0}));
+      // Bucket 27 ends at index 117 (27 * 130 / 30).
+      data[117].y = 10;
+      data[118].y = -10;
+
+      const points = getSamples(data, 32);
+      expect(points.slice(27, 29)).toEqual([data[117], data[118]]);
+    });
+
     it('should not crash with uneven points', function() {
       const data = [];
       for (let i = 0; i < 15552; i++) {

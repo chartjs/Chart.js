@@ -17,7 +17,9 @@ function lttbDecimation(data, start, count, availableWidth, options) {
 
   const decimated = [];
 
-  const bucketWidth = (count - 2) / (samples - 2);
+  // Divide after multiplying so an integer boundary doesn't round down
+  // to the previous point, e.g. 11 * (98 / 11) is just below 98.
+  const bucketStart = index => start + 1 + Math.floor(index * (count - 2) / (samples - 2));
   let sampledIndex = 0;
   const endIndex = start + count - 1;
   // Starting from offset
@@ -31,9 +33,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     let avgY = 0;
     let j;
 
-    // Adding offset
-    const avgRangeStart = Math.floor((i + 1) * bucketWidth) + 1 + start;
-    const avgRangeEnd = Math.min(Math.floor((i + 2) * bucketWidth) + 1, count) + start;
+    const avgRangeStart = bucketStart(i + 1);
+    const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
     const avgRangeLength = avgRangeEnd - avgRangeStart;
 
     for (j = avgRangeStart; j < avgRangeEnd; j++) {
@@ -44,9 +45,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     avgX /= avgRangeLength;
     avgY /= avgRangeLength;
 
-    // Adding offset
-    const rangeOffs = Math.floor(i * bucketWidth) + 1 + start;
-    const rangeTo = Math.min(Math.floor((i + 1) * bucketWidth) + 1, count) + start;
+    const rangeOffs = bucketStart(i);
+    const rangeTo = Math.min(avgRangeStart, endIndex + 1);
     const {x: pointAx, y: pointAy} = data[a];
 
     // Note that this is changed from the original algorithm which initializes these
