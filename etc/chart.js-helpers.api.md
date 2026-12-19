@@ -1938,7 +1938,6 @@ interface GridLineOptions {
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;
-    // (undocumented)
     z: number;
 }
 
