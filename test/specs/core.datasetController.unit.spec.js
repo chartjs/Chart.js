@@ -42,12 +42,18 @@ describe('Chart.DatasetController shared options', function() {
 
       const meta = chart.getDatasetMeta(0);
       expect(meta.data[0].options.backgroundColor).toBe(spec.initial);
+      if (spec.type !== 'scatter') {
+        expect(meta.data[0].options).toBe(meta.data[1].options);
+      }
 
       chart.data.datasets[0][spec.prop] = spec.updated;
       chart.update('none');
 
       expect(meta.data[0].options.backgroundColor).toBe(spec.updated);
       expect(meta.data[1].options.backgroundColor).toBe(spec.updated);
+      if (spec.type !== 'scatter') {
+        expect(meta.data[0].options).toBe(meta.data[1].options);
+      }
       chart.destroy();
     }
   });
