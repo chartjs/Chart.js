@@ -1,5 +1,5 @@
 describe('Chart.DatasetController direct shared option updates', function() {
-  it('keeps updated colors after an interrupted animation completes', async function() {
+  it('keeps updated colors after an interrupted animation completes', function() {
     for (const spec of [
       {type: 'line', prop: 'pointBackgroundColor'},
       {type: 'bar', prop: 'backgroundColor'},
@@ -21,7 +21,7 @@ describe('Chart.DatasetController direct shared option updates', function() {
 
       chart.data.datasets[0][spec.prop] = 'red';
       chart.update();
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      Chart.animator._update(Date.now() + 150);
       expect(meta.controller._sharedOptions.$animations.backgroundColor.active()).toBe(true);
 
       chart.data.datasets[0][spec.prop] = 'green';
@@ -29,7 +29,7 @@ describe('Chart.DatasetController direct shared option updates', function() {
       expect(meta.data[0].options.backgroundColor).toBe('green');
       expect(meta.data[1].options.backgroundColor).toBe('green');
 
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      Chart.animator._update(Date.now() + 1100);
       expect(meta.data[0].options.backgroundColor).toBe('green');
       expect(meta.data[1].options.backgroundColor).toBe('green');
       chart.destroy();
