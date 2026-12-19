@@ -167,10 +167,24 @@ function cleanDecimatedDataset(dataset) {
   }
 }
 
-function cleanDecimatedData(chart) {
-  chart.data.datasets.forEach((dataset) => {
-    cleanDecimatedDataset(dataset);
-  });
+// A removed dataset still needs its original data back, even if the chart is
+// destroyed before the next update.
+const decimatedDatasets = new WeakMap();
+
+function updateDecimatedDatasets(chart, current) {
+  const previous = decimatedDatasets.get(chart);
+  if (previous) {
+    for (const dataset of previous) {
+      if (!current || !current.has(dataset)) {
+        cleanDecimatedDataset(dataset);
+      }
+    }
+  }
+  if (current && current.size) {
+    decimatedDatasets.set(chart, current);
+  } else {
+    decimatedDatasets.delete(chart);
+  }
 }
 
 function getStartAndCountOfVisiblePointsSimplified(meta, points) {
@@ -204,13 +218,13 @@ export default {
 
   beforeElementsUpdate: (chart, args, options) => {
     if (!options.enabled) {
-      // The decimation plugin may have been previously enabled. Need to remove old `dataset._data` handlers
-      cleanDecimatedData(chart);
+      updateDecimatedDatasets(chart);
       return;
     }
 
     // Assume the entire chart is available to show a few more points than needed
     const availableWidth = chart.width;
+    const current = new Set();
 
     chart.data.datasets.forEach((dataset, datasetIndex) => {
       const {_data, indexAxis} = dataset;
@@ -245,8 +259,6 @@ export default {
       let {start, count} = getStartAndCountOfVisiblePointsSimplified(meta, data);
       const threshold = options.threshold || 4 * availableWidth;
       if (count <= threshold) {
-        // No decimation is required until we are above this threshold
-        cleanDecimatedDataset(dataset);
         return;
       }
 
@@ -282,10 +294,12 @@ export default {
       }
 
       dataset._decimated = decimated;
+      current.add(dataset);
     });
+    updateDecimatedDatasets(chart, current);
   },
 
   stop(chart) {
-    cleanDecimatedData(chart);
+    updateDecimatedDatasets(chart);
   }
 };

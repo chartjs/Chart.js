@@ -297,5 +297,54 @@ describe('Plugin.decimation', function() {
       expect(dataset._data).toBeUndefined();
       expect(dataset._decimated).toBeUndefined();
     });
+
+    it('should restore a removed dataset and keep the remaining one decimated', function() {
+      const removed = {data: originalData};
+      const remaining = {data: originalData.slice()};
+      const config = decimatedConfig(removed);
+      config.data.datasets.push(remaining);
+      const chart = window.acquireChart(config);
+
+      expect(removed.data.length).toBe(5);
+      chart.data.datasets.shift();
+      chart.update();
+
+      expect(removed.data).toBe(originalData);
+      expect(remaining.data.length).toBe(5);
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should restore a dataset removed just before destroy', function() {
+      const dataset = {data: originalData};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+
+      chart.data.datasets.pop();
+      chart.destroy();
+
+      expect(dataset.data).toBe(originalData);
+    });
+
+    it('should restore all points when the dataset no longer qualifies for decimation', function() {
+      const dataset = {data: originalData};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+
+      chart.options.parsing = true;
+      chart.update();
+
+      expect(dataset.data).toBe(originalData);
+      expect(chart.getDatasetMeta(0).data.length).toBe(originalData.length);
+    });
+
+    it('should restore replacement data below the threshold', function() {
+      const dataset = {data: originalData};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const replacement = originalData.slice(0, 3);
+
+      dataset.data = replacement;
+      chart.update();
+
+      expect(dataset.data).toBe(replacement);
+      expect(chart.getDatasetMeta(0).data.length).toBe(3);
+    });
   });
 });
