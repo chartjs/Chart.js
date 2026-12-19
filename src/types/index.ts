@@ -140,7 +140,7 @@ export interface BarControllerDatasetOptions
 
   /**
    * Point style for the legend
-   * @default 'circle;
+   * @default 'circle'
    */
   pointStyle: PointStyle;
 
@@ -2071,7 +2071,7 @@ export interface PointOptions extends CommonElementOptions {
   hitRadius: number;
   /**
    * Point style
-   * @default 'circle;
+   * @default 'circle'
    */
   pointStyle: PointStyle;
   /**
@@ -3119,7 +3119,7 @@ export interface GridLineOptions {
    */
   offset: boolean;
   /**
-   * @default 0
+   * @default -1
    */
   z: number;
 }
@@ -3219,7 +3219,7 @@ export type CartesianTickOptions = TickOptions & {
 
   /**
    * Should the defined `min` and `max` values be presented as ticks even if they are not "nice".
-   * @default: true
+   * @default true
    */
   includeBounds: boolean;
 
@@ -3370,7 +3370,7 @@ export type LinearScaleOptions = CartesianScaleOptions & {
 
   /**
    *  if true, scale will include 0 if it is not already included.
-   * @default true
+   * @default false
    */
   beginAtZero: boolean;
   /**
