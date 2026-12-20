@@ -1862,3 +1862,76 @@ describe('Chart.DatasetController', function() {
     });
   });
 });
+
+describe('Chart.DatasetController update("none") during an animation', function() {
+  const later = (ms) => Chart.animator._update(Date.now() + ms);
+  const snapshot = (elements) => elements.map(({x, y, base, startAngle, endAngle}) => ({x, y, base, startAngle, endAngle}));
+  const create = (type, datasets, options) => acquireChart({
+    type,
+    data: {labels: ['a', 'b', 'c'], datasets},
+    options: Object.assign({responsive: false, animation: {duration: 800}}, options),
+  });
+
+  for (const type of ['line', 'bar', 'scatter', 'doughnut']) {
+    it('keeps the new element values in a ' + type + ' chart', function() {
+      const data = (values) => type === 'scatter' ? values.map((y, x) => ({x, y})) : values;
+      const chart = create(type, [{data: data([10, 20, 30])}]);
+      const meta = chart.getDatasetMeta(0);
+      later(2000);
+      chart.data.datasets[0].data = data([30, 10, 20]);
+      chart.update();
+      later(200);
+
+      chart.data.labels = ['x', 'y', 'z'];
+      chart.data.datasets[0].data = data([5, 5, 25]);
+      chart.update('none');
+      const expected = snapshot(meta.data);
+      later(100);
+      expect(snapshot(meta.data)).toEqual(expected);
+      later(2000);
+      expect(snapshot(meta.data)).toEqual(expected);
+    });
+  }
+
+  it('keeps the new values of the dataset element', function() {
+    const chart = create('line', [{data: [10, 20, 30], borderColor: 'blue'}]);
+    const line = chart.getDatasetMeta(0).dataset;
+    later(2000);
+    chart.data.datasets[0].borderColor = 'red';
+    chart.update();
+    later(200);
+
+    chart.data.datasets[0].borderColor = 'green';
+    chart.update('none');
+    later(2000);
+    expect(line.options.borderColor).toBe('green');
+  });
+
+  it('keeps animating the datasets that are not updated with "none"', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}, {data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets.forEach((dataset) => (dataset.data = [30, 10, 20]));
+    chart.update();
+    later(200);
+    const bar = chart.getDatasetMeta(1).data[0];
+    const midway = bar.y;
+
+    chart.update((context) => context.datasetIndex === 0 ? 'none' : 'default');
+    later(2000);
+    expect(bar.y).not.toBe(midway);
+    expect(bar.y).toBeCloseTo(chart.scales.y.getPixelForValue(30), 0);
+  });
+
+  it('draws the new values', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets[0].data = [30, 10, 20];
+    chart.update();
+    later(200);
+    const draw = vi.spyOn(chart, 'draw');
+
+    chart.update('none');
+    later(100);
+    expect(draw).toHaveBeenCalled();
+  });
+});

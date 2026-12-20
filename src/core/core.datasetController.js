@@ -1,3 +1,4 @@
+import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
 import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
@@ -727,6 +728,12 @@ export default class DatasetController {
 	 */
   _update(mode) {
     const meta = this._cachedMeta;
+    if (mode === 'none' && animator.has(this.chart)) {
+      meta.data.forEach(cancelAnimations);
+      if (meta.dataset) {
+        cancelAnimations(meta.dataset);
+      }
+    }
     this.update(mode || 'default');
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
