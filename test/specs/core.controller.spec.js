@@ -2926,6 +2926,40 @@ describe('Chart', function() {
   });
 
   describe('active elements', function() {
+    // https://github.com/chartjs/Chart.js/issues/11979
+    it('should not restore a stale hover style after a direct update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{
+            data: [1, 2],
+            pointRadius: 3,
+            pointHoverRadius: 8,
+            pointBackgroundColor: 'blue',
+            pointBorderColor: 'blue',
+            pointHoverBackgroundColor: 'red',
+            pointHoverBorderColor: 'red'
+          }]
+        },
+        options: {animation: {duration: 400}}
+      });
+      chart.stop();
+      const [point, other] = chart.getDatasetMeta(0).data;
+
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      chart.update('none');
+      chart.setActiveElements([]);
+
+      // Finish both hover transitions and let the shared options callbacks run.
+      Chart.animator._update(Date.now() + 1000);
+      await new Promise(requestAnimationFrame);
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+      expect(point.options).toBe(other.options);
+    });
+
     it('should set the active elements', function() {
       var chart = acquireChart({
         type: 'pie',
