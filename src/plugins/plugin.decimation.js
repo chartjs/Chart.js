@@ -9,7 +9,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
    *
    * The original implementation is MIT licensed.
    */
-  const samples = options.samples || availableWidth;
+  // A fractional chart width still produces a whole number of samples.
+  const samples = Math.ceil(options.samples || availableWidth);
   // There are less points than the threshold, returning the whole array
   if (samples >= count) {
     return data.slice(start, start + count);
@@ -20,6 +21,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   // Divide after multiplying so an integer boundary doesn't round down
   // to the previous point, e.g. 11 * (98 / 11) is just below 98.
   const bucketStart = index => start + 1 + Math.floor(index * (count - 2) / (samples - 2));
+  let rangeOffs = bucketStart(0);
+  let avgRangeStart = bucketStart(1);
   let sampledIndex = 0;
   const endIndex = start + count - 1;
   // Starting from offset
@@ -33,7 +36,6 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     let avgY = 0;
     let j;
 
-    const avgRangeStart = bucketStart(i + 1);
     const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
     const avgRangeLength = avgRangeEnd - avgRangeStart;
 
@@ -45,8 +47,6 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     avgX /= avgRangeLength;
     avgY /= avgRangeLength;
 
-    const rangeOffs = bucketStart(i);
-    const rangeTo = Math.min(avgRangeStart, endIndex + 1);
     const {x: pointAx, y: pointAy} = data[a];
 
     // Note that this is changed from the original algorithm which initializes these
@@ -56,7 +56,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     // initializing with a negative number is the correct solution.
     maxArea = area = -1;
 
-    for (j = rangeOffs; j < rangeTo; j++) {
+    for (j = rangeOffs; j < avgRangeStart; j++) {
       area = 0.5 * Math.abs(
         (pointAx - avgX) * (data[j].y - pointAy) -
         (pointAx - data[j].x) * (avgY - pointAy)
@@ -71,6 +71,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
 
     decimated[sampledIndex++] = maxAreaPoint;
     a = nextA;
+    rangeOffs = avgRangeStart;
+    avgRangeStart = avgRangeEnd;
   }
 
   // Include the last point

@@ -178,13 +178,13 @@ describe('Plugin.decimation', function() {
       expect(chart.data.datasets[0].data[4].x).toBe(originalData[6].x);
     });
 
-    function getSamples(data, samples) {
+    function getSamples(data, samples, min) {
       const chart = window.acquireChart({
         type: 'line',
         data: {datasets: [{data}]},
         options: {
           parsing: false,
-          scales: {x: {type: 'linear'}},
+          scales: {x: {type: 'linear', min}},
           plugins: {
             decimation: {
               enabled: true,
@@ -205,6 +205,32 @@ describe('Plugin.decimation', function() {
 
       expect(points.length).toBe(13);
       expect(points.slice(-2)).toEqual([data[98], data[99]]);
+    });
+
+    it('should keep a spike in the last bucket with fractional samples', function() {
+      const data = Array.from({length: 3500}, (_, x) => ({x, y: x === 3495 ? 10 : 0}));
+      const points = getSamples(data, 600.8);
+
+      expect(points.length).toBe(601);
+      expect(points.slice(-2)).toEqual([data[3495], data[3499]]);
+    });
+
+    it('should round fractional bucket boundaries down', function() {
+      const data = Array.from({length: 100}, (_, x) => ({x, y: 0}));
+      data[8].y = 10;
+      data[9].y = -10;
+
+      const points = getSamples(data, 13);
+      expect(points.slice(1, 3)).toEqual([data[8], data[9]]);
+    });
+
+    it('should start the buckets at the visible range', function() {
+      const data = Array.from({length: 100}, (_, x) => ({x, y: 0}));
+      const points = getSamples(data, 13, 10);
+
+      expect(points.length).toBe(13);
+      // The visible range includes the point just before the minimum.
+      expect(points.every(point => point.x >= 9)).toBe(true);
     });
 
     it('should keep peaks on opposite sides of an interior bucket boundary', function() {
