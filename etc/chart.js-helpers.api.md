@@ -1336,6 +1336,8 @@ class DatasetController<TType extends ChartType = ChartType, TElement extends El
     // (undocumented)
     initialize(): void;
     // (undocumented)
+    protected _isDataVisibleForValueScale(index: number): boolean;
+    // (undocumented)
     linkScales(): void;
     // (undocumented)
     parse(start: number, count: number): void;
@@ -1445,6 +1447,7 @@ class DatasetController_2 {
     // (undocumented)
     initialize(): void;
     protected _isDataVisible(index: number): boolean;
+    protected _isDataVisibleForValueScale(index: number): boolean;
     // (undocumented)
     linkScales(): void;
     // (undocumented)
