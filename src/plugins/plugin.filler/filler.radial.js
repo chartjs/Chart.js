@@ -226,8 +226,8 @@ export function radialGeometry(scale, area, base) {
   const center = {x: scale.xCenter, y: scale.yCenter, seam, sin: Math.sin(seam), cos: Math.cos(seam)};
   const radius = scale.getDistanceFromCenterForValue(base);
   // The radial scale leaves hidden labels out of the angular spacing.
-  const visibleSpokes = scale._pointLabels?.length ?? scale.getLabels().length;
-  const spokes = scale.options.grid.circular ? 0 : (visibleSpokes || 1);
+  const visibleLabels = scale._pointLabels || scale.getLabels();
+  const spokes = scale.options.grid.circular ? 0 : (visibleLabels.length || 1);
   const shape = radius && spokes ? polygonBaseline(center, spokes, radius) : null;
   const outside = Math.hypot(
     Math.max(Math.abs(area.left - center.x), Math.abs(area.right - center.x)),
