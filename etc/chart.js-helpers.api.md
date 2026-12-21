@@ -3991,7 +3991,25 @@ export function unlistenArrayEvents<T>(array: T[], listener: ArrayListener<T>): 
 export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y'): void;
 
 // @public (undocumented)
-type UpdateMode = keyof UpdateModeRegistry;
+type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
+
+// @public @deprecated (undocumented)
+enum UpdateModeEnum {
+    // (undocumented)
+    active = "active",
+    // (undocumented)
+    default = "default",
+    // (undocumented)
+    hide = "hide",
+    // (undocumented)
+    none = "none",
+    // (undocumented)
+    reset = "reset",
+    // (undocumented)
+    resize = "resize",
+    // (undocumented)
+    show = "show"
+}
 
 // @public (undocumented)
 interface UpdateModeRegistry {
