@@ -1,4 +1,4 @@
-import {DoughnutController, PolarAreaController} from '../index.js';
+import {DoughnutController, PolarAreaController, defaults} from '../index.js';
 import type {Chart, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
@@ -39,14 +39,15 @@ function colorizeDefaultDataset(dataset: ChartDataset, i: number) {
   return ++i;
 }
 
+// Use the array map for arc colors. A typed array's own map coerces color strings to numbers.
 function colorizeDoughnutDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = dataset.data.map(() => getBorderColor(i++));
+  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBorderColor(i++));
 
   return i;
 }
 
 function colorizePolarAreaDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = dataset.data.map(() => getBackgroundColor(i++));
+  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBackgroundColor(i++));
 
   return i;
 }
@@ -87,6 +88,10 @@ function containsColorsDefinition(
   return descriptor && (descriptor.borderColor || descriptor.backgroundColor);
 }
 
+function containsDefaultColorsDefenitions() {
+  return defaults.borderColor !== 'rgba(0,0,0,0.1)' || defaults.backgroundColor !== 'rgba(0,0,0,0.1)';
+}
+
 export default {
   id: 'colors',
 
@@ -106,7 +111,13 @@ export default {
     } = chart.config;
     const {elements} = chartOptions;
 
-    if (!options.forceOverride && (containsColorsDefinitions(datasets) || containsColorsDefinition(chartOptions) || (elements && containsColorsDefinitions(elements)))) {
+    const containsColorDefenition = (
+      containsColorsDefinitions(datasets) ||
+      containsColorsDefinition(chartOptions) ||
+      (elements && containsColorsDefinitions(elements)) ||
+      containsDefaultColorsDefenitions());
+
+    if (!options.forceOverride && containsColorDefenition) {
       return;
     }
 

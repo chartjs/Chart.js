@@ -1,15 +1,7 @@
 import type {ChartArea, Scale} from '../types/index.js';
-import type Chart from '../core/core.controller.js';
-import type {ChartEvent} from '../types.js';
+import type PrivateChart from '../core/core.controller.js';
+import type {Chart, ChartEvent} from '../types.js';
 import {INFINITY} from './helpers.math.js';
-
-/**
- * Note: typedefs are auto-exported, so use a made-up `dom` namespace where
- * necessary to avoid duplicates with `export * from './helpers`; see
- * https://github.com/microsoft/TypeScript/issues/46011
- * @typedef { import('../core/core.controller.js').default } dom.Chart
- * @typedef { import('../../types').ChartEvent } ChartEvent
- */
 
 /**
  * @private
@@ -37,7 +29,7 @@ export function _getParentNode(domNode: HTMLCanvasElement): HTMLCanvasElement {
 function parseMaxStyle(styleValue: string | number, node: HTMLElement, parentProperty: string) {
   let valueInPixels: number;
   if (typeof styleValue === 'string') {
-    valueInPixels = parseInt(styleValue, 10);
+    valueInPixels = parseFloat(styleValue);
 
     if (styleValue.indexOf('%') !== -1) {
       // percentage * size in dimension
@@ -50,11 +42,17 @@ function parseMaxStyle(styleValue: string | number, node: HTMLElement, parentPro
   return valueInPixels;
 }
 
-const getComputedStyle = (element: HTMLElement): CSSStyleDeclaration =>
-  element.ownerDocument.defaultView.getComputedStyle(element, null);
+// A canvas in a detached document or in a removed iframe has no window, so no style applies to it.
+const noStyle = {} as CSSStyleDeclaration;
+
+const getComputedStyle = (element: HTMLElement): CSSStyleDeclaration => {
+  const view = element.ownerDocument.defaultView;
+  return view ? view.getComputedStyle(element, null) : noStyle;
+};
 
 export function getStyle(el: HTMLElement, property: string): string {
-  return getComputedStyle(el).getPropertyValue(property);
+  const style = getComputedStyle(el);
+  return style === noStyle ? '' : style.getPropertyValue(property);
 }
 
 const positions = ['top', 'right', 'bottom', 'left'];
@@ -112,7 +110,7 @@ function getCanvasPosition(
 
 export function getRelativePosition(
   event: Event | ChartEvent | TouchEvent | MouseEvent,
-  chart: Chart
+  chart: Chart | PrivateChart
 ): { x: number; y: number } {
   if ('native' in event) {
     return event;
@@ -142,7 +140,7 @@ function getContainerSize(canvas: HTMLCanvasElement, width: number, height: numb
   let maxWidth: number, maxHeight: number;
 
   if (width === undefined || height === undefined) {
-    const container = _getParentNode(canvas);
+    const container = canvas && _getParentNode(canvas);
     if (!container) {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
@@ -166,6 +164,29 @@ function getContainerSize(canvas: HTMLCanvasElement, width: number, height: numb
 }
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Measures the content height the container has when the canvas is `height` pixels high.
+ * A container that takes its height from its content grows with the canvas, one with a
+ * height of its own does not. The canvas is restored before returning, and because it is
+ * only made higher, the document never gets shorter while measuring.
+ */
+function getContainerHeightFor(canvas: HTMLCanvasElement, height: number): number | undefined {
+  const container = _getParentNode(canvas);
+  const canvasStyle = canvas.style;
+  if (!container || !canvasStyle) {
+    return undefined;
+  }
+  const previousHeight = canvasStyle.height;
+  canvasStyle.height = `${height}px`;
+  const style = getComputedStyle(container);
+  let containerHeight = parseFloat(style.height);
+  if (style.boxSizing === 'border-box') {
+    containerHeight -= getPositionedStyle(style, 'padding').height + getPositionedStyle(style, 'border', 'width').height;
+  }
+  canvasStyle.height = previousHeight;
+  return isNaN(containerHeight) ? undefined : containerHeight;
+}
 
 // eslint-disable-next-line complexity
 export function getMaximumSize(
@@ -200,8 +221,18 @@ export function getMaximumSize(
   const maintainHeight = bbWidth !== undefined || bbHeight !== undefined;
 
   if (maintainHeight && aspectRatio && containerSize.height && height > containerSize.height) {
-    height = containerSize.height;
-    width = round1(Math.floor(height * aspectRatio));
+    // The container is lower than the chart would be. That only limits the chart when the
+    // container does not grow with the canvas: the height of a container sized by its
+    // content is the previous height of the canvas, which would keep the chart from ever
+    // growing back (https://github.com/chartjs/Chart.js/issues/11005).
+    const available = getContainerHeightFor(canvas, height);
+    if (available === undefined) {
+      height = containerSize.height;
+      width = round1(Math.floor(height * aspectRatio));
+    } else if (available < height - 0.5) {
+      height = round1(available);
+      width = round1(Math.floor(height * aspectRatio));
+    }
   }
 
   return {width, height};
@@ -214,16 +245,16 @@ export function getMaximumSize(
  * @returns True if the canvas context size or transformation has changed.
  */
 export function retinaScale(
-  chart: Chart,
+  chart: Chart | PrivateChart,
   forceRatio: number,
   forceStyle?: boolean
 ): boolean | void {
   const pixelRatio = forceRatio || 1;
-  const deviceHeight = Math.floor(chart.height * pixelRatio);
-  const deviceWidth = Math.floor(chart.width * pixelRatio);
+  const deviceHeight = round1(chart.height * pixelRatio);
+  const deviceWidth = round1(chart.width * pixelRatio);
 
-  chart.height = Math.floor(chart.height);
-  chart.width = Math.floor(chart.width);
+  (chart as PrivateChart).height = round1(chart.height);
+  (chart as PrivateChart).width = round1(chart.width);
 
   const canvas = chart.canvas;
 
@@ -235,12 +266,14 @@ export function retinaScale(
     canvas.style.width = `${chart.width}px`;
   }
 
+  const canvasHeight = Math.floor(deviceHeight);
+  const canvasWidth = Math.floor(deviceWidth);
   if (chart.currentDevicePixelRatio !== pixelRatio
-      || canvas.height !== deviceHeight
-      || canvas.width !== deviceWidth) {
-    chart.currentDevicePixelRatio = pixelRatio;
-    canvas.height = deviceHeight;
-    canvas.width = deviceWidth;
+      || canvas.height !== canvasHeight
+      || canvas.width !== canvasWidth) {
+    (chart as PrivateChart).currentDevicePixelRatio = pixelRatio;
+    canvas.height = canvasHeight;
+    canvas.width = canvasWidth;
     chart.ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     return true;
   }
