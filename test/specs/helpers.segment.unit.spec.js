@@ -1,4 +1,4 @@
-const {_boundSegment} = Chart.helpers;
+const {_boundSegment, _computeSegments} = Chart.helpers;
 
 describe('helpers.segments', function() {
   describe('_boundSegment', function() {
@@ -72,6 +72,57 @@ describe('helpers.segments', function() {
       expect(_boundSegment({start: 0, end: 6, loop: false}, repeatedPoints, {property: 'x', start: 2, end: 2.1})).toEqual([{start: 2, end: 4, loop: false, style: undefined}]);
       expect(_boundSegment({start: 0, end: 6, loop: false}, repeatedPoints, {property: 'x', start: 2, end: 3.1})).toEqual([{start: 2, end: 6, loop: false, style: undefined}]);
       expect(_boundSegment({start: 0, end: 6, loop: false}, repeatedPoints, {property: 'x', start: 0, end: 8})).toEqual([{start: 0, end: 6, loop: false, style: undefined}]);
+    });
+  });
+
+  describe('style resolution on a loop', function() {
+    function styledLoop(color, {skipped = [], spanGaps = false} = {}) {
+      const pairs = [];
+      const line = {
+        points: Array.from({length: 6}, (_, i) => ({skip: skipped.includes(i)})),
+        options: {backgroundColor: 'black', spanGaps},
+        _loop: true,
+        _fullLoop: true,
+        _chart: {getContext: () => ({})},
+      };
+      const segments = _computeSegments(line, {
+        setContext(ctx) {
+          pairs.push([ctx.p0DataIndex, ctx.p1DataIndex]);
+          return {backgroundColor: color(ctx)};
+        },
+      }).map(({start, end, loop, style}) => [start, end, loop, style.backgroundColor]);
+
+      return {pairs, segments};
+    }
+
+    it('evaluates the closing edge and leaves only a whole loop closed', function() {
+      const split = styledLoop(({p0DataIndex}) => p0DataIndex < 3 ? 'red' : 'blue');
+      expect(split.pairs).toContainEqual([5, 0]);
+      expect(split.segments).toEqual([[0, 3, false, 'red'], [3, 0, false, 'blue']]);
+      expect(styledLoop(() => 'blue').segments).toEqual([[0, 5, true, 'blue']]);
+    });
+
+    it('joins matching styles across the seam', function() {
+      const {segments} = styledLoop(({p0DataIndex}) => p0DataIndex < 2 || p0DataIndex === 5 ? 'red' : 'blue');
+      expect(segments).toEqual([[5, 2, false, 'red'], [2, 5, false, 'blue']]);
+    });
+
+    it('styles an open segment that wraps past the last point', function() {
+      const {segments, pairs} = styledLoop(() => 'blue', {skipped: [2]});
+      expect(pairs).toEqual([[3, 4], [4, 5], [5, 0], [0, 1]]);
+      expect(segments).toEqual([[3, 1, false, 'blue']]);
+    });
+
+    it('styles a loop that spans a gap at the closing edge', function() {
+      const {segments} = styledLoop(({p0, p1}) => p0.skip || p1.skip ? 'red' : 'blue',
+        {skipped: [0, 5], spanGaps: true});
+      expect(segments).toEqual([[1, 4, false, 'blue'], [4, 1, false, 'red']]);
+    });
+
+    it('has no style runs when all points are skipped', function() {
+      expect(styledLoop(() => 'blue', {skipped: [0, 1, 2, 3, 4, 5], spanGaps: true})).toEqual({
+        pairs: [], segments: [],
+      });
     });
   });
 });
