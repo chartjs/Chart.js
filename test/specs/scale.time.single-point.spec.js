@@ -310,7 +310,6 @@ describe('Time scale single point tests', function() {
     expect(pixel).toBeLessThan(scale.right);
   });
 
-
   it('should keep a ticks range when a timeseries min excludes the only point', function() {
     var timestamp = moment.utc('2023-01-15T00:00:00').valueOf();
     var chart = window.acquireChart({
@@ -339,7 +338,7 @@ describe('Time scale single point tests', function() {
     expect(scale.max).toBe(timestamp + 1001);
     expect(scale.ticks.map(function(tick) {
       return tick.value;
-    })).toEqual([timestamp + 1001]);
+    })).toEqual([timestamp + 1000]);
   });
 
   it('should keep a ticks range when a timeseries max excludes the only point', function() {
@@ -370,9 +369,8 @@ describe('Time scale single point tests', function() {
     expect(scale.max).toBe(timestamp - 1000);
     expect(scale.ticks.map(function(tick) {
       return tick.value;
-    })).toEqual([timestamp - 1001]);
+    })).toEqual([timestamp - 1000]);
   });
-
 
   it('should render a timeseries point at the epoch with explicit zero bounds', function() {
     var chart = window.acquireChart({
@@ -439,5 +437,166 @@ describe('Time scale single point tests', function() {
       timestamp,
       timestamp + 2 * day
     ]);
+  });
+
+  describe('with bounds next to the only timestamp', function() {
+    var timestamp = Date.UTC(2023, 0, 15);
+
+    function createScale(options) {
+      return window.acquireChart({
+        type: 'line',
+        data: {
+          labels: [timestamp],
+          datasets: [{data: [4]}]
+        },
+        options: {
+          scales: {
+            x: options
+          }
+        }
+      }).scales.x;
+    }
+
+    function getOffsets(scale) {
+      return scale.ticks.map(function(tick) {
+        return tick.value - timestamp;
+      });
+    }
+
+    ['time', 'timeseries'].forEach(function(type) {
+      [1, 2].forEach(function(distance) {
+        it('should not show a ' + type + ' label ' + distance + 'ms above max', function() {
+          var scale = createScale({
+            type: type,
+            bounds: 'ticks',
+            max: timestamp - distance,
+            ticks: {source: 'labels', autoSkip: false}
+          });
+
+          expect(getOffsets(scale)).toEqual([]);
+          expect(scale.max).toBe(timestamp - distance);
+          expect(scale.min).toBeLessThan(scale.max);
+          expect(scale.getPixelForValue(scale.max)).toBeCloseToPixel(scale.right);
+          expect(scale.getPixelForValue(timestamp)).toBeGreaterThan(scale.right);
+        });
+
+        it('should not show a ' + type + ' label ' + distance + 'ms below min', function() {
+          var scale = createScale({
+            type: type,
+            bounds: 'ticks',
+            min: timestamp + distance,
+            ticks: {source: 'labels', autoSkip: false}
+          });
+
+          expect(getOffsets(scale)).toEqual([]);
+          expect(scale.min).toBe(timestamp + distance);
+          expect(scale.max).toBeGreaterThan(scale.min);
+          expect(scale.getPixelForValue(scale.min)).toBeCloseToPixel(scale.left);
+          expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
+        });
+      });
+    });
+
+    ['time', 'timeseries'].forEach(function(type) {
+      it('should not move a ' + type + ' min that equals the only tick', function() {
+        var scale = createScale({
+          type: type,
+          bounds: 'ticks',
+          min: timestamp,
+          ticks: {source: 'data', autoSkip: false}
+        });
+
+        expect(getOffsets(scale)).toEqual([0]);
+        expect(scale.min).toBe(timestamp);
+        expect(scale.getPixelForValue(timestamp)).toBeCloseToPixel(scale.left);
+      });
+
+      it('should not move a ' + type + ' max that equals the only tick', function() {
+        var scale = createScale({
+          type: type,
+          bounds: 'ticks',
+          max: timestamp,
+          ticks: {source: 'data', autoSkip: false}
+        });
+
+        expect(getOffsets(scale)).toEqual([0]);
+        expect(scale.max).toBe(timestamp);
+        expect(scale.getPixelForValue(timestamp)).toBeCloseToPixel(scale.right);
+      });
+    });
+
+    it('should show one auto tick when min and max are equal', function() {
+      var scale = createScale({
+        type: 'time',
+        bounds: 'ticks',
+        min: timestamp,
+        max: timestamp,
+        time: {unit: 'millisecond'},
+        ticks: {source: 'auto', autoSkip: false}
+      });
+
+      expect(getOffsets(scale)).toEqual([0]);
+      expect(isFinite(scale.getPixelForValue(timestamp))).toBe(true);
+    });
+
+    it('should show ticks at min and max 1ms from the timestamp', function() {
+      var scale = createScale({
+        type: 'timeseries',
+        min: timestamp - 1,
+        max: timestamp + 1,
+        ticks: {source: 'data', autoSkip: false}
+      });
+
+      expect(getOffsets(scale)).toEqual([-1, 0, 1]);
+    });
+
+    it('should show ticks at suggestedMin and suggestedMax 1ms from the timestamp', function() {
+      var scale = createScale({
+        type: 'timeseries',
+        suggestedMin: timestamp - 1,
+        suggestedMax: timestamp + 1,
+        ticks: {source: 'data', autoSkip: false}
+      });
+
+      expect(getOffsets(scale)).toEqual([-1, 0, 1]);
+    });
+
+    it('should show ticks at limits that afterDataLimits moves 1ms from the timestamp', function() {
+      var scale = createScale({
+        type: 'timeseries',
+        min: timestamp - 2,
+        max: timestamp + 2,
+        ticks: {source: 'data', autoSkip: false},
+        afterDataLimits: function(axis) {
+          axis.min = timestamp - 1;
+          axis.max = timestamp + 1;
+        }
+      });
+
+      expect(getOffsets(scale)).toEqual([-1, 0, 1]);
+    });
+
+    it('should only show the limit that afterDataLimits changes', function() {
+      var scale = createScale({
+        type: 'timeseries',
+        ticks: {source: 'data', autoSkip: false},
+        afterDataLimits: function(axis) {
+          axis.max = timestamp + 5;
+        }
+      });
+
+      expect(getOffsets(scale)).toEqual([0, 5]);
+    });
+
+    it('should show one tick at equal bounds that are not a timestamp', function() {
+      var scale = createScale({
+        type: 'timeseries',
+        min: timestamp + 10,
+        max: timestamp + 10,
+        ticks: {source: 'data', autoSkip: false}
+      });
+
+      expect(getOffsets(scale)).toEqual([10]);
+    });
   });
 });
