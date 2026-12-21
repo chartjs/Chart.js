@@ -329,4 +329,136 @@ describe('Plugin.filler', function() {
       expect(boundaryPointCount([0, 1, 2, 3], {reverse: true})).toBe(6);
     });
   });
+
+  describe('stack fill', function() {
+    it('should fill to the stepped line below', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [0, 10], stepped: true},
+            {data: [10, 10], stepped: true, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'},
+          ]
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 20}}
+        }
+      });
+
+      const x = Math.round(chart.scales.x.getPixelForValue(0.75));
+      const y = Math.round(chart.scales.y.getPixelForValue(2));
+      const [r, g, b, a] = chart.ctx.getImageData(x, y, 1, 1).data;
+
+      expect([r, g, b, a]).toEqual([255, 0, 0, 255]);
+    });
+
+    function stackAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: datasets[0].data.map((value, index) => String(index)),
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 25}}
+        }
+      });
+
+      return (index, value) => {
+        const x = Math.round(chart.scales.x.getPixelForValue(index));
+        const y = Math.round(chart.scales.y.getPixelForValue(value));
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+    }
+
+    [
+      {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
+      {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
+      {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
+    ].forEach(({stepped, filled, empty}) => {
+      it(`should follow the nearest line below with stepped: ${stepped}`, function() {
+        const alpha = stackAlpha([
+          {data: [0, 0]},
+          {data: [0, 10], stepped},
+          {data: [10, 10]},
+        ]);
+
+        expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
+        expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
+      });
+    });
+
+    it('should follow the straight line below a stepped line without points', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2]},
+        {data: [null, null, null], stepped: true},
+        {data: [5, 5, 5]},
+      ]);
+
+      expect(alpha(0.5, 9)).toBe(255);
+      expect(alpha(0.5, 5)).toBe(0);
+    });
+
+    it('should follow the straight line below a gap in a stepped line', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2, 12, 2]},
+        {data: [3, 3, null, 3, 3], stepped: true},
+        {data: [5, 5, 5, 5, 5]},
+      ]);
+
+      expect(alpha(1.5, 9)).toBe(255);
+      expect(alpha(1.5, 5)).toBe(0);
+    });
+
+    function linearAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            x: {type: 'linear', display: false, min: 0, max: 2},
+            y: {display: false, min: 0, max: 25}
+          }
+        }
+      });
+
+      return (x, y) => chart.ctx.getImageData(
+        Math.round(chart.scales.x.getPixelForValue(x)),
+        Math.round(chart.scales.y.getPixelForValue(y)), 1, 1).data[3];
+    }
+
+    it('should not move the step of a stepped line on a different x grid', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 2, y: 10}], stepped: 'middle'},
+        {data: [{x: 0, y: 20}, {x: 0.5, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(1.1, 3)).toBe(0);
+    });
+
+    it('should not move the step of a stepped line spanning a gap', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 1, y: null}, {x: 2, y: 10}], stepped: 'middle', spanGaps: true},
+        {data: [{x: 0, y: 20}, {x: 1, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(0.6, 8)).toBe(255);
+    });
+  });
 });
