@@ -1885,6 +1885,9 @@ describe('Chart.DatasetController update("none") during an animation', function(
       chart.data.labels = ['x', 'y', 'z'];
       chart.data.datasets[0].data = data([5, 5, 25]);
       chart.update('none');
+      if (type !== 'doughnut') {
+        expect(meta.data[0].y).toBeCloseTo(chart.scales.y.getPixelForValue(5), 6);
+      }
       const expected = snapshot(meta.data);
       later(100);
       expect(snapshot(meta.data)).toEqual(expected);
