@@ -2060,6 +2060,29 @@ describe('Chart.controllers.bar', function() {
     expect(data[1].base - minBarLength + halfBaseLine).toEqual(data[1].x);
   });
 
+  ['x', 'y'].forEach(function(indexAxis) {
+    it.each([10, 12])(`should preserve minBarLength with a %i px grid line on indexAxis ${indexAxis}`, (lineWidth) => {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [0, 5], barThickness: 10, minBarLength: 5}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth, color: 'transparent'}}}
+        }
+      });
+
+      const meta = chart.getDatasetMeta(0);
+      const bar = meta.data[0];
+      expect(bar.base).toBe(meta.vScale.getPixelForValue(0));
+      expect(bar[valueAxis] - bar.base).toBe(indexAxis === 'x' ? -5 : 5);
+    });
+  });
+
   it('should respect the data visibility settings', function() {
     var chart = window.acquireChart({
       type: 'bar',

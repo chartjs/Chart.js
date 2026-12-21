@@ -765,8 +765,11 @@ export default class BarController extends DatasetController {
 
     if (base === vScale.getPixelForValue(actualBase)) {
       const halfGrid = sign(size) * vScale.getLineWidthForValue(actualBase) / 2;
-      base += halfGrid;
-      size -= halfGrid;
+      // Don't let the grid offset collapse or reverse a short bar.
+      if (Math.abs(halfGrid) < Math.abs(size)) {
+        base += halfGrid;
+        size -= halfGrid;
+      }
     }
 
     return {
