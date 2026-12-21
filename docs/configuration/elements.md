@@ -36,7 +36,7 @@ To vary the radius by point, set `options.elements.point.radius` to `[2, 7]` to 
 
 #### Types
 
-The `pointStyle` argument accepts the following type of inputs: `string`, `Image` and `HTMLCanvasElement`
+The `pointStyle` option accepts a supported string, an `HTMLImageElement`, an `HTMLCanvasElement`, or the boolean `false`.
 
 #### Info
 When a string is provided, the following values are supported:
@@ -51,7 +51,8 @@ When a string is provided, the following values are supported:
 - `'rectRot'`
 - `'star'`
 - `'triangle'`
-- `false`
+
+Set `pointStyle` to `false` to hide the point.
 
 If the value is an image or a canvas element, that image or canvas element is drawn on the canvas using [drawImage](https://developer.mozilla.org/en/docs/Web/API/CanvasRenderingContext2D/drawImage).
 
@@ -74,6 +75,7 @@ Namespace: `options.elements.line`, global line options: `Chart.defaults.element
 | `capBezierPoints` | `boolean` | `true` | `true` to keep Bézier control inside the chart, `false` for no restriction.
 | `cubicInterpolationMode` | `string` | `'default'` |  Interpolation mode to apply. [See more...](/charts/line.md#cubicinterpolationmode)
 | `fill` | `boolean`\|`string` | `false` | How to fill the area under the line. See [area charts](/charts/area.md#filling-modes).
+| `spanGaps` | `boolean` | `false` | Whether to connect the line across missing data. Set [dataset `spanGaps`](../charts/line.md#line-styling) to a number to limit the maximum gap length. |
 | `stepped` | `boolean` | `false` | `true` to show the line as a stepped line (`tension` will be ignored).
 
 ## Bar Configuration
@@ -111,5 +113,10 @@ Namespace: `options.elements.arc`, global arc options: `Chart.defaults.elements.
 | `borderDash` | `number[]` | `[]` | Arc line dash. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setLineDash).
 | `borderDashOffset` | `number` | `0.0` | Arc line dash offset. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/lineDashOffset).
 | `borderJoinStyle` | `'round'`\|`'bevel'`\|`'miter'` | `'bevel'`\|`'round'` | Line join style. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/lineJoin). The default is `'round'` when `borderAlign` is `'inner'`
-| `borderWidth`| `number` | `2` | Arc stroke width.
+| `borderRadius` | `number`\|`object` | `0` | Arc corner radius in pixels. An [object](../charts/doughnut.md#border-radius) sets each corner separately. |
+| `borderWidth` | `number` | `2` | Arc stroke width.
 | `circular` | `boolean` | `true` | By default the Arc is curved. If `circular: false` the Arc will be flat
+| `offset` | `number` | `0` | Arc offset in pixels. |
+| `spacing` | `number` | `0` | Space between adjacent arcs in pixels. |
+| `spacingMode` | `'angular'`\|`'proportional'`\|`'parallel'` | `'angular'` | Geometry used to apply arc spacing. `'angular'` trims the arc by an angle based on its average radius, `'proportional'` scales the trim with the arc angle, and `'parallel'` trims the inner and outer edges separately for a constant separator width. |
+| `selfJoin` | `boolean` | `false` | Draw a full circular arc without a visible seam. Use with zero `borderRadius` and a `borderJoinStyle` other than `'miter'`. |
