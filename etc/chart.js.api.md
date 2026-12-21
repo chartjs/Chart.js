@@ -2915,7 +2915,7 @@ export interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 
@@ -2936,9 +2936,7 @@ interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onC
     // (undocumented)
     textDirection: 'ltr' | 'rtl';
     // (undocumented)
-    title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {
-        text: string | string[];
-    };
+    title: WithResolvedFont<PublicLegendOptions['title']>;
 }
 
 // @public (undocumented)

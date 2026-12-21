@@ -43,7 +43,7 @@ type LegendCallback<R = void> = (this: Legend, ...args: unknown[]) => R;
  */
 interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
   labels: WithResolvedFont<Omit<PublicLegendOptions['labels'], 'generateLabels'>> & {generateLabels: LegendCallback<LegendItem[]>};
-  title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {text: string | string[]};
+  title: WithResolvedFont<PublicLegendOptions['title']>;
   onClick: LegendCallback;
   onHover: LegendCallback;
   onLeave: LegendCallback;

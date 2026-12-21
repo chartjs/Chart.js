@@ -100,7 +100,7 @@ Namespace: `options.plugins.legend.title`
 | `display` | `boolean` | `false` | Is the legend title displayed.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | [`Padding`](../general/padding.md) | `0` | Padding around the title.
-| `text` | `string` | | The string title.
+| `text` | `string` \| `string[]` | | The legend title. An array renders one line per element.
 
 ## Legend Item Interface
 
