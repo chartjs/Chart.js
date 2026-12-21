@@ -3205,7 +3205,7 @@ export type CartesianTickOptions = TickOptions & {
    */
   autoSkip: boolean;
   /**
-   * Padding between the ticks on the horizontal axis when autoSkip is enabled.
+   * Padding added to tick-label size when calculating how many ticks fit with auto-skip enabled.
    * @default 3
    */
   autoSkipPadding: number;
