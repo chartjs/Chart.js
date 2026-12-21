@@ -1935,6 +1935,7 @@ interface GridLineOptions {
     // (undocumented)
     tickBorderDashOffset: Scriptable<number, ScriptableScaleContext>;
     tickColor: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    // (undocumented)
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;

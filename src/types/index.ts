@@ -1228,7 +1228,7 @@ export interface CoreScaleOptions {
   clip: boolean;
   /**
    * The weight used to sort the axis. Higher weights are further away from the chart area.
-   * @default true
+   * @default 0
    */
   weight: number;
   /**
@@ -1888,7 +1888,7 @@ export type ArcSpacingMode = 'proportional' | 'angular' | 'parallel';
 export interface ArcOptions extends CommonElementOptions {
   /**
    * If true, Arc can take up 100% of a circular graph without any visual split or cut. This option doesn't support borderRadius and borderJoinStyle miter
-   * @default true
+   * @default false
    */
   selfJoin: boolean;
 
@@ -2839,7 +2839,7 @@ export interface TooltipOptions<TType extends ChartType = ChartType> extends Cor
   backgroundColor: Scriptable<Color, ScriptableTooltipContext<TType>>;
   /**
    * Padding between the color box and the text.
-   * @default 1
+   * @default 0
    */
   boxPadding: number;
   /**
@@ -3107,7 +3107,7 @@ export interface GridLineOptions {
    */
   tickColor: ScriptableAndArray<Color, ScriptableScaleContext>;
   /**
-   * @default 10
+   * @default 8
    */
   tickLength: number;
   /**
@@ -3165,7 +3165,7 @@ export interface TickOptions {
   showLabelBackdrop: Scriptable<boolean, ScriptableScaleContext>;
   /**
    * The color of the stroke around the text.
-   * @default undefined
+   * @default ''
    */
   textStrokeColor: Scriptable<Color, ScriptableScaleContext>;
   /**
@@ -3205,8 +3205,8 @@ export type CartesianTickOptions = TickOptions & {
    */
   autoSkip: boolean;
   /**
-   * Padding between the ticks on the horizontal axis when autoSkip is enabled.
-   * @default 0
+   * Padding added to tick-label size when calculating how many ticks fit with auto-skip enabled.
+   * @default 3
    */
   autoSkipPadding: number;
 
@@ -3246,7 +3246,7 @@ export type CartesianTickOptions = TickOptions & {
   mirror: boolean;
   /**
    *   Padding between the tick label and the axis. When set on a vertical axis, this applies in the horizontal (X) direction. When set on a horizontal axis, this applies in the vertical (Y) direction.
-   * @default 0
+   * @default 3
    */
   padding: number;
   /**
