@@ -4942,7 +4942,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 type Unit = TimeUnit;
 
 // @public (undocumented)
-export type UpdateMode = keyof UpdateModeRegistry;
+export type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
 // @public @deprecated (undocumented)
 export enum UpdateModeEnum {
