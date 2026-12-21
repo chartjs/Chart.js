@@ -295,56 +295,71 @@ function doSplitByStyles(line: LineElement, segments: Segment[], points: PointEl
   const {_datasetIndex: datasetIndex, options: {spanGaps}} = line;
   const count = points.length;
   const result: Segment[] = [];
-  let prevStyle: AnyObject = baseStyle;
-  let start = segments[0].start;
-  let i = start;
+  const direction = spanGaps ? -1 : 1;
 
-  function addStyle(s: number, e: number, l: boolean, st: AnyObject) {
-    const dir = spanGaps ? -1 : 1;
-    if (s === e) {
-      return;
+  function addStyle(start: number, end: number, style: AnyObject) {
+    let first = start;
+    let last = end;
+    // A style boundary on a skipped point belongs at the next drawn edge.
+    while (first < last && points[first % count].skip) {
+      first -= direction;
     }
-    // Style can not start/end on a skipped point, adjust indices accordingly
-    s += count;
-    while (points[s % count].skip) {
-      s -= dir;
+    while (first < last && points[last % count].skip) {
+      last += direction;
     }
-    while (points[e % count].skip) {
-      e += dir;
+    if (first < last) {
+      result.push({start: first % count, end: last % count, loop: false, style});
+      return last;
     }
-    if (s % count !== e % count) {
-      result.push({start: s % count, end: e % count, loop: l, style: st});
-      prevStyle = st;
-      start = e % count;
-    }
+    return start;
   }
 
   for (const segment of segments) {
-    start = spanGaps ? start : segment.start;
-    let prev = points[start % count];
-    let style: AnyObject;
-    for (i = start + 1; i <= segment.end; i++) {
-      const pt = points[i % count];
-      style = readStyle(segmentOptions.setContext(createContext(chartContext, {
+    const first = segment.start;
+    if (points[first].skip) {
+      continue;
+    }
+    // Visit the closing edge of a loop and lift wrapped endpoints into stroke order.
+    const end = segment.loop ? first + count : segment.end + (segment.end < first ? count : 0);
+    const firstStyle = result.length;
+    let start = first;
+    let prevStyle = baseStyle;
+    for (let i = first + 1; i <= end; i++) {
+      const p0DataIndex = (i - 1) % count;
+      const p1DataIndex = i % count;
+      const style = readStyle(segmentOptions.setContext(createContext(chartContext, {
         type: 'segment',
-        p0: prev,
-        p1: pt,
-        p0DataIndex: (i - 1) % count,
-        p1DataIndex: i % count,
+        p0: points[p0DataIndex],
+        p1: points[p1DataIndex],
+        p0DataIndex,
+        p1DataIndex,
         datasetIndex
       })));
       if (styleChanged(style, prevStyle)) {
-        addStyle(start, i - 1, segment.loop, prevStyle);
+        start = addStyle(start, i - 1, prevStyle);
       }
-      prev = pt;
       prevStyle = style;
     }
-    if (start < i - 1) {
-      addStyle(start, i - 1, segment.loop, prevStyle);
+    if (segment.loop && start === first) {
+      result.push({...segment, style: prevStyle});
+    } else {
+      addStyle(start, end, prevStyle);
+      joinLoopStyles(result, firstStyle, segment);
     }
   }
 
   return result;
+}
+
+function joinLoopStyles(segments: Segment[], start: number, original: Segment) {
+  const first = segments[start];
+  const last = segments[segments.length - 1];
+  if (first && first !== last && first.start === last.end && !styleChanged(first.style, last.style)) {
+    segments[start] = first.end === last.start
+      ? {...original, style: first.style}
+      : {...first, start: last.start};
+    segments.pop();
+  }
 }
 
 function readStyle(options: AnyObject) {

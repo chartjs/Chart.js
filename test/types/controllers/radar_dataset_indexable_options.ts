@@ -8,6 +8,10 @@ const chart = new Chart('test', {
       data: [1, 2, 3],
       backgroundColor: ['red', 'green', 'blue'],
       borderColor: ['red', 'green', 'blue'],
+      segment: {
+        backgroundColor: ({p0, p1}) => (p0.parsed.r ?? 0) > (p1.parsed.r ?? 0) ? 'red' : 'green',
+        borderWidth: ({p0}) => typeof p0.raw === 'number' ? 1 : 0,
+      },
       hoverRadius: [1, 2, 3],
       pointBackgroundColor: ['red', 'green', 'blue'],
       pointBorderColor: ['red', 'green', 'blue'],

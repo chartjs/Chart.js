@@ -51,10 +51,13 @@ export default class RadarController extends DatasetController {
     const labels = meta.iScale.getLabels();
 
     // Update Line
+    line._chart = this.chart;
+    line._datasetIndex = this.index;
     line.points = points;
     // In resize mode only point locations change, so no need to set the points or options.
     if (mode !== 'resize') {
       const options = this.resolveDatasetElementOptions(mode);
+      options.segment = this.options.segment;
       if (!this.options.showLine) {
         options.borderWidth = 0;
       }
@@ -73,13 +76,15 @@ export default class RadarController extends DatasetController {
   }
 
   override updateElements(points: PointElement[], start: number, count: number, mode: UpdateMode): void {
-    const scale = this._cachedMeta.rScale;
+    const {rScale: scale, _dataset} = this._cachedMeta;
+    const {segment} = this.options;
     const reset = mode === 'reset';
 
     for (let i = start; i < start + count; i++) {
       const point = points[i];
       const options = this.resolveDataElementOptions(i, point.active ? 'active' : mode);
-      const pointPosition = scale.getPointPositionForValue(i, this.getParsed(i).r);
+      const parsed = this.getParsed(i);
+      const pointPosition = scale.getPointPositionForValue(i, parsed.r);
 
       const x = reset ? scale.xCenter : pointPosition.x;
       const y = reset ? scale.yCenter : pointPosition.y;
@@ -92,6 +97,9 @@ export default class RadarController extends DatasetController {
         options
       };
 
+      if (segment) {
+        Object.assign(properties, {parsed, raw: _dataset.data[i]});
+      }
       this.updateElement(point, i, properties, mode);
     }
   }
