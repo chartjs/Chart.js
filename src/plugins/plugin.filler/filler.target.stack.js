@@ -89,9 +89,8 @@ function findPoint(line, sourcePoint, property) {
   if (!interpolated) {
     return {};
   }
-  // interpolate() returns one point per matching segment. The points of the
-  // segments matching a shared boundary are equal within rounding error of
-  // the source point, so the first one is enough here.
+  // Use the first matching segment. At a shared vertex of a linear line,
+  // the matching points agree within rounding error.
   const point = isArray(interpolated) ? interpolated[0] : interpolated;
   const pointValue = point[property];
   const segments = line.segments;

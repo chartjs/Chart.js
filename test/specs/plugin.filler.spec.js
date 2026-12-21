@@ -216,6 +216,33 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('relative dataset fill', function() {
+    it('should draw the fill corner when the target matches two segments', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [
+            {data: [4, 5, 2, 6, 4], pointRadius: 0},
+            {data: [null, 1, 4, 2, null], fill: '-1', backgroundColor: 'orange', pointRadius: 0},
+          ],
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+
+      const point = chart.getDatasetMeta(1).data[1];
+      point.x += 1e-9;
+      const matches = chart.getDatasetMeta(0).dataset.interpolate(point, 'x');
+      expect(matches.length).toBeGreaterThan(1);
+
+      const lineTo = vi.spyOn(chart.ctx, 'lineTo');
+      chart.draw();
+
+      expect(lineTo).toHaveBeenCalledWith(matches[0].x, matches[0].y);
+      expect(lineTo).not.toHaveBeenCalledWith(undefined, undefined);
+    });
+  });
+
   describe('options.plugins.filler.propagate', function() {
     it('should compute propagated fill targets if true', function() {
       var chart = window.acquireChart({
