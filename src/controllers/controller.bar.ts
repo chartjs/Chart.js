@@ -736,16 +736,11 @@ export default class BarController extends DatasetController {
     const startValue = !isNullOrUndef(baseValue) && !floating ? baseValue : start;
     let base = vScale.getPixelForValue(startValue);
 
-    if (this.chart.getDataVisibility(index)) {
-      head = vScale.getPixelForValue(start + length);
-    } else {
-      // When not visible, no height
-      head = base;
-    }
-
+    const visible = this.chart.getDataVisibility(index);
+    head = visible ? vScale.getPixelForValue(start + length) : base;
     size = head - base;
 
-    if (Math.abs(size) < minBarLength) {
+    if (visible && Math.abs(size) < minBarLength) {
       size = barSign(size, vScale, actualBase) * minBarLength;
       if (value === actualBase) {
         base -= size / 2;

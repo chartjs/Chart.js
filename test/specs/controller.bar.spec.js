@@ -2081,6 +2081,34 @@ describe('Chart.controllers.bar', function() {
       expect(bar.base).toBe(meta.vScale.getPixelForValue(0));
       expect(bar[valueAxis] - bar.base).toBe(indexAxis === 'x' ? -5 : 5);
     });
+
+    it(`should keep hidden bars collapsed with minBarLength on indexAxis ${indexAxis}`, function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [2, 5], barThickness: 10, minBarLength: 5, inflateAmount: 0}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10, color: 'transparent'}}}
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[0];
+      const head = bar[valueAxis];
+      expect(head).not.toBe(bar.base);
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      expect(bar[valueAxis]).toBe(bar.base);
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      expect(bar[valueAxis]).toBe(head);
+    });
   });
 
   it('should respect the data visibility settings', function() {
