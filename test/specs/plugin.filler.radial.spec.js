@@ -41,6 +41,32 @@ describe('Plugin.filler radial stack geometry', function() {
     expect(chart.ctx.getImageData(xCenter + 20, yCenter + 20, 1, 1).data[3]).toBe(0);
   });
 
+  for (const circular of [true, false]) {
+    it(`follows the visible scale spokes after hiding a label (circular=${circular})`, function() {
+      const chart = window.acquireChart({
+        type: 'radar',
+        data: {labels: ['a', 'b', 'c', 'd'], datasets: [
+          {data: [5, 5, 5, 5], fill: 'end', backgroundColor: 'red'},
+          {type: 'polarArea', data: [1, 1, 1, 1], backgroundColor: 'transparent', borderWidth: 0}
+        ]},
+        options: {
+          responsive: false,
+          devicePixelRatio: 1,
+          animation: false,
+          plugins: {legend: false, tooltip: false},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {r: {min: 0, max: 10, display: false, grid: {circular}}}
+        }
+      }, {canvas: {width: 341, height: 341}});
+      chart.toggleDataVisibility(3);
+      chart.update();
+
+      const scale = chart.scales.r;
+      const x = Math.round(scale.xCenter + 0.8 * scale.drawingArea);
+      expect(chart.ctx.getImageData(x, scale.yCenter, 1, 1).data[3]).toBe(circular ? 255 : 0);
+    });
+  }
+
   for (const startAngle of [0, 37]) {
     it(`keeps the lower hole across the closing ray at startAngle ${startAngle}`, function() {
       const chart = radar([{data: values(4)}, stack()], {startAngle});
@@ -266,6 +292,19 @@ describe('Plugin.filler radial stack geometry', function() {
     }, {canvas: {width: 341, height: 341}});
     expect(pixel(chart, 1, 0.368)[3]).toBe(0);
     expect(pixel(chart, 1, 0.45)[3]).toBe(255);
+  });
+
+  it('does not fill a zero-valued path toward either side of the stack', function() {
+    const chart = radar([{data: values(-5)}, stack(values(0))], {stacked: true, min: -10});
+    const {data} = chart.ctx.getImageData(0, 0, chart.width, chart.height);
+    expect(data.some((value, index) => index % 4 === 3 && value > 0)).toBe(false);
+  });
+
+  it('clips a lower curve where it crosses the polygonal zero boundary', function() {
+    const data = [-4, 2, 2, 2, 2, 2, 2, 2];
+    const chart = radar([{data}, stack()], {stacked: true, min: -10});
+    expect(pixel(chart, 0.9, 0.507)[3]).toBe(0);
+    expect(pixel(chart, 0.9, 0.6)[3]).toBe(255);
   });
 
   it('lets a single stack use the lower path on the other side of zero', function() {

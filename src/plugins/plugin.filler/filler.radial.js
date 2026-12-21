@@ -200,7 +200,9 @@ function radialSide(path, center, zero, sign, spokes) {
     const cuts = originCrossings(x, y, edge, center, zero, spokes);
     return divideEdge(edge, cuts, (part, from, to) => {
       const t = (from + to) / 2;
-      if (Math.sign(originDistance(polynomial(t, x), polynomial(t, y), center, zero, spokes)) !== sign) {
+      const distance = originDistance(polynomial(t, x), polynomial(t, y), center, zero, spokes);
+      // A path on the zero boundary belongs to neither side.
+      if (Math.abs(distance) <= EPSILON || Math.sign(distance) !== sign) {
         return null;
       }
       if (!from && to === 1) {
@@ -223,7 +225,9 @@ export function radialGeometry(scale, area, base) {
   const seam = scale.getIndexAngle(0) - HALF_PI;
   const center = {x: scale.xCenter, y: scale.yCenter, seam, sin: Math.sin(seam), cos: Math.cos(seam)};
   const radius = scale.getDistanceFromCenterForValue(base);
-  const spokes = scale.options.grid.circular ? 0 : scale.getLabels().length;
+  // The radial scale leaves hidden labels out of the angular spacing.
+  const visibleSpokes = scale._pointLabels?.length ?? scale.getLabels().length;
+  const spokes = scale.options.grid.circular ? 0 : (visibleSpokes || 1);
   const shape = radius && spokes ? polygonBaseline(center, spokes, radius) : null;
   const outside = Math.hypot(
     Math.max(Math.abs(area.left - center.x), Math.abs(area.right - center.x)),

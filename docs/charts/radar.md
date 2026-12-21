@@ -152,6 +152,8 @@ The style of the line can be controlled with the following properties:
 | `tension` | Bezier curve tension of the line. Set to 0 to draw straight lines.
 | `spanGaps` | If true, lines will be drawn between points with no or null data. If false, points with `null` data will create a break in the line.
 
+In radar segment callbacks, `p0.parsed.r` and `p1.parsed.r` are the parsed radial values. `p0.raw` and `p1.raw` are the original data entries.
+
 If the value is `undefined`, the values fallback to the associated [`elements.line.*`](../configuration/elements.md#line-configuration) options.
 
 ### Interactions
