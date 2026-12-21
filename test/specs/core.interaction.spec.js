@@ -278,7 +278,7 @@ describe('Core.Interaction', function() {
         expect(indexesAt(chart, position, {intersect: false})).toEqual([1]);
       });
 
-      it('finds the same rows by searching them as by scanning every bar', function() {
+      it('returns the matching row from each dataset', function() {
         const chart = window.acquireChart({
           type: 'bar',
           data: {
@@ -292,11 +292,80 @@ describe('Core.Interaction', function() {
         for (const meta of [chart.getDatasetMeta(0), chart.getDatasetMeta(1)]) {
           for (const bar of meta.data) {
             const position = {x: (bar.x + bar.base) / 2, y: bar.y + bar.height / 4};
-            const found = indexesAt(chart, position, {intersect: true});
-            expect(found).toEqual(indexesAt(chart, position, {intersect: true, axis: 'xy'}));
-            expect(found).toEqual([meta.data.indexOf(bar), meta.data.indexOf(bar)]);
+            const index = meta.data.indexOf(bar);
+            expect(indexesAt(chart, position, {intersect: true})).toEqual([index, index]);
           }
         }
+      });
+
+      it('finds the first intersecting bar on a reversed row axis', function() {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+            datasets: [{data: [10, 10, 10, 10, 10, 10, 10], barThickness: 180}]
+          },
+          options: {animation: false, indexAxis: 'y', scales: {y: {reverse: true}}}
+        });
+        const bars = chart.getDatasetMeta(0).data;
+        const position = {x: chart.scales.x.getPixelForValue(2), y: bars[3].y};
+        const expected = indexesAt(chart, position, {intersect: true, axis: 'xy'});
+
+        expect(expected).toEqual([2]);
+        expect(indexesAt(chart, position, {intersect: true})).toEqual(expected);
+      });
+
+      it('considers clipped rows beyond the nearest raw centers', function() {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            datasets: [{
+              data: [{x: 7, y: 0}, {x: 8, y: 1}, {x: 2, y: 1.75}, {x: 10, y: 2}],
+              barThickness: 180
+            }]
+          },
+          options: {
+            animation: false,
+            indexAxis: 'y',
+            scales: {x: {max: 12}, y: {type: 'linear', min: 0, max: 1.6}}
+          }
+        });
+        const {chartArea} = chart;
+        const [, , row2, row3] = chart.getDatasetMeta(0).data;
+        const position = {x: chart.scales.x.getPixelForValue(5), y: chartArea.top + 2};
+
+        expect(row3.y).toBeLessThan(row2.y);
+        expect(row2.y).toBeLessThan(position.y);
+        expect(row3._getAreaCenter(chartArea).y).toBeLessThan(row2._getAreaCenter(chartArea).y);
+        expect(indexesAt(chart, position, {intersect: false})).toEqual([3]);
+      });
+
+      it('uses the final row positions when replaying a hover event', async function() {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            datasets: [{data: [0, 1, 2, 3, 4, 5, 6].map(y => ({x: 7, y})), barThickness: 20}]
+          },
+          options: {
+            animation: false,
+            indexAxis: 'y',
+            interaction: {mode: 'index'},
+            scales: {y: {type: 'linear', reverse: true, min: 0, max: 7, offset: false}}
+          }
+        });
+        const bars = chart.getDatasetMeta(0).data;
+        const position = {x: chart.scales.x.getPixelForValue(2), y: bars[1].y};
+        await window.triggerMouseEvent(chart, 'mousemove', position);
+        expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+
+        chart.options.animation = {duration: 1000};
+        chart.options.scales.y.min = 3;
+        chart.options.scales.y.max = 10;
+        chart.update();
+
+        expect(bars[4].inRange(position.x, position.y, false)).toBe(false);
+        expect(chart.getActiveElements().map(({index}) => index)).toEqual([4]);
+        expect(chart.tooltip.getActiveElements().map(({index}) => index)).toEqual([4]);
       });
 
       it('keeps the x axis for a radar chart', function() {

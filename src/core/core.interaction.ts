@@ -206,6 +206,7 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
  * @param [intersect] - if true, only consider items that intersect the position
  * @param [useFinalPosition] - use the element's animation target instead of current position
  * @param [includeInvisible] - include invisible points that are outside of the chart area
+ * @param [searchAxis] - the axis used to narrow the candidates
  * @return the nearest items
  */
 function getNearestCartesianItems(
@@ -214,7 +215,8 @@ function getNearestCartesianItems(
   axis: string,
   intersect?: boolean,
   useFinalPosition?: boolean,
-  includeInvisible?: boolean
+  includeInvisible?: boolean,
+  searchAxis = axis
 ): InteractionItem[] {
   let items: InteractionItem[] = [];
   const distanceMetric = getDistanceMetricForAxis(axis);
@@ -256,7 +258,7 @@ function getNearestCartesianItems(
     }
   }
 
-  evaluateInteractionItems(chart, axis, position, evaluationFunc);
+  evaluateInteractionItems(chart, searchAxis, position, evaluationFunc);
   return items;
 }
 
@@ -268,6 +270,7 @@ function getNearestCartesianItems(
  * @param [intersect] - if true, only consider items that intersect the position
  * @param [useFinalPosition] - use the element's animation target instead of current position
  * @param [includeInvisible] - include invisible points that are outside of the chart area
+ * @param [searchAxis] - the axis used to narrow the candidates
  * @return the nearest items
  */
 function getNearestItems(
@@ -276,7 +279,8 @@ function getNearestItems(
   axis: string,
   intersect?: boolean,
   useFinalPosition?: boolean,
-  includeInvisible?: boolean
+  includeInvisible?: boolean,
+  searchAxis = axis
 ): InteractionItem[] {
   if (!includeInvisible && !chart.isPointInArea(position)) {
     return [];
@@ -284,7 +288,7 @@ function getNearestItems(
 
   return axis === 'r' && !intersect
     ? getNearestRadialItems(chart, position, axis, useFinalPosition)
-    : getNearestCartesianItems(chart, position, axis, intersect, useFinalPosition, includeInvisible);
+    : getNearestCartesianItems(chart, position, axis, intersect, useFinalPosition, includeInvisible, searchAxis);
 }
 
 /**
@@ -323,14 +327,6 @@ function getAxisItems(
 }
 
 /**
- * The axis `index` mode measures along when `axis` is not set: the chart's `indexAxis` when it is
- * 'x' or 'y' (vertical or horizontal bars), else 'x' (a radial chart's 'r').
- */
-function getIndexModeAxis(chart: Chart): 'x' | 'y' {
-  return chart.options.indexAxis === 'y' ? 'y' : 'x';
-}
-
-/**
  * Contains interaction related functions
  */
 export default {
@@ -351,11 +347,15 @@ export default {
 		 */
     index(chart: Chart, e: Event, options: InteractionOptions, useFinalPosition?: boolean): InteractionItem[] {
       const position = getRelativePosition(e, chart);
-      const axis = options.axis || getIndexModeAxis(chart);
+      const useChartYAxis = !options.axis && chart.options.indexAxis === 'y';
+      const axis = options.axis || (useChartYAxis ? 'y' : 'x');
+      // When the chart supplies the y axis, scan all rows. Bounds based on raw bar
+      // centers can skip clipped rows and rows whose geometry is still animating.
+      const searchAxis = useChartYAxis ? 'xy' : axis;
       const includeInvisible = options.includeInvisible || false;
       const items = options.intersect
-        ? getIntersectItems(chart, position, axis, useFinalPosition, includeInvisible)
-        : getNearestItems(chart, position, axis, false, useFinalPosition, includeInvisible);
+        ? getIntersectItems(chart, position, searchAxis, useFinalPosition, includeInvisible)
+        : getNearestItems(chart, position, axis, false, useFinalPosition, includeInvisible, searchAxis);
       const elements: InteractionItem[] = [];
 
       if (!items.length) {
