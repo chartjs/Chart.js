@@ -108,7 +108,7 @@
         "eslint-plugin-html": "^7.1.0",
         "eslint-plugin-markdown": "^3.0.0",
         "esm": "^3.2.25",
-        "glob": "^8.0.3",
+        "glob": "^14.0.6",
         "luxon": "^3.0.1",
         "moment": "^2.29.4",
         "moment-timezone": "^0.5.34",
