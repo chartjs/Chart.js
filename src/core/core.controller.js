@@ -66,6 +66,10 @@ function getCanvas(item) {
 const instances = {};
 const getChart = (key) => {
   const canvas = getCanvas(key);
+  if (!canvas) {
+    // A chart that could not acquire a canvas has none, and uses none.
+    return undefined;
+  }
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
