@@ -3,6 +3,24 @@ function getLabels(scale) {
 }
 
 describe('Category scale tests', function() {
+  it('should keep the last tick when includeBounds is enabled with auto-skip', function() {
+    const labels = Array.from({length: 12}, (_, index) => `label-${index}`);
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels, datasets: [{data: labels.map((_, index) => index)}]},
+      options: {
+        scales: {
+          x: {
+            type: 'category',
+            ticks: {includeBounds: true, maxTicksLimit: 5, autoSkipPadding: 30}
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.x.ticks.at(-1).label).toBe(labels.at(-1));
+  });
+
   it('Should register the constructor with the registry', function() {
     var Constructor = Chart.registry.getScale('category');
     expect(Constructor).not.toBe(undefined);

@@ -24,14 +24,14 @@ export function autoSkip(scale, ticks) {
   // If there are too many major ticks to display them all
   if (numMajorIndices > ticksLimit) {
     skipMajors(ticks, newTicks, majorIndices, numMajorIndices / ticksLimit);
-    return newTicks;
+    return keepLastTick(scale, ticks, newTicks, ticksLimit);
   }
 
   const step = Math.ceil(calculateSpacing(majorIndices, ticks, ticksLimit));
 
   if (numMajorIndices === 0) {
     skip((i) => newTicks.push(ticks[i]), step, 0, ticks.length - 1);
-    return newTicks;
+    return keepLastTick(scale, ticks, newTicks, ticksLimit);
   }
 
   // Descending ticks (a reversed axis) are walked as if ascending, so that
@@ -40,9 +40,36 @@ export function autoSkip(scale, ticks) {
     const lastIndex = ticks.length - 1;
     mirror(majorIndices, ticks.length);
     keepFromMajors(ticks.length, majorIndices, step, (i) => newTicks.push(ticks[lastIndex - i]));
-    return newTicks.reverse();
+    return keepLastTick(scale, ticks, newTicks.reverse(), ticksLimit);
   }
   keepFromMajors(ticks.length, majorIndices, step, (i) => newTicks.push(ticks[i]));
+  return keepLastTick(scale, ticks, newTicks, ticksLimit);
+}
+
+/**
+ * Keep the last category label visible when the caller explicitly asks to include bounds.
+ * Category scales otherwise can end the auto-skip sequence on an earlier tick.
+ * @param {import('./core.scale.js').default} scale
+ * @param {Tick[]} ticks
+ * @param {Tick[]} newTicks
+ * @param {number} ticksLimit
+ * @return {Tick[]}
+ */
+function keepLastTick(scale, ticks, newTicks, ticksLimit) {
+  if (scale.type !== 'category' || !scale.options.ticks.includeBounds || !ticks.length) {
+    return newTicks;
+  }
+
+  const lastTick = ticks[ticks.length - 1];
+  if (newTicks.includes(lastTick)) {
+    return newTicks;
+  }
+
+  if (newTicks.length >= ticksLimit) {
+    newTicks[newTicks.length - 1] = lastTick;
+  } else {
+    newTicks.push(lastTick);
+  }
   return newTicks;
 }
 
