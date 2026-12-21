@@ -205,6 +205,8 @@ declare module 'chart.js' {
 When adding a custom update mode for `chart.update(mode)`, `UpdateModeRegistry` can be augmented in the same way:
 
 ```ts
+import 'chart.js';
+
 declare module 'chart.js' {
   interface UpdateModeRegistry {
     myMode: unknown;
