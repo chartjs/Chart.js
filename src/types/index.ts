@@ -635,7 +635,7 @@ export declare enum UpdateModeEnum {
   active = 'active'
 }
 
-export type UpdateMode = keyof UpdateModeRegistry;
+export type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
 export declare class DatasetController<
   TType extends ChartType = ChartType,
