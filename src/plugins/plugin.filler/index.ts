@@ -11,15 +11,18 @@ import {_decodeFill, _resolveTarget} from './filler.options.js';
 
 /**
  * The elements of a hidden dataset are not updated when animations are disabled, so its
- * line can be without options. Its fill option is still needed to propagate a fill
- * through it.
+ * line has no options, or options from before it was hidden. Its fill option is still
+ * needed to propagate a fill through it, so it is resolved from the current config.
  */
 function getLineOptions(chart, meta, index) {
   const line = meta.dataset;
   if (!(line instanceof LineElement)) {
     return null;
   }
-  return line.options || (!chart.isDatasetVisible(index) && meta.controller.resolveDatasetElementOptions('default'));
+  if (chart._animationsDisabled && !chart.isDatasetVisible(index)) {
+    return meta.controller.resolveDatasetElementOptions('default');
+  }
+  return line.options;
 }
 
 export default {
