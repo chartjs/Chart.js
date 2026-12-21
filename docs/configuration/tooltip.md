@@ -15,6 +15,8 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `mode` | `string` | `interaction.mode` | Sets which elements appear in the tooltip. [more...](interactions.md#modes).
 | `intersect` | `boolean` | `interaction.intersect` | If true, the tooltip mode applies only when the mouse position intersects with an element. If false, the mode will be applied at all times.
 | `position` | `string` | `'average'` | The mode for positioning the tooltip. [more...](#position-modes)
+| `animation` | `object`\|`false` | `{duration: 400, easing: 'easeOutQuart'}` | Default timing for [tooltip animations](#tooltip-animations).
+| `animations` | `object`\|`false` | | [Animation settings by property](#tooltip-animations). Set to `false` to disable all tooltip animations.
 | `callbacks` | `object` | | See the [callbacks section](#tooltip-callbacks).
 | `itemSort` | `function` | | Sort tooltip items. [more...](#sort-callback)
 | `filter` | `function` | | Filter tooltip items. [more...](#filter-callback)
@@ -55,6 +57,24 @@ If you need more visual customizations, please use an [HTML tooltip](../samples/
 :::
 
 The tooltip that the pointer opens closes when the pointer leaves the chart area, for example onto the legend or an axis. A tooltip opened with [`chart.tooltip.setActiveElements()`](../samples/advanced/programmatic-events.md) stays outside the chart area until it is changed, until a pointer event inside the chart area takes it over, or until its data is hidden or removed, so a legend `onHover` can show one for its item.
+
+### Tooltip Animations
+
+Setting `options.plugins.tooltip.animation.duration` to `0` makes the tooltip move and resize immediately. It still fades in and out because `options.plugins.tooltip.animations.opacity.duration` has its own default of 200 ms.
+
+This example turns off the fade while keeping the tooltip's movement animated.
+
+```js
+const options = {
+  plugins: {
+    tooltip: {
+      animations: {
+        opacity: false
+      }
+    }
+  }
+};
+```
 
 ### Position Modes
 
