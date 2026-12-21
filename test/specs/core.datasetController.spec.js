@@ -1862,3 +1862,76 @@ describe('Chart.DatasetController', function() {
     });
   });
 });
+
+describe('Chart.DatasetController update("none") during an animation', function() {
+  const later = (ms) => Chart.animator._update(Date.now() + ms);
+  const snapshot = (elements) => elements.map(({x, y, base, startAngle, endAngle}) => ({x, y, base, startAngle, endAngle}));
+  const create = (type, datasets, options) => acquireChart({
+    type,
+    data: {labels: ['a', 'b', 'c'], datasets},
+    options: Object.assign({responsive: false, animation: {duration: 800}}, options),
+  });
+
+  for (const type of ['line', 'bar', 'scatter', 'doughnut']) {
+    it('keeps the new element values in a ' + type + ' chart', function() {
+      const data = (values) => type === 'scatter' ? values.map((y, x) => ({x, y})) : values;
+      const chart = create(type, [{data: data([10, 20, 30])}]);
+      const meta = chart.getDatasetMeta(0);
+      later(2000);
+      chart.data.datasets[0].data = data([30, 10, 20]);
+      chart.update();
+      later(200);
+
+      chart.data.labels = ['x', 'y', 'z'];
+      chart.data.datasets[0].data = data([5, 5, 25]);
+      chart.update('none');
+      if (type !== 'doughnut') {
+        expect(meta.data[0].y).toBeCloseTo(chart.scales.y.getPixelForValue(5), 6);
+      }
+      const expected = snapshot(meta.data);
+      later(100);
+      expect(snapshot(meta.data)).toEqual(expected);
+      later(2000);
+      expect(snapshot(meta.data)).toEqual(expected);
+    });
+  }
+
+  it('cancels only the animations of the datasets updated with "none"', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}, {data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets.forEach((dataset) => (dataset.data = [30, 10, 20]));
+    chart.update();
+    later(200);
+    const animation = chart.getDatasetMeta(0).data[0].$animations.y;
+    const cancelled = chart.getDatasetMeta(1).data[0].$animations.y;
+
+    chart.update((context) => context.datasetIndex === 1 ? 'none' : 'default');
+    expect(chart.getDatasetMeta(0).data[0].$animations.y).toBe(animation);
+    expect(animation.active()).toBe(true);
+    expect(cancelled.active()).toBe(false);
+  });
+
+  it('keeps looping element animations running', function() {
+    const chart = create('line', [{data: [10, 20, 30]}], {
+      animations: {y: {type: 'number', duration: 800, loop: true, from: 0}},
+    });
+    const animation = chart.getDatasetMeta(0).data[0].$animations.y;
+    expect(animation.active()).toBe(true);
+
+    chart.update('none');
+    expect(animation.active()).toBe(true);
+  });
+
+  it('draws the new values', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets[0].data = [30, 10, 20];
+    chart.update();
+    later(200);
+    const draw = vi.spyOn(chart, 'draw');
+
+    chart.update('none');
+    later(100);
+    expect(draw).toHaveBeenCalled();
+  });
+});
