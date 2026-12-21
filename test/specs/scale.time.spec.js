@@ -1165,6 +1165,27 @@ describe('Time scale tests', function() {
     expect(scale.getPixelForDecimal(1.0)).toBeCloseToPixel(512);
   });
 
+  ['timeseries', 'time'].forEach(function(type) {
+    it('should skip points without a time on a "' + type + '" scale', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data: [{x: '2015-01-01', y: 1}, {x: null, y: 2}, {x: '2015-01-02', y: 3}]
+          }]
+        },
+        options: {
+          scales: {
+            x: {type}
+          }
+        }
+      });
+
+      expect(chart.scales.x.getPixelForValue(null)).toBeNaN();
+      expect(chart.getDatasetMeta(0).data.map(point => point.skip)).toEqual([false, true, false]);
+    });
+  });
+
   it('should invert getPixelForValue when the axis has asymmetric offsets', function() {
     // Irregularly spaced labels so the first and last gaps differ, giving
     // offsets.start !== offsets.end once offset is enabled.

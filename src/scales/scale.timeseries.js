@@ -160,7 +160,7 @@ class TimeSeriesScale extends TimeScale {
 	 * @return {number}
 	 */
   getDecimalForValue(value) {
-    return (interpolate(this._table, value) - this._minPos) / this._tableRange;
+    return value === null ? NaN : (interpolate(this._table, value) - this._minPos) / this._tableRange;
   }
 
   /**
