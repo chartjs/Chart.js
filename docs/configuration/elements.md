@@ -16,9 +16,11 @@ Point elements are used to represent the points in a line, radar or bubble chart
 
 Namespace: `options.elements.point`, global point options: `Chart.defaults.elements.point`.
 
+Point options are [indexable](../general/options.md#indexable-options). For example, set `options.elements.point.radius` to `[2, 7]` to alternate between radii of 2 and 7 pixels. If there are more points than values, the values repeat.
+
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
-| `radius` | `number`\|`number[]` | `3` | Point radius.
+| `radius` | `number` | `3` | Point radius.
 | [`pointStyle`](#point-styles) | [`pointStyle`](#types) | `'circle'` | Point style.
 | `rotation` | `number` | `0` | Point rotation (in degrees).
 | `backgroundColor` | [`Color`](../general/colors.md) | `Chart.defaults.backgroundColor` | Point fill color.
