@@ -1,3 +1,4 @@
+import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {_limitValue, _lookupByKey, isNullOrUndef, resolve} from '../helpers/index.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
@@ -9,7 +10,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
    *
    * The original implementation is MIT licensed.
    */
-  const samples = options.samples || availableWidth;
+  // A fractional chart width still produces a whole number of samples.
+  const samples = Math.ceil(options.samples || availableWidth);
   // There are less points than the threshold, returning the whole array
   if (samples >= count) {
     return data.slice(start, start + count);
@@ -17,7 +19,11 @@ function lttbDecimation(data, start, count, availableWidth, options) {
 
   const decimated = [];
 
-  const bucketWidth = (count - 2) / (samples - 2);
+  // Divide after multiplying so an integer boundary doesn't round down
+  // to the previous point, e.g. 11 * (98 / 11) is just below 98.
+  const bucketStart = index => start + 1 + Math.floor(index * (count - 2) / (samples - 2));
+  let rangeOffs = bucketStart(0);
+  let avgRangeStart = bucketStart(1);
   let sampledIndex = 0;
   const endIndex = start + count - 1;
   // Starting from offset
@@ -31,9 +37,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     let avgY = 0;
     let j;
 
-    // Adding offset
-    const avgRangeStart = Math.floor((i + 1) * bucketWidth) + 1 + start;
-    const avgRangeEnd = Math.min(Math.floor((i + 2) * bucketWidth) + 1, count) + start;
+    const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
     const avgRangeLength = avgRangeEnd - avgRangeStart;
 
     for (j = avgRangeStart; j < avgRangeEnd; j++) {
@@ -44,9 +48,6 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     avgX /= avgRangeLength;
     avgY /= avgRangeLength;
 
-    // Adding offset
-    const rangeOffs = Math.floor(i * bucketWidth) + 1 + start;
-    const rangeTo = Math.min(Math.floor((i + 1) * bucketWidth) + 1, count) + start;
     const {x: pointAx, y: pointAy} = data[a];
 
     // Note that this is changed from the original algorithm which initializes these
@@ -56,7 +57,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     // initializing with a negative number is the correct solution.
     maxArea = area = -1;
 
-    for (j = rangeOffs; j < rangeTo; j++) {
+    for (j = rangeOffs; j < avgRangeStart; j++) {
       area = 0.5 * Math.abs(
         (pointAx - avgX) * (data[j].y - pointAy) -
         (pointAx - data[j].x) * (avgY - pointAy)
@@ -71,6 +72,8 @@ function lttbDecimation(data, start, count, availableWidth, options) {
 
     decimated[sampledIndex++] = maxAreaPoint;
     a = nextA;
+    rangeOffs = avgRangeStart;
+    avgRangeStart = avgRangeEnd;
   }
 
   // Include the last point
@@ -153,9 +156,22 @@ function minMaxDecimation(data, start, count, availableWidth) {
   return decimated;
 }
 
+// Reads must stay aligned with the drawn points. Mirror only operations
+// whose positions do not depend on the sampled indices.
+function forwardToRawData(dataset) {
+  return {
+    _onDataPush: (...items) => dataset._data.push(...items),
+    _onDataPop: () => dataset._data.pop(),
+    _onDataShift: () => dataset._data.shift(),
+    _onDataUnshift: (...items) => dataset._data.unshift(...items),
+  };
+}
+
 function cleanDecimatedDataset(dataset) {
-  if (dataset._decimated) {
+  if (dataset._decimated && !Object.isSealed(dataset)) {
     const data = dataset._data;
+    unlistenArrayEvents(dataset._decimated, dataset._decimationListener);
+    delete dataset._decimationListener;
     delete dataset._decimated;
     delete dataset._data;
     Object.defineProperty(dataset, 'data', {
@@ -217,6 +233,10 @@ export default {
       const meta = chart.getDatasetMeta(datasetIndex);
       const data = _data || dataset.data;
 
+      if (!Object.isExtensible(dataset)) {
+        return;
+      }
+
       if (resolve([indexAxis, chart.options.indexAxis]) === 'y') {
         // Decimation is only supported for lines that have an X indexAxis
         return;
@@ -248,15 +268,15 @@ export default {
 
       if (isNullOrUndef(_data)) {
         // First time we are seeing this dataset
-        // We override the 'data' property with an accessor that stores and
-        // reads the raw data in _data. Dataset controllers use _decimated.
+        // We override the 'data' property with a setter that stores the
+        // raw data in _data, but reads the decimated data from _decimated
         dataset._data = data;
         delete dataset.data;
         Object.defineProperty(dataset, 'data', {
           configurable: true,
           enumerable: true,
           get: function() {
-            return this._data;
+            return this._decimated;
           },
           set: function(d) {
             this._data = d;
@@ -277,11 +297,17 @@ export default {
         throw new Error(`Unsupported decimation algorithm '${options.algorithm}'`);
       }
 
+      if (dataset._decimated) {
+        unlistenArrayEvents(dataset._decimated, dataset._decimationListener);
+      } else {
+        dataset._decimationListener = forwardToRawData(dataset);
+      }
+      listenArrayEvents(decimated, dataset._decimationListener);
       dataset._decimated = decimated;
     });
   },
 
-  destroy(chart) {
+  stop(chart) {
     cleanDecimatedData(chart);
   }
 };

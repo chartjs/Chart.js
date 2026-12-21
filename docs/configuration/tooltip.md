@@ -22,16 +22,16 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `titleColor` | [`Color`](../general/colors.md) | `'#fff'` | Color of title text.
 | `titleFont` | `Font` | `{weight: 'bold'}` | See [Fonts](../general/fonts.md).
 | `titleAlign` | `string` | `'left'` | Horizontal alignment of the title text lines. [more...](#text-alignment)
-| `titleSpacing` | `number` | `2` | Spacing to add to top and bottom of each title line.
+| `titleSpacing` | `number` | `2` | Spacing to add between title lines.
 | `titleMarginBottom` | `number` | `6` | Margin to add on bottom of title section.
 | `bodyColor` | [`Color`](../general/colors.md) | `'#fff'` | Color of body text.
 | `bodyFont` | `Font` | `{}` | See [Fonts](../general/fonts.md).
 | `bodyAlign` | `string` | `'left'` | Horizontal alignment of the body text lines. [more...](#text-alignment)
-| `bodySpacing` | `number` | `2` | Spacing to add to top and bottom of each tooltip item.
+| `bodySpacing` | `number` | `2` | Spacing to add between body lines.
 | `footerColor` | [`Color`](../general/colors.md) | `'#fff'` | Color of footer text.
 | `footerFont` | `Font` | `{weight: 'bold'}` | See [Fonts](../general/fonts.md).
 | `footerAlign` | `string` | `'left'` | Horizontal alignment of the footer text lines. [more...](#text-alignment)
-| `footerSpacing` | `number` | `2` | Spacing to add to top and bottom of each footer line.
+| `footerSpacing` | `number` | `2` | Spacing to add between footer lines.
 | `footerMarginTop` | `number` | `6` | Margin to add before drawing the footer.
 | `padding` | [`Padding`](../general/padding.md) | `6` | Padding inside the tooltip.
 | `caretPadding` | `number` | `2` | Extra distance to move the end of the tooltip arrow away from the tooltip point.
@@ -54,6 +54,8 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 If you need more visual customizations, please use an [HTML tooltip](../samples/tooltip/html.md).
 :::
 
+The tooltip that the pointer opens closes when the pointer leaves the chart area, for example onto the legend or an axis. A tooltip opened with [`chart.tooltip.setActiveElements()`](../samples/advanced/programmatic-events.md) stays outside the chart area until it is changed, until a pointer event inside the chart area takes it over, or until its data is hidden or removed, so a legend `onHover` can show one for its item.
+
 ### Position Modes
 
 Possible modes are:
@@ -62,6 +64,8 @@ Possible modes are:
 * `'nearest'`
 
 `'average'` mode will place the tooltip at the average position of the items displayed in the tooltip. `'nearest'` will place the tooltip at the position of the element closest to the event position.
+
+A bar cut off by the chart area, for example by the `min` or `max` of its value axis, is placed at the center of the part inside the chart area; other bars at their end.
 
 You can also define [custom position modes](#custom-position-modes).
 
@@ -98,6 +102,8 @@ Allows sorting of [tooltip items](#tooltip-item-context). Must implement at mini
 ### Filter Callback
 
 Allows filtering of [tooltip items](#tooltip-item-context). Must implement at minimum a function that can be passed to [Array.prototype.filter](https://developer.mozilla.org/en/docs/Web/JavaScript/Reference/Global_Objects/Array/filter). This function can also accept a fourth parameter that is the data object passed to the chart.
+
+If the filter removes every item, the tooltip is hidden and the content callbacks (`title`, `beforeBody`, `label`, `afterBody`, `footer`, …) are not called.
 
 ## Tooltip Callbacks
 
@@ -436,7 +442,7 @@ new Chart(ctx, {
 })
 ```
 
-See [samples](/samples/tooltip/position.md) for a more detailed example.
+See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements)`, so that cut-off bars are placed in their visible part.
 
 If you're using TypeScript, you'll also need to register the new mode:
 
