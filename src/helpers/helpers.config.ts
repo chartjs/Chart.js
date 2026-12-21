@@ -194,7 +194,10 @@ export function _attachContext<
      */
     set(target, prop, value) {
       const assignedResolver = value && value._proxy;
-      proxy[prop] = assignedResolver && isFunction(assignedResolver._getTarget) ? assignedResolver._getTarget() : value;
+      if (assignedResolver && isFunction(assignedResolver._getTarget)) {
+        value = assignedResolver._rootScopes[0] === proxy._rootScopes[0] ? assignedResolver._getTarget() : assignedResolver;
+      }
+      proxy[prop] = value;
       delete target[prop]; // remove from cache
       return true;
     }

@@ -134,6 +134,17 @@ describe('Chart', function() {
       delete overrides.line.hover;
     });
 
+    it('should retain inherited hover options when assigned to another chart', function() {
+      const source = acquireChart({type: 'bar', options: {interaction: {mode: 'index'}}});
+      const destination = acquireChart({type: 'bar'});
+
+      expect(source.options.hover.mode).toBe('index');
+      expect(destination.options.hover.mode).toBe('nearest');
+      destination.options.hover = source.options.hover;
+      destination.update();
+      expect(destination.options.hover.mode).toBe('index');
+    });
+
     it('should override default options', function() {
       var callback = function() {};
       var defaults = Chart.defaults;
