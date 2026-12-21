@@ -688,6 +688,7 @@ describe('Chart.animations', function() {
           type,
           data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}], showLine: true, segment: {borderWidth: 3}}]},
           options: {
+            animation: {duration: 500},
             scales: {x: {type: 'linear'}},
             animations: {
               segmentData: {properties: ['parsed.y', 'raw.y'], type: 'number', duration: 500, loop: true}
