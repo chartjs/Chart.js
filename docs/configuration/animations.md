@@ -149,7 +149,7 @@ Namespace: `options.animations[animation]`
 
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
-| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object.
+| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object. A dotted name can also target a [property of an inner object](#animating-properties-of-inner-objects).
 | `type` | `string` | `typeof property` | Type of property, determines the interpolator used. Possible values: `'number'`, `'color'` and `'boolean'`. Only really needed for `'color'`, because `typeof` does not get that right.
 | `from`  | `number`\|`Color`\|`boolean` | `undefined` | Start value for the animation. Current value is used when `undefined`
 | `to`  | `number`\|`Color`\|`boolean` | `undefined` | End value for the animation. Updated value is used when `undefined`
@@ -167,6 +167,25 @@ Namespace: `options.animations[animation]`
 :::tip Note
 These default animations are overridden by most of the dataset controllers.
 :::
+
+### Animating properties of inner objects
+
+A property of an inner object of the element or of its options is named by its path, the keys joined with dots. This animates the top left corner of the bars when their `borderRadius` changes:
+
+```javascript
+options: {
+  animations: {
+    corners: {
+      properties: ['borderRadius.topLeft'],
+      type: 'number'
+    }
+  }
+}
+```
+
+The other properties of the inner object change to their new values at once. When the previous value was a number, as `borderRadius: 0` is for every corner, the path starts from that number. When the new value is not an object, the whole property changes at once unless you also configure an animation for the whole property. The animation function for the whole property must accept both the previous and new values.
+
+A top-level key that contains dots still matches its literal name. When the same name also describes a nested path, both values animate independently. To include a literal dot within a component of a nested path, escape it with `\.`, as in `'my\\.key.size'` in JavaScript.
 
 ## transitions
 

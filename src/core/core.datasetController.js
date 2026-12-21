@@ -1,4 +1,4 @@
-import Animations, {_animationsNeedContext} from './core.animations.js';
+import Animations, {_animationsNeedContext, _cancelAnimations, _cancelDiscardedOptionPaths, _cancelReplacedAnimations} from './core.animations.js';
 import defaults from './core.defaults.js';
 import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
@@ -242,17 +242,6 @@ const isDirectUpdateMode = (mode) => mode === 'reset' || mode === 'none';
 const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({}, cached);
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};
-
-function cancelAnimations(target) {
-  const animations = target.$animations;
-  if (animations) {
-    Object.keys(animations).forEach((key) => {
-      if (!animations[key]._loop) {
-        animations[key].cancel();
-      }
-    });
-  }
-}
 
 export default class DatasetController {
 
@@ -944,6 +933,7 @@ export default class DatasetController {
 	 */
   updateElement(element, index, properties, mode) {
     if (isDirectUpdateMode(mode)) {
+      _cancelReplacedAnimations(element, properties);
       Object.assign(element, properties);
     } else {
       this._resolveAnimations(index, mode).update(element, properties);
@@ -959,7 +949,7 @@ export default class DatasetController {
       return;
     }
     if (mode === 'none') {
-      cancelAnimations(sharedOptions);
+      _cancelAnimations(sharedOptions, newOptions);
       Object.assign(sharedOptions, newOptions);
     } else if (mode !== 'reset') {
       this._resolveAnimations(undefined, mode).update(sharedOptions, newOptions);
@@ -997,6 +987,7 @@ export default class DatasetController {
     }
     const sharedOptions = this.getSharedOptions(this.getStyle(index, false));
     if (sharedOptions) {
+      _cancelDiscardedOptionPaths(element.options, sharedOptions);
       element.options = sharedOptions;
     }
   }
