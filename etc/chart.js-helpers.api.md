@@ -2147,7 +2147,7 @@ interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 

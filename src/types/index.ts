@@ -2579,9 +2579,9 @@ export interface LegendOptions<TType extends ChartType> {
     position: 'center' | 'start' | 'end';
     padding?: number | ChartArea;
     /**
-     * The string title.
+     * The legend title. An array renders one line per element.
      */
-    text: string;
+    text: string | string[];
   };
 }
 
