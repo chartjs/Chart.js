@@ -149,7 +149,7 @@ Namespace: `options.animations[animation]`
 
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
-| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object. A name with dots is the path to a property of an inner object, see [inner objects](#animating-properties-of-inner-objects).
+| `properties` | `string[]` | `key` | The property names this configuration applies to. Defaults to the key name of this object. A dotted name can also target a [property of an inner object](#animating-properties-of-inner-objects).
 | `type` | `string` | `typeof property` | Type of property, determines the interpolator used. Possible values: `'number'`, `'color'` and `'boolean'`. Only really needed for `'color'`, because `typeof` does not get that right.
 | `from`  | `number`\|`Color`\|`boolean` | `undefined` | Start value for the animation. Current value is used when `undefined`
 | `to`  | `number`\|`Color`\|`boolean` | `undefined` | End value for the animation. Updated value is used when `undefined`
@@ -183,7 +183,9 @@ options: {
 }
 ```
 
-The other properties of the inner object change to their new values at once. When the previous value was a number, as `borderRadius: 0` is for every corner, the path starts from that number. When the new value is not an object, the property changes as a whole, animated if its own name is in `properties` too (`['borderRadius', 'borderRadius.topLeft']`). A key that has a dot in it is written with `\.`, as in `'my\\.key.size'` in JavaScript.
+The other properties of the inner object change to their new values at once. When the previous value was a number, as `borderRadius: 0` is for every corner, the path starts from that number. When the new value is not an object, the whole property changes at once unless you also configure an animation for the whole property. The animation function for the whole property must accept both the previous and new values.
+
+A top-level key that contains dots still matches its literal name. When the same name also describes a nested path, both values animate independently. To include a literal dot within a component of a nested path, escape it with `\.`, as in `'my\\.key.size'` in JavaScript.
 
 ## transitions
 

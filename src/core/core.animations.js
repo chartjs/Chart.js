@@ -1,8 +1,14 @@
 import animator from './core.animator.js';
 import Animation from './core.animation.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isFunction, isObject, _splitKey} from '../helpers/helpers.core.js';
+import {isArray, isFinite, isFunction, isObject, _hasOwn, _splitKey} from '../helpers/helpers.core.js';
 import {_descriptors} from '../helpers/helpers.config.js';
+
+// Keep paths separate from literal properties and retain their roots across animation configurations.
+/** @type {WeakMap<object, Map<string, Record<string, Animation>>>} */
+const runningPaths = new WeakMap();
+/** @type {WeakMap<object, Promise<unknown[]>>} */
+const pendingShares = new WeakMap();
 
 export default class Animations {
   constructor(chart, config) {
@@ -51,16 +57,18 @@ export default class Animations {
       return [];
     }
 
+    pendingShares.delete(target);
     const animations = this._createAnimations(options, newOptions);
     if (newOptions.$shared) {
-      // A direct update can replace the element's options while these
-      // animations are running. Only share the result if it still applies.
-      awaitAll(options.$animations, newOptions, this._pathProperties).then(() => {
-        if (target.options === options) {
+      const pending = awaitAll(options.$animations, newOptions);
+      pendingShares.set(target, pending);
+      pending.then(() => {
+        // Another update may reuse or replace the options while the promise is pending.
+        if (finishShare(target, pending) && target.options === options) {
           target.options = newOptions;
         }
       }, () => {
-        // rejected, noop
+        finishShare(target, pending);
       });
     }
 
@@ -75,6 +83,7 @@ export default class Animations {
     const paths = this._pathProperties;
     const animations = [];
     const running = target.$animations || (target.$animations = {});
+    const pathsByRoot = runningPaths.get(running);
     const props = Object.keys(values);
     const date = Date.now();
     let i;
@@ -91,9 +100,14 @@ export default class Animations {
       }
       const value = values[prop];
       const items = paths.get(prop);
+      const activePaths = pathsByRoot && pathsByRoot.get(prop);
       if (items) {
-        animatePaths(animatedProps, running, target, prop, value, items, date, animations);
+        animatePaths(animatedProps, running, activePaths, target, prop, value, items, date, animations);
       } else {
+        if (activePaths) {
+          cancelPaths(activePaths);
+          pathsByRoot.delete(prop);
+        }
         animateProperty(animatedProps.get(prop), running, prop, target, prop, value, date, animations);
       }
     }
@@ -110,6 +124,7 @@ export default class Animations {
   update(target, values) {
     if (this._properties.size === 0) {
       // Nothing is animated, just apply the new values.
+      _cancelReplacedAnimations(target, values);
       Object.assign(target, values);
       return;
     }
@@ -210,15 +225,14 @@ function parsePath(prop) {
 }
 
 /**
- * The inner object at `path`, starting from `path[1]` in `root`.
- * @returns {object|undefined} - undefined when a part of the path is not an object
+ * The parent of a path's leaf, or the first scalar on the way there.
  */
-function innerObject(root, path) {
+function pathParent(root, path) {
   let obj = root;
   for (let i = 1; i < path.length && isObject(obj); i++) {
     obj = obj[path[i]];
   }
-  return isObject(obj) ? obj : undefined;
+  return obj;
 }
 
 /**
@@ -227,10 +241,7 @@ function innerObject(root, path) {
  * @returns {*} - undefined when the path does not lead to a value
  */
 function previousValue(root, path, key) {
-  let obj = root;
-  for (let i = 1; i < path.length && isObject(obj); i++) {
-    obj = obj[path[i]];
-  }
+  const obj = pathParent(root, path);
   if (isFinite(obj)) {
     return obj;
   }
@@ -294,15 +305,26 @@ function animateProperty(cfg, running, name, target, key, value, date, animation
  * The paths of `items` that are animated in `value`: those that lead to an inner object
  * and have a duration or an animation running. Cancels the animations of the others.
  */
-function animatedPaths(animatedProps, running, value, items) {
+function animatedPaths(animatedProps, activePaths, value, items) {
   const animated = [];
+  if (activePaths) {
+    for (const prop of Object.keys(activePaths)) {
+      if (!animatedProps.has(prop)) {
+        activePaths[prop].cancel();
+        delete activePaths[prop];
+      }
+    }
+  }
   for (const item of items) {
-    const animation = running[item.prop];
+    const animation = activePaths && activePaths[item.prop];
     const active = animation && animation.active();
-    if (innerObject(value, item.path) && (active || animatedProps.get(item.prop).duration)) {
+    const inner = pathParent(value, item.path);
+    if (isObject(inner) && _hasOwn(inner, item.key) && inner[item.key] !== undefined
+      && (active || animatedProps.get(item.prop).duration)) {
       animated.push(item);
-    } else if (active) {
+    } else if (animation) {
       animation.cancel();
+      delete activePaths[item.prop];
     }
   }
   return animated;
@@ -313,8 +335,8 @@ function animatedPaths(animatedProps, running, value, items) {
  * The animated inner objects are copies, so neither the previous nor the new objects,
  * which can be shared or belong to the user's configuration, are written into.
  */
-function animatePaths(animatedProps, running, target, root, value, items, date, animations) {
-  const animated = animatedPaths(animatedProps, running, value, items);
+function animatePaths(animatedProps, running, activePaths, target, root, value, items, date, animations) {
+  const animated = animatedPaths(animatedProps, activePaths, value, items);
   if (!animated.length) {
     // No path applies: `root` updates as a whole, animated when it is configured itself
     animateProperty(animatedProps.get(root), running, root, target, root, value, date, animations);
@@ -325,6 +347,15 @@ function animatePaths(animatedProps, running, target, root, value, items, date, 
   if (rootAnimation) {
     // The paths take over from an animation of the whole property, at its current value
     rootAnimation.cancel();
+  }
+  if (!activePaths) {
+    let pathsByRoot = runningPaths.get(running);
+    if (!pathsByRoot) {
+      pathsByRoot = new Map();
+      runningPaths.set(running, pathsByRoot);
+    }
+    activePaths = Object.create(null);
+    pathsByRoot.set(root, activePaths);
   }
   const previous = target[root];
   const copy = target[root] = copyObject(value);
@@ -337,28 +368,83 @@ function animatePaths(animatedProps, running, target, root, value, items, date, 
       // Start from the current value, which a running animation writes into the previous copy
       obj[key] = from;
     }
-    const animation = running[item.prop];
+    const animation = activePaths[item.prop];
     if (animation && animation.active()) {
       // The running animation goes on in the new copy
       animation.retarget(obj);
     }
-    animateProperty(animatedProps.get(item.prop), running, item.prop, obj, key, to, date, animations);
+    animateProperty(animatedProps.get(item.prop), activePaths, item.prop, obj, key, to, date, animations);
   }
 }
 
-function awaitAll(animations, properties, paths) {
+function cancelPaths(paths) {
+  for (const animation of Object.values(paths)) {
+    animation.cancel();
+  }
+}
+
+function cancelReplacedPaths(animations, values) {
+  const pathsByRoot = runningPaths.get(animations);
+  if (pathsByRoot && values) {
+    for (const prop of Object.keys(values)) {
+      const paths = pathsByRoot.get(prop);
+      if (paths) {
+        cancelPaths(paths);
+        pathsByRoot.delete(prop);
+      }
+    }
+  }
+}
+
+/** @private */
+export function _cancelDiscardedOptionPaths(previous, next) {
+  if (previous && previous !== next && !previous.$shared) {
+    const pathsByRoot = runningPaths.get(previous.$animations);
+    if (pathsByRoot) {
+      for (const paths of pathsByRoot.values()) {
+        cancelPaths(paths);
+      }
+      pathsByRoot.clear();
+    }
+  }
+}
+
+/** @private */
+export function _cancelReplacedAnimations(target, values) {
+  cancelReplacedPaths(target.$animations, values);
+  if (values && _hasOwn(values, 'options')) {
+    _cancelDiscardedOptionPaths(target.options, values.options);
+  }
+}
+
+/** @private */
+export function _cancelAnimations(target, values) {
+  const animations = target.$animations;
+  if (!animations) {
+    return;
+  }
+  for (const animation of Object.values(/** @type {Record<string, Animation>} */ (animations))) {
+    if (!animation._loop) {
+      animation.cancel();
+    }
+  }
+  // The direct update replaces these root objects. No nested animation can follow it.
+  cancelReplacedPaths(animations, values);
+}
+
+function awaitAll(animations, properties) {
   const running = [];
   const keys = Object.keys(properties);
+  const pathsByRoot = runningPaths.get(animations);
   for (let i = 0; i < keys.length; i++) {
     const anim = animations[keys[i]];
     if (anim && anim.active()) {
       running.push(anim.wait());
     }
-    const items = paths.get(keys[i]);
-    if (items) {
-      for (const item of items) {
-        const pathAnim = animations[item.prop];
-        if (pathAnim && pathAnim.active()) {
+    const paths = pathsByRoot && pathsByRoot.get(keys[i]);
+    if (paths) {
+      for (const pathAnim of Object.values(paths)) {
+        if (pathAnim.active()) {
           running.push(pathAnim.wait());
         }
       }
@@ -366,6 +452,14 @@ function awaitAll(animations, properties, paths) {
   }
   // @ts-ignore
   return Promise.all(running);
+}
+
+function finishShare(target, pending) {
+  if (pendingShares.get(target) !== pending) {
+    return false;
+  }
+  pendingShares.delete(target);
+  return true;
 }
 
 function resolveTargetOptions(target, newOptions) {
