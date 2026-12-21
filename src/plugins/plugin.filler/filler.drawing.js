@@ -43,7 +43,9 @@ function fillGeometry(source, {iScale, vScale, _stacked}, area, radial) {
   }
   const pixel = fill === 'stack' ? vScale.getPixelForValue(_stacked ? vScale.getBaseValue() : vScale.min)
     : _getTargetPixel(fill, vScale);
-  return cartesianGeometry(vScale, iScale.axis, area, pixel);
+  if (typeof fill === 'number' || Number.isFinite(pixel)) {
+    return cartesianGeometry(vScale, iScale.axis, area, pixel);
+  }
 }
 
 function closedLoop(line) {
@@ -117,9 +119,29 @@ function renderTargets(ctx, line, geometry, targets, above, below, styledArea) {
     const [first] = paths;
     const axis = geometry.axis;
     const coversSource = paths.length === 1 && firstPoint(first)[axis] <= start && lastPoint(first)[axis] >= end;
-    const overlappingGroups = coversSource ? () => groups : indexFillRuns(groups, axis);
-    for (const boundary of paths) {
-      drawColors(ctx, overlappingGroups(boundary), boundary, geometry, above, below, styledArea);
+    if (coversSource) {
+      for (const {color, runs: groupRuns} of groups) {
+        drawColor(ctx, groupRuns, first, geometry, color, above, below, styledArea);
+      }
+    } else {
+      const overlaps = indexFillRuns(groups, axis);
+      const pairs = new Map();
+      for (const boundary of paths) {
+        for (const {group, runs: groupRuns} of overlaps(boundary)) {
+          const pair = {runs: groupRuns, boundary};
+          if (pairs.has(group)) {
+            pairs.get(group).push(pair);
+          } else {
+            pairs.set(group, [pair]);
+          }
+        }
+      }
+      // Paint in source stroke order across targets that cover the same span.
+      for (const group of groups) {
+        for (const {runs: groupRuns, boundary} of pairs.get(group) || []) {
+          drawColor(ctx, groupRuns, boundary, geometry, group.color, above, below, styledArea);
+        }
+      }
     }
   }
 }
@@ -128,6 +150,9 @@ function drawFills(ctx, source, area, meta, above, below) {
   const radial = _isRadialScale(meta.iScale);
   const stack = source.fill === 'stack';
   const geometry = fillGeometry(source, meta, area, radial);
+  if (!geometry) {
+    return;
+  }
   const clip = (!radial || stack) && getDatasetClipArea(source.chart, meta);
   if (clip) {
     clipArea(ctx, clip);
@@ -172,14 +197,8 @@ function sourceRuns(line, axis, selectRuns) {
   let end = -Infinity;
   visitSegmentRuns(line, selectRuns, (runs, segment) => {
     const {style: {backgroundColor = undefined} = {}} = segment;
-    const previous = groups[groups.length - 1];
-    if (previous && previous.color === backgroundColor) {
-      for (const run of runs) {
-        previous.runs.push(run);
-      }
-    } else {
-      groups.push({color: backgroundColor, runs});
-    }
+    // Each stroke segment contributes its own winding and opacity.
+    groups.push({color: backgroundColor, runs});
     for (const run of runs) {
       start = Math.min(start, firstPoint(run)[axis]);
       end = Math.max(end, lastPoint(run)[axis]);
@@ -249,17 +268,14 @@ function clipStyledBands(ctx, runs, axis, area) {
   ctx.clip();
 }
 
-function drawColors(ctx, groups, boundary, geometry, above, below, styledArea) {
-  for (const {color, runs} of groups) {
-    ctx.save();
-    if (styledArea) {
-      clipStyledBands(ctx, runs, geometry.axis, styledArea);
-    }
-    if (color !== undefined || above === below) {
-      drawBands(ctx, runs, boundary, geometry, color === undefined ? above : color);
-      ctx.restore();
-      continue;
-    }
+function drawColor(ctx, runs, boundary, geometry, color, above, below, styledArea) {
+  ctx.save();
+  if (styledArea) {
+    clipStyledBands(ctx, runs, geometry.axis, styledArea);
+  }
+  if (color !== undefined || above === below) {
+    drawBands(ctx, runs, boundary, geometry, color === undefined ? above : color);
+  } else {
     const start = firstPoint(boundary)[geometry.axis];
     const end = lastPoint(boundary)[geometry.axis];
     for (const side of [true, false]) {
@@ -270,8 +286,8 @@ function drawColors(ctx, groups, boundary, geometry, above, below, styledArea) {
       drawBands(ctx, runs, boundary, geometry, side ? above : below);
       ctx.restore();
     }
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 function cartesianGeometry(scale, axis, area, base) {

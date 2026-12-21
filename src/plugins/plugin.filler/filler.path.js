@@ -323,7 +323,7 @@ export function indexFillRuns(groups, axis) {
     let previous;
     for (const {group, run} of matches) {
       if (group !== previous) {
-        result.push({color: group.color, runs: []});
+        result.push({group, runs: []});
         previous = group;
       }
       result[result.length - 1].runs.push(run);

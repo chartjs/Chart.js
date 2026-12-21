@@ -4378,11 +4378,14 @@ export interface ScriptableLineSegmentContext {
     // (undocumented)
     datasetIndex: number;
     // (undocumented)
-    p0: PointElement;
+    p0: PointElement & {
+        parsed: PointElement['parsed'] & Partial<RadialParsedData>;
+        raw?: unknown;
+    };
     // (undocumented)
     p0DataIndex: number;
     // (undocumented)
-    p1: PointElement;
+    p1: ScriptableLineSegmentContext['p0'];
     // (undocumented)
     p1DataIndex: number;
     // (undocumented)

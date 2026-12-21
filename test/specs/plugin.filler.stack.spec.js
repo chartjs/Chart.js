@@ -36,8 +36,92 @@ describe('Plugin.filler stack geometry', function() {
     return {data, fill: 'stack', backgroundColor: 'red'};
   }
 
+  it('skips a fill value that the logarithmic scale cannot map', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {datasets: [{
+        data: [{x: 0, y: 2}, {x: 1, y: 8}, {x: 2, y: 2}],
+        fill: {value: -1},
+        backgroundColor: 'red'
+      }]},
+      options: {
+        responsive: false,
+        devicePixelRatio: 1,
+        animation: false,
+        plugins: {legend: false, tooltip: false},
+        elements: {line: {borderWidth: 0}, point: {radius: 0}},
+        scales: {
+          x: {type: 'linear', min: 0, max: 2, display: false},
+          y: {type: 'logarithmic', min: 1, max: 10, display: false}
+        }
+      }
+    });
+    expect(pixel(chart, 1, 4)[3]).toBe(0);
+  });
+
+  it('cancels the fill for a line that retraces the same stroke', function() {
+    const chart = stackChart('x', [
+      {data: [[0, 5], [2, 5]]},
+      upper([[0, 20], [2, 20], [0, 20]])
+    ]);
+    expect(pixel(chart, 1, 10)[3]).toBe(0);
+  });
+
+  it('honors negative clip offsets when filling between datasets', function() {
+    const chart = stackChart('x', [
+      {data: [[0, 5], [2, 5]]},
+      {...upper(), fill: 0, clip: -40}
+    ]);
+    expect(pixel(chart, 0.1, 10)[3]).toBe(0);
+    expect(pixel(chart, 1, 10)[3]).toBe(255);
+  });
+
+  it('composites overlapping segments separately when filling to a dataset', function() {
+    const chart = stackChart('x', [
+      {data: [[0, 0], [2, 0]]},
+      {
+        data: [[0, 5], [2, 5], [1, null], [0, 5], [2, 5]],
+        fill: 0,
+        backgroundColor: 'rgba(255, 0, 0, 0.5)'
+      }
+    ]);
+    expect(pixel(chart, 1, 2)[3]).toBe(192);
+  });
+
+  it('paints source segment colors in stroke order across overlapping target runs', function() {
+    const twoRuns = (first, last) => [[0, first], [2, first], [1, null], [0, last], [2, last]];
+    const chart = stackChart('x', [
+      {data: twoRuns(6, 4)},
+      {
+        data: twoRuns(8, 2),
+        fill: 0,
+        segment: {backgroundColor: ({p0DataIndex}) => p0DataIndex < 2 ? 'red' : 'blue'}
+      }
+    ]);
+    expect(pixel(chart, 1, 5)).toEqual([0, 0, 255, 255]);
+  });
+
+  it('keeps the curve after clipping inside a lower Bézier segment', function() {
+    const chart = stackChart('x', [
+      {data: [[0, 2], [0.6, 14], [1.4, 5], [2, 11]], tension: 0.4},
+      upper([[0.3, 21], [0.9, 21], [1.8, 21]])
+    ]);
+    // This pixel lies below the native lower curve and above the chord of the clipped piece.
+    expect(pixel(chart, 0.39, 11.5)[3]).toBe(0);
+    expect(pixel(chart, 0.39, 18)[3]).toBe(255);
+  });
+
   for (const axis of ['x', 'y']) {
     describe(`indexAxis: ${axis}`, function() {
+      it('composites overlapping segments separately across a gap', function() {
+        const chart = stackChart(axis, [{
+          data: [[0, 8], [2, 8], [1, null], [2, 6], [0, 6]],
+          fill: 'origin',
+          backgroundColor: 'rgba(255, 0, 0, 0.5)'
+        }]);
+        expect(pixel(chart, 1, 3)[3]).toBeGreaterThan(128);
+      });
+
       it('keeps the lower step in place when the upper line adds an index sample', function() {
         const chart = stackChart(axis, [
           {data: [[0, 0], [2, 10]], stepped: 'middle'},
@@ -202,6 +286,9 @@ describe('Plugin.filler stack geometry', function() {
         expect(pixel(chart, 0.3, 14)).toEqual([255, 0, 0, 255]);
         expect(pixel(chart, 1, 14)[3]).toBe(0);
         expect(pixel(chart, 1.7, 14)).toEqual([0, 0, 255, 255]);
+        const fill = vi.spyOn(chart.ctx, 'fill');
+        chart.draw();
+        expect(fill).toHaveBeenCalledTimes(2);
       });
 
       it('keeps the native Bézier path when the filled line ends inside it', function() {

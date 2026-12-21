@@ -24,6 +24,23 @@ describe('Plugin.filler radial stack geometry', function() {
     return Array.from(chart.ctx.getImageData(Math.round(point.x), Math.round(point.y), 1, 1).data);
   }
 
+  it('keeps a two-spoke non-circular target on its diameter', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {labels: ['a', 'b'], datasets: [{data: [8, 5], fill: 'end', backgroundColor: 'red'}]},
+      options: {
+        responsive: false,
+        devicePixelRatio: 1,
+        animation: false,
+        plugins: {legend: false, tooltip: false},
+        elements: {line: {borderWidth: 0}, point: {radius: 0}},
+        scales: {r: {min: 0, max: 10, display: false, grid: {circular: false}}}
+      }
+    });
+    const {xCenter, yCenter} = chart.scales.r;
+    expect(chart.ctx.getImageData(xCenter + 20, yCenter + 20, 1, 1).data[3]).toBe(0);
+  });
+
   for (const startAngle of [0, 37]) {
     it(`keeps the lower hole across the closing ray at startAngle ${startAngle}`, function() {
       const chart = radar([{data: values(4)}, stack()], {startAngle});
@@ -172,6 +189,17 @@ describe('Plugin.filler radial stack geometry', function() {
     expect(pixel(chart, 5.5, 0.6)).toEqual([0, 0, 255, 255]);
   });
 
+  it('provides parsed and raw values for radar segment callbacks', function() {
+    const data = [4, 5, 6, 7, 8, 7, 6, 5];
+    const backgroundColor = vi.fn(({p0, p1}) => p0.parsed.r < p1.parsed.r ? 'red' : 'blue');
+    const chart = radar([stack(data, {segment: {backgroundColor}})]);
+    const closing = backgroundColor.mock.calls.map(([context]) => context)
+      .find(({p0DataIndex, p1DataIndex}) => p0DataIndex === 7 && p1DataIndex === 0);
+    expect(closing.p0.raw).toBe(5);
+    expect(closing.p1.raw).toBe(4);
+    expect(pixel(chart, 7.5, 0.3)).toEqual([0, 0, 255, 255]);
+  });
+
   it('uses the same curved lower shape at beforeDraw', function() {
     const datasets = [{data: [4, 5, 3, 4, 5, 4, 3, 2], tension: 0.45}, stack()];
     const chart = radar(datasets);
@@ -219,6 +247,26 @@ describe('Plugin.filler radial stack geometry', function() {
       expect([pixel(chart, 2, negative)[3], pixel(chart, 2, positive)[3]]).toEqual([255, 0]);
     });
   }
+
+  it('classifies a positive lower path against the polygonal zero boundary', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {labels: ['a', 'b', 'c', 'd'], datasets: [
+        {data: [1, 1, 1, 1], fill: false},
+        {data: [8, 8, 8, 8], fill: 'stack', backgroundColor: 'red'}
+      ]},
+      options: {
+        responsive: false,
+        devicePixelRatio: 1,
+        animation: false,
+        plugins: {legend: false, tooltip: false},
+        elements: {line: {borderWidth: 0}, point: {radius: 0}},
+        scales: {r: {min: -10, max: 10, stacked: true, display: false, grid: {circular: false}}}
+      }
+    }, {canvas: {width: 341, height: 341}});
+    expect(pixel(chart, 1, 0.368)[3]).toBe(0);
+    expect(pixel(chart, 1, 0.45)[3]).toBe(255);
+  });
 
   it('lets a single stack use the lower path on the other side of zero', function() {
     const chart = radar([{data: values(4)}, stack(values(-4))], {stacked: 'single', min: -10});

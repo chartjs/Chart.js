@@ -34,8 +34,11 @@ export interface ScriptableContext<TType extends ChartType> {
 
 export interface ScriptableLineSegmentContext {
   type: 'segment',
-  p0: PointElement,
-  p1: PointElement,
+  p0: PointElement & {
+    parsed: PointElement['parsed'] & Partial<RadialParsedData>,
+    raw?: unknown
+  },
+  p1: ScriptableLineSegmentContext['p0'],
   p0DataIndex: number,
   p1DataIndex: number,
   datasetIndex: number

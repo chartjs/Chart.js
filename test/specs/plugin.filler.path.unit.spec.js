@@ -8,8 +8,8 @@ describe('Plugin.filler run overlap index', function() {
     const wide = path(0, 12);
     const groups = [{color: 'red', runs: [wide, path(6, 7), path(5, 5)]}];
     const overlapping = indexFillRuns(groups, 'x');
-    expect(overlapping(path(5, 6))).toEqual([{color: 'red', runs: [wide]}]);
-    expect(overlapping(path(7, 8))).toEqual([{color: 'red', runs: [wide]}]);
+    expect(overlapping(path(5, 6))).toEqual([{group: groups[0], runs: [wide]}]);
+    expect(overlapping(path(7, 8))).toEqual([{group: groups[0], runs: [wide]}]);
     expect(overlapping(path(6, 6))).toEqual([]);
     expect(overlapping(path(12, 14))).toEqual([]);
   });
@@ -21,8 +21,8 @@ describe('Plugin.filler run overlap index', function() {
       {color: 'red', runs: [path(2, 7)]},
     ];
     const overlapping = indexFillRuns(groups, 'y');
-    expect(overlapping(path(2, 8))).toEqual(groups);
-    expect(overlapping(path(3, 4))).toEqual([groups[2]]);
+    expect(overlapping(path(2, 8))).toEqual(groups.map((group) => ({group, runs: group.runs})));
+    expect(overlapping(path(3, 4))).toEqual([{group: groups[2], runs: groups[2].runs}]);
   });
 });
 

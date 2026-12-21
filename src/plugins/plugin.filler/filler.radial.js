@@ -154,14 +154,53 @@ function clipAngles(edge, center, start, end) {
   return tagEdge(trimEdge(edge, from, to), 'angle', start, end);
 }
 
-function radialSide(path, center, zero, sign) {
-  return filterRuns(path, 'angle', (edge) => {
-    const {x, y} = inLocalCoordinates(edge, center);
+function originCrossings(x, y, edge, center, zero, spokes) {
+  if (!spokes) {
     const squared = combine(multiply(x, x), multiply(y, y), 1);
     squared[0] -= zero * zero;
-    return divideEdge(edge, roots(squared), (part, from, to) => {
+    return roots(squared);
+  }
+
+  const step = TAU / spokes;
+  const offset = zero * Math.cos(step / 2);
+  const cuts = [];
+  const first = Math.floor(edge[0].angle / step);
+  const final = Math.min(Math.floor(last(edge).angle / step), spokes - 1);
+  // A regular polygon's side in each angular sector is a straight line.
+  for (let side = first; side <= final; side++) {
+    const start = side * step;
+    const end = start + step;
+    const normal = center.seam + start + step / 2;
+    const terms = project(x, y, Math.cos(normal), Math.sin(normal));
+    terms[0] -= offset;
+    for (const t of roots(terms)) {
+      const polar = Math.atan2(polynomial(t, y), polynomial(t, x));
+      const angle = relativeAngle(polar, center, side === spokes - 1 ? TAU : 0);
+      if (angle >= start - EPSILON && angle <= end + EPSILON) {
+        cuts.push(t);
+      }
+    }
+  }
+  return cuts;
+}
+
+function originDistance(x, y, center, zero, spokes) {
+  const radius = Math.hypot(x, y);
+  if (!spokes) {
+    return radius - zero;
+  }
+  const step = TAU / spokes;
+  const angle = relativeAngle(Math.atan2(y, x), center);
+  return radius * Math.cos(angle % step - step / 2) - zero * Math.cos(step / 2);
+}
+
+function radialSide(path, center, zero, sign, spokes) {
+  return filterRuns(path, 'angle', (edge) => {
+    const {x, y} = inLocalCoordinates(edge, center);
+    const cuts = originCrossings(x, y, edge, center, zero, spokes);
+    return divideEdge(edge, cuts, (part, from, to) => {
       const t = (from + to) / 2;
-      if (Math.sign(Math.hypot(polynomial(t, x), polynomial(t, y)) - zero) !== sign) {
+      if (Math.sign(originDistance(polynomial(t, x), polynomial(t, y), center, zero, spokes)) !== sign) {
         return null;
       }
       if (!from && to === 1) {
@@ -174,6 +213,7 @@ function radialSide(path, center, zero, sign) {
     });
   });
 }
+
 function polygonBaseline(center, count, radius) {
   const points = Array.from({length: count + 1}, (_, i) => radialPoint(center, i * TAU / count, radius));
   return points.slice(0, -1).map((point, i) => [point, points[i + 1]]);
@@ -183,8 +223,8 @@ export function radialGeometry(scale, area, base) {
   const seam = scale.getIndexAngle(0) - HALF_PI;
   const center = {x: scale.xCenter, y: scale.yCenter, seam, sin: Math.sin(seam), cos: Math.cos(seam)};
   const radius = scale.getDistanceFromCenterForValue(base);
-  const count = scale.getLabels().length;
-  const shape = radius && count > 2 && !scale.options.grid.circular ? polygonBaseline(center, count, radius) : null;
+  const spokes = scale.options.grid.circular ? 0 : scale.getLabels().length;
+  const shape = radius && spokes ? polygonBaseline(center, spokes, radius) : null;
   const outside = Math.hypot(
     Math.max(Math.abs(area.left - center.x), Math.abs(area.right - center.x)),
     Math.max(Math.abs(area.top - center.y), Math.abs(area.bottom - center.y))
@@ -197,6 +237,6 @@ export function radialGeometry(scale, area, base) {
     baseline: (start, end) => (shape ? slice(shape, start, end) : [arcEdge(center, start, end, radius)]),
     side: (start, end, above) => [arcEdge(center, start, end, above ? outside : 0)],
     coordinate: (value) => scale.getDistanceFromCenterForValue(value),
-    onSide: (run, zero, sign) => radialSide(run, center, zero, sign),
+    onSide: (run, zero, sign) => radialSide(run, center, zero, sign, zero > 0 && spokes > 2 ? spokes : 0),
   };
 }
