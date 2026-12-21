@@ -681,6 +681,37 @@ describe('Chart.animations', function() {
       expect(bar.options.borderRadius.topLeft).toBe(30);
       expect(corner.active()).toBe(false);
     });
+
+    for (const type of ['line', 'scatter']) {
+      it(`should stop animating replaced ${type} segment data in none mode`, function() {
+        const chart = acquireChart({
+          type,
+          data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}], showLine: true, segment: {borderWidth: 3}}]},
+          options: {
+            scales: {x: {type: 'linear'}},
+            animations: {
+              segmentData: {properties: ['parsed.y', 'raw.y'], type: 'number', duration: 500, loop: true}
+            }
+          }
+        });
+        chart.stop();
+        const [point] = chart.getDatasetMeta(0).data;
+
+        chart.data.datasets[0].data = [{x: 0, y: 7}, {x: 1, y: 8}];
+        chart.update();
+        const {parsed, raw} = point;
+        const running = Chart.animator._getAnims(chart).items.filter(animation =>
+          animation._target === parsed || animation._target === raw);
+        expect(running.length).toBe(2);
+        expect(running.every(animation => animation.active())).toBe(true);
+
+        chart.update('none');
+
+        expect(point.parsed).not.toBe(parsed);
+        expect(point.raw).not.toBe(raw);
+        expect(running.every(animation => !animation.active())).toBe(true);
+      });
+    }
   });
 
   it('should not assign shared options to target when animations are cancelled', async function() {

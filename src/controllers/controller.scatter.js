@@ -1,5 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
-import {_cancelDiscardedOptionPaths} from '../core/core.animations.js';
+import {_cancelAnimationPaths, _cancelDiscardedOptionPaths} from '../core/core.animations.js';
 import {isFinite, isNullOrUndef} from '../helpers/index.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
@@ -143,6 +143,9 @@ export default class ScatterController extends DatasetController {
       properties.skip = isNaN(iPixel) || isNaN(vPixel) || nullData;
       properties.stop = i > 0 && (Math.abs(parsed[iAxis] - prevParsed[iAxis])) > maxGapLength;
       if (segment) {
+        if (directUpdate) {
+          _cancelAnimationPaths(point, 'parsed', 'raw');
+        }
         properties.parsed = parsed;
         properties.raw = _dataset.data[i];
       }

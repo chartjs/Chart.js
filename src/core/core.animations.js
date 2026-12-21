@@ -386,13 +386,25 @@ function cancelPaths(paths) {
 function cancelReplacedPaths(animations, values) {
   const pathsByRoot = runningPaths.get(animations);
   if (pathsByRoot && values) {
-    for (const prop of Object.keys(values)) {
-      const paths = pathsByRoot.get(prop);
-      if (paths) {
-        cancelPaths(paths);
-        pathsByRoot.delete(prop);
-      }
+    cancelPathRoots(pathsByRoot, Object.keys(values));
+  }
+}
+
+function cancelPathRoots(pathsByRoot, roots) {
+  for (const prop of roots) {
+    const paths = pathsByRoot.get(prop);
+    if (paths) {
+      cancelPaths(paths);
+      pathsByRoot.delete(prop);
     }
+  }
+}
+
+/** @private */
+export function _cancelAnimationPaths(target, ...roots) {
+  const pathsByRoot = runningPaths.get(target.$animations);
+  if (pathsByRoot) {
+    cancelPathRoots(pathsByRoot, roots);
   }
 }
 
