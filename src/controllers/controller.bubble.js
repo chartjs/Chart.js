@@ -44,9 +44,27 @@ export default class BubbleController extends DatasetController {
     }
   };
 
+  /**
+   * @private
+   */
+  _resolvingParsedRadius = false;
+
   initialize() {
     this.enableOptionSharing = true;
     super.initialize();
+  }
+
+  /**
+   * @private
+   */
+  _resolveParsedRadius(index) {
+    const previous = this._resolvingParsedRadius;
+    this._resolvingParsedRadius = true;
+    try {
+      return this.resolveDataElementOptions(index).radius;
+    } finally {
+      this._resolvingParsedRadius = previous;
+    }
   }
 
   /**
@@ -56,7 +74,7 @@ export default class BubbleController extends DatasetController {
   parsePrimitiveData(meta, data, start, count) {
     const parsed = super.parsePrimitiveData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
-      parsed[i]._custom = super.resolveDataElementOptions(i + start).radius;
+      parsed[i]._custom = this._resolveParsedRadius(i + start);
     }
     return parsed;
   }
@@ -69,7 +87,7 @@ export default class BubbleController extends DatasetController {
     const parsed = super.parseArrayData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
       const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item[2], super.resolveDataElementOptions(i + start).radius);
+      parsed[i]._custom = valueOrDefault(item[2], this._resolveParsedRadius(i + start));
     }
     return parsed;
   }
@@ -82,7 +100,7 @@ export default class BubbleController extends DatasetController {
     const parsed = super.parseObjectData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
       const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item && item.r && +item.r, super.resolveDataElementOptions(i + start).radius);
+      parsed[i]._custom = valueOrDefault(item && item.r && +item.r, this._resolveParsedRadius(i + start));
     }
     return parsed;
   }
@@ -159,7 +177,7 @@ export default class BubbleController extends DatasetController {
 	 * @protected
 	 */
   resolveDataElementOptions(index, mode) {
-    const parsed = this.getParsed(index);
+    const parsed = this._resolvingParsedRadius ? undefined : this.getParsed(index);
     let values = super.resolveDataElementOptions(index, mode);
 
     // In case values were cached (and thus frozen), we need to clone the values
