@@ -442,7 +442,7 @@ new Chart(ctx, {
 })
 ```
 
-See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements)`, so that cut-off bars are placed in their visible part.
+See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements, eventPosition)`, so that cut-off bars are placed in their visible part.
 
 If you're using TypeScript, you'll also need to register the new mode:
 
