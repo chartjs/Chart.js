@@ -349,12 +349,12 @@ export default {
       const position = getRelativePosition(e, chart);
       const useChartYAxis = !options.axis && chart.options.indexAxis === 'y';
       const axis = options.axis || (useChartYAxis ? 'y' : 'x');
-      // When the chart supplies the y axis, scan all rows. Bounds based on raw bar
-      // centers can skip clipped rows and rows whose geometry is still animating.
+      // Scan all rows for the nearest visible center when using the chart's y axis.
+      // A lookup by raw centers can miss a clipped bar whose visible center is closer.
       const searchAxis = useChartYAxis ? 'xy' : axis;
       const includeInvisible = options.includeInvisible || false;
       const items = options.intersect
-        ? getIntersectItems(chart, position, searchAxis, useFinalPosition, includeInvisible)
+        ? getIntersectItems(chart, position, options.axis || 'x', useFinalPosition, includeInvisible)
         : getNearestItems(chart, position, axis, false, useFinalPosition, includeInvisible, searchAxis);
       const elements: InteractionItem[] = [];
 
