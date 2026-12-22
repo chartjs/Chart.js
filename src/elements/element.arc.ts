@@ -382,6 +382,7 @@ export default class ArcElement extends Element<ArcProps, ArcOptions> {
     borderJoinStyle: undefined,
     borderRadius: 0,
     borderWidth: 2,
+    hoverOffset: undefined,
     offset: 0,
     spacing: 0,
     spacingMode: 'angular',
