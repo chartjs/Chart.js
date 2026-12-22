@@ -187,4 +187,43 @@ describe('Chart.animations', function() {
     }, 50);
     await complete;
   });
+
+  it('should start the animations of all datasets at the same time in a chart update', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 2]}, {data: [3, 4]}, {data: [5, 6]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        scales: {y: {min: 0, max: 20}}
+      }
+    });
+    chart.stop();
+
+    // Each reading is later than the one before, as when updating a large dataset takes a while.
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 100));
+
+    const starts = () => chart.data.datasets.map((dataset, i) => chart.getDatasetMeta(i).data[0].$animations.y._start);
+
+    chart.data.datasets.forEach((dataset) => (dataset.data = [7, 8]));
+    chart.update();
+    const first = starts();
+    expect(new Set(first).size).toBe(1);
+
+    // The next update restarts the running animations at its own time.
+    chart.data.datasets.forEach((dataset) => (dataset.data = [9, 10]));
+    chart.update();
+    const second = starts();
+    expect(new Set(second).size).toBe(1);
+    expect(second[0]).toBeGreaterThan(first[0]);
+
+    // Outside an update, such as on hover, the current time is used again.
+    const before = now;
+    const element = chart.getDatasetMeta(0).data[1];
+    chart.getDatasetMeta(0).controller.updateElement(element, 1, {width: element.width + 10}, 'active');
+    expect(element.$animations.width._start).toBeGreaterThan(before);
+  });
 });
