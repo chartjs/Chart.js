@@ -57,6 +57,7 @@ export interface BarRuler {
   stackCount: number;
   scale: BarScale;
   grouped: boolean;
+  flex: boolean;
   ratio: number;
 }
 
@@ -677,6 +678,7 @@ export default class BarController extends DatasetController {
       stackCount: this._getStackCount(),
       scale: iScale,
       grouped: opts.grouped,
+      flex: barThickness === 'flex',
       // bar thickness ratio used for non-grouped bars
       ratio: barThickness ? 1 : opts.categoryPercentage * opts.barPercentage
     };
@@ -796,7 +798,7 @@ export default class BarController extends DatasetController {
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
-    } else if (options.barThickness === 'flex') {
+    } else if (ruler.flex) {
       // A non-grouped flex bar takes the whole range up to halfway to its neighbors
       const range = computeFlexCategoryTraits(index, ruler, options, 1);
       center = range.start + (range.chunk / 2);

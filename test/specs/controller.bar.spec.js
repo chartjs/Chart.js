@@ -2424,5 +2424,10 @@ describe('Chart.controllers.bar', function() {
       expect(bar.width).toBeCloseTo(spans[i] * 0.8 * 0.9, 6);
       expect(bar.x).toBeCloseTo(centers[i], 6);
     });
+
+    chart.data.datasets[0].maxBarThickness = 10;
+    chart.update();
+
+    chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
 });
