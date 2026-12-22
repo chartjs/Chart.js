@@ -1,6 +1,6 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
+import {log10} from '../helpers/helpers.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -77,7 +77,7 @@ const formatters = {
     // toFixed has a max of 20 decimal places
     let numDecimal = isNaN(logDelta) ? 1 : -1 * Math.floor(logDelta);
 
-    if (this.type === 'linear') {
+    if (ticks.length > 1 && this.type !== 'logarithmic') {
       numDecimal = linearFractionDigits(this, tickValue, index, ticks, numDecimal, notation);
     }
     numDecimal = isNaN(numDecimal) ? 1 : Math.max(Math.min(numDecimal, 20), 0);
@@ -113,7 +113,8 @@ const formatters = {
 function calculateDelta(tickValue, ticks) {
   // Figure out how many digits to show
   // The space between the first two ticks might be smaller than normal spacing
-  let delta = ticks.length > 3 ? difference(ticks[2].value, ticks[1].value) : difference(ticks[1].value, ticks[0].value);
+  const [low, high] = ticks.length > 3 ? [ticks[1], ticks[2]] : [ticks[0], ticks[1]];
+  const delta = difference(high.value, low.value);
 
   // If we have a number like 2.5 as the delta, figure out how many decimal places we need
   if (Math.abs(delta) >= 1 && tickValue !== Math.floor(tickValue)) {
@@ -121,24 +122,37 @@ function calculateDelta(tickValue, ticks) {
     return difference(tickValue, Math.floor(tickValue));
   }
 
-  // A tick off the grid, like an explicit min or max, gets one more digit than the grid ticks so
-  // it stays distinguishable from its neighbor (1.28 next to 1.3, not 1.3 twice)
-  const step = Math.abs(delta);
-  if (step > 0 && step < 1) {
-    const digits = -Math.floor(log10(step));
-    const factor = Math.pow(10, digits);
-    const nearest = Math.round(tickValue * factor) / factor;
-    const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * Number.EPSILON);
-    if (digits < 20 && Math.abs(tickValue - nearest) > tolerance) {
-      return step / 10;
-    }
-  }
-  return delta;
+  // Only a tick on the grid gets the shorter label. Any other, like an explicit min or max, is
+  // labelled from the plain subtraction, as before
+  return isOnGrid(tickValue, Math.abs(delta)) ? delta : high.value - low.value;
 }
 
 /**
- * The fraction digits of a label on a linear axis. Logarithmic and radial axes keep the digits
- * the spacing asks for.
+ * Whether a value is a multiple of the power of ten the step is in: 0.1 for a step of 0.1 or 0.5
+ * @param {number} value
+ * @param {number} step
+ * @return {boolean}
+ */
+function isOnGrid(value, step) {
+  const factor = Math.pow(10, -Math.floor(log10(step)));
+  const tolerance = Math.max(step * 1e-6, Math.abs(value) * Number.EPSILON);
+  // NaN, from a step of zero, counts as on the grid
+  return !(Math.abs(value - Math.round(value * factor) / factor) > tolerance);
+}
+
+/**
+ * The fraction digits of a label on a linear or radial axis. The digits are counted on the value
+ * itself, so a scientific label's significand gets the tick's exponent added.
+ *
+ * - A tick on the step's grid shows the step's last significant digit when the step has at most
+ *   three significant digits: a 0.25 step gives "0.50", a 2.5 step "7.5" and "5". Other steps, like
+ *   1/3 from `ticks.count`, keep the digits of the spacing's magnitude.
+ * - A tick off the grid, like a bound, gets one digit more than the grid, or fewer if its value
+ *   needs fewer, and enough to tell it apart from its nearest neighbor.
+ *
+ * Percent labels show the value times 100, so they keep the digits the spacing asks for. So do
+ * logarithmic axes, which do not call this; for them only the spacing changes, read without
+ * subtraction noise.
  * @param {object} scale
  * @param {number} tickValue
  * @param {number} index
@@ -148,64 +162,115 @@ function calculateDelta(tickValue, ticks) {
  * @return {number}
  */
 function linearFractionDigits(scale, tickValue, index, ticks, digits, notation) {
-  if (ticks.length < 2) {
+  const format = scale.options.ticks.format || {};
+  const [low, high] = ticks.length > 3 ? [ticks[1].value, ticks[2].value] : [ticks[0].value, ticks[1].value];
+  const spacing = Math.abs(difference(high, low));
+  if (format.style === 'percent' || !(spacing > 0 && spacing < Infinity)) {
     return digits;
   }
-  const format = scale.options.ticks.format;
-  const scientific = (format && format.notation || notation) === 'scientific';
-  const step = Math.abs(ticks.length > 3 ? difference(ticks[2].value, ticks[1].value) : difference(ticks[1].value, ticks[0].value));
-  const gap = nearestGap(tickValue, index, ticks);
-
-  if (step > 0 && step < 1) {
-    digits = fractionalGridDigits(tickValue, step, gap, digits);
-  }
-
-  if (scientific) {
-    // The fraction digits apply to the significand, so they are counted from the tick's exponent
-    const exponent = Math.floor(log10(Math.abs(tickValue)));
-    digits += exponent;
-    if (gap < step / 2) {
-      // A neighbor closer than half a step, like a bound next to a grid tick, needs the digits of that gap
-      digits = Math.max(digits, exponent - Math.floor(log10(gap)));
-    }
-  }
-  return digits;
+  const scientific = (format.notation || notation) === 'scientific';
+  const step = {spacing, simple: simpleStep(spacing, low, high)};
+  const places = tickPlaces(tickValue, index, ticks, step, scientific, digits);
+  return scientific ? places + Math.floor(log10(Math.abs(tickValue))) : places;
 }
 
 /**
- * The fraction digits of a tick on a grid whose step is below 1. Every tick on the grid shows the
- * step's last significant digit, so a 0.25 step gives "0.50". A tick off the grid, like a bound, gets
- * one digit more, or fewer if it needs fewer, when that states it exactly and keeps it apart from
- * its neighbors.
+ * The fraction digits of a tick, counted on its value.
  * @param {number} tickValue
- * @param {number} step - the spacing between ticks, below 1
- * @param {number} gap - the distance to the nearest tick with another value
+ * @param {number} index
+ * @param {object[]} ticks
+ * @param {{spacing: number, simple: number|undefined}} step - the spacing between ticks, and the
+ *   same without float noise when it has at most three significant digits
+ * @param {boolean} scientific
  * @param {number} digits - the digits the spacing between ticks asks for
  * @return {number}
  */
-function fractionalGridDigits(tickValue, step, gap, digits) {
-  // Only a simple step, with at most three significant digits, sets the digits
-  const simple = Number(step.toPrecision(3));
-  if (Math.abs(simple - step) > step * 1e-9) {
-    return digits;
+function tickPlaces(tickValue, index, ticks, step, scientific, digits) {
+  const {spacing, simple} = step;
+  const gridStep = simple || spacing;
+  const tolerance = Math.max(gridStep * 1e-6, Math.abs(tickValue) * 4 * Number.EPSILON);
+  if (Math.abs(tickValue - Math.round(tickValue / gridStep) * gridStep) <= tolerance) {
+    return simple ? gridTickPlaces(tickValue, simple, scientific) : digits;
   }
-  const grid = _decimalPlaces(simple);
-  if (grid === undefined || grid > 20) {
-    return digits;
-  }
+  // The digits of the grid's resolution: 2 for 0.25, 1 for 2.5, -14 for 5e14
+  const resolution = simple ? lastDigitPlace(simple) : -Math.floor(log10(spacing));
+  return offGridPlaces(tickValue, resolution, scientific, nearestGap(tickValue, index, ticks));
+}
 
-  const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * 4 * Number.EPSILON);
-  if (Math.abs(tickValue - Math.round(tickValue / step) * step) <= tolerance) {
-    return grid;
-  }
+/**
+ * The step without float noise, when it has at most three significant digits. Ticks far from 0 carry
+ * the float spacing of their values: 1700000000.1 - 1700000000.05 is 0.0500001907. A step not much
+ * larger than that spacing cannot be read to three digits.
+ * @param {number} spacing - the spacing between two ticks
+ * @param {number} low - the first of the two ticks
+ * @param {number} high - the second of the two ticks
+ * @return {number|undefined}
+ */
+function simpleStep(spacing, low, high) {
+  const noise = (Math.abs(low) + Math.abs(high)) * 4 * Number.EPSILON;
+  const simple = Number(spacing.toPrecision(3));
+  return noise < spacing * 1e-3 && Math.abs(simple - spacing) <= Math.max(spacing * 1e-9, noise) ? simple : undefined;
+}
 
-  const unit = Math.pow(10, -(grid + 1));
-  const exact = Math.abs(tickValue - Math.round(tickValue / unit) * unit) <= tolerance;
-  if (!exact || gap < unit * (1 - 1e-9)) {
-    return digits;
+/**
+ * The fraction digits of a tick on the grid of a simple step: the step's last significant digit.
+ * @param {number} tickValue
+ * @param {number} step - a step with at most three significant digits
+ * @param {boolean} scientific
+ * @return {number}
+ */
+function gridTickPlaces(tickValue, step, scientific) {
+  const grid = lastDigitPlace(step);
+  // Steps of 1 and above drop trailing zeros: "5" and "7.5" on a 2.5 step
+  return step < 1 || scientific ? grid : valuePlaces(tickValue, grid);
+}
+
+/**
+ * The fraction digits of a tick off the grid: one more than the grid's, "10.3" on a step of 2 or
+ * 20, or fewer if the value needs fewer, and enough to tell the tick apart from its nearest neighbor.
+ * @param {number} tickValue
+ * @param {number} grid - the digits of the grid's resolution
+ * @param {boolean} scientific
+ * @param {number} gap - the distance to the nearest tick with another value
+ * @return {number}
+ */
+function offGridPlaces(tickValue, grid, scientific, gap) {
+  // A scientific label counts its digits on the significand, so there the grid's place can be left
+  // of the decimal point
+  const more = (scientific ? grid : Math.max(grid, 0)) + 1;
+  const apart = gap < Infinity ? -Math.floor(log10(gap)) : -Infinity;
+  return valuePlaces(tickValue, Math.max(more, apart));
+}
+
+/**
+ * The place of a number's last significant digit, as fraction digits: 2 for 0.25, -14 for 5e14.
+ * @param {number} value - a number with at most three significant digits
+ * @return {number}
+ */
+function lastDigitPlace(value) {
+  const exponent = Math.floor(log10(Math.abs(value)));
+  // value / 10^exponent has at most three significant digits, so at most two fraction digits
+  const significand = Math.round(Math.abs(value) / Math.pow(10, exponent) * 100);
+  return valuePlaces(significand, 0) + 2 - exponent;
+}
+
+/**
+ * The fraction digits a value needs when read to the given number of places, trailing zeros
+ * dropped. The result is negative when the value ends in zeros before the decimal point.
+ * @param {number} value
+ * @param {number} places
+ * @return {number}
+ */
+function valuePlaces(value, places) {
+  let units = places >= 0 ? Math.round(value * Math.pow(10, places)) : Math.round(value / Math.pow(10, -places));
+  if (!isFinite(units) || units === 0) {
+    return places;
   }
-  // Fewer when the tick itself, read without float noise, needs fewer: 0.3 off a 0.5 grid stays "0.3"
-  return Math.min(grid + 1, _decimalPlaces(Number(tickValue.toPrecision(6))));
+  while (units % 10 === 0) {
+    units /= 10;
+    places--;
+  }
+  return places;
 }
 
 /**

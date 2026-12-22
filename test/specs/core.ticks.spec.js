@@ -271,6 +271,113 @@ describe('Test tick generators', function() {
       scale.options.ticks.format = {style: 'currency', currency: 'EUR', minimumFractionDigits: 2};
       expect(Chart.Ticks.formatters.numeric.apply(scale, [1500, 1, [{value: 1000}, {value: 1500}, {value: 2000}]])).toEqual('€1,500.00');
     });
+
+    describe('on a chart', function() {
+      function axisLabels(axis, data, type) {
+        const chart = window.acquireChart({
+          type: type || 'line',
+          data: {labels: ['a', 'b', 'c'], datasets: [{data: data || [0.5, 0.6]}]},
+          options: {locale: 'en-US', scales: {[type === 'radar' ? 'r' : 'y']: axis}}
+        });
+        return getLabels(type === 'radar' ? chart.scales.r : chart.scales.y);
+      }
+
+      function fractionDigits(label) {
+        const significand = label.split('E')[0];
+        return significand.includes('.') ? significand.split('.')[1].length : 0;
+      }
+
+      it('should drop trailing zeros on a step of 1 and above', function() {
+        expect(axisLabels({min: 0, max: 10, ticks: {stepSize: 2.5}})).toEqual(['0', '2.5', '5', '7.5', '10']);
+      });
+
+      it('should give bounds with more digits than the step one digit more than the grid', function() {
+        const labels = axisLabels({min: 0.1234567, max: 0.8765432});
+        expect(labels[0]).toBe('0.12');
+        expect(labels[labels.length - 1]).toBe('0.88');
+      });
+
+      it('should label a bound within the on-grid tolerance as on the grid', function() {
+        const labels = axisLabels({min: 0, max: 12.000000001});
+        expect(labels[labels.length - 1]).toBe('12');
+      });
+
+      it('should count the scientific digits of small values from the step', function() {
+        const labels = axisLabels({}, [1e-5, 1.3e-5]);
+        expect(labels.slice(0, 2)).toEqual(['1.00E-5', '1.05E-5']);
+        expect(Math.max(...labels.map(fractionDigits))).toBe(2);
+      });
+
+      it('should keep large values with a small step on the grid', function() {
+        const labels = axisLabels({min: 1700000000, max: 1700000001});
+        expect(labels.length).toBe(11);
+        expect(labels.every(label => fractionDigits(label) === 1)).toBe(true);
+        // The 1700000000.1 and .3 ticks are further than a millionth of the 0.05 step from the grid,
+        // by the float spacing of their values, and still show the step's two digits
+        const zoomed = axisLabels({min: 1700000000, max: 1700000000.5});
+        expect(zoomed.slice(0, 3)).toEqual(['1,700,000,000.00', '1,700,000,000.05', '1,700,000,000.10']);
+        expect(zoomed.every(label => fractionDigits(label) === 2)).toBe(true);
+        // Here the spacing between two ticks reads 0.0500001907, from the same float spacing
+        expect(axisLabels({min: 1700000000, max: 1700000000.2, ticks: {stepSize: 0.05}})).toEqual(
+          ['1,700,000,000.00', '1,700,000,000.05', '1,700,000,000.10', '1,700,000,000.15', '1,700,000,000.20']);
+      });
+
+      it('should label a tick within a millionth of the step as on the grid', function() {
+        expect(axisLabels({min: 0, max: 1.0000001, ticks: {stepSize: 0.25}}).slice(-1)).toEqual(['1.00']);
+      });
+
+      it('should read large off-grid bounds to the places of the grid', function() {
+        expect(axisLabels({min: 1700000000, max: 1700000000.81, ticks: {stepSize: 0.2}})).toEqual(
+          ['1,700,000,000.0', '1,700,000,000.2', '1,700,000,000.4', '1,700,000,000.6', '1,700,000,000.81']);
+        expect(axisLabels({bounds: 'data', ticks: {autoSkip: false}}, [12345.67, 12346])).toEqual(
+          ['12,345.67', '12,345.72', '12,345.77', '12,345.82', '12,345.87', '12,345.92', '12,345.97', '12,346.00']);
+      });
+
+      it('should give an off-grid bound one fraction digit even on a step above 10', function() {
+        expect(axisLabels({min: 0, max: 100.3, ticks: {stepSize: 20}})).toEqual(['0', '20', '40', '60', '80', '100.3']);
+      });
+
+      it('should give a bound more than one digit off the grid one digit more than the grid', function() {
+        expect(axisLabels({min: 0.2537, max: 1, ticks: {stepSize: 0.25}})).toEqual(['0.254', '0.50', '0.75', '1.00']);
+      });
+
+      it('should keep the magnitude digits on steps with more than three significant digits', function() {
+        expect(axisLabels({min: 0, max: 1, ticks: {count: 4}})).toEqual(['0', '0.3', '0.7', '1.0']);
+        expect(axisLabels({min: 0, max: 1, ticks: {count: 7}})).toEqual(['0', '0.2', '0.3', '0.5', '0.7', '0.8', '1.0']);
+        expect(axisLabels({min: 0, max: 1000, ticks: {stepSize: 476.14}})).toEqual(['0', '476.1', '952.3', '1,000']);
+      });
+
+      it('should count the scientific digits on steps of 1 and above from the step', function() {
+        const labels = axisLabels({min: 3.81e15, max: 5.34e15, ticks: {stepSize: 1.5e14, autoSkip: false}});
+        expect(labels.slice(0, 2)).toEqual(['3.81E15', '3.90E15']);
+        expect(labels.slice(-2)).toEqual(['5.25E15', '5.34E15']);
+        expect(new Set(labels).size).toBe(labels.length);
+        expect(axisLabels({min: 0, max: 1e16, ticks: {stepSize: 2.5e15}})).toEqual(['0', '2.5E15', '5.0E15', '7.5E15', '1.00E16']);
+      });
+
+      it('should keep the digits of percent labels', function() {
+        expect(axisLabels({min: 0, max: 1, ticks: {stepSize: 0.25, format: {style: 'percent'}}}))
+          .toEqual(['0%', '25.0%', '50.0%', '75.0%', '100.0%']);
+      });
+
+      it('should tell a data bound apart from a tick closer than the grid', function() {
+        const labels = axisLabels({bounds: 'data', ticks: {autoSkip: false}}, [5.345, 8.351]);
+        expect(labels.slice(-2)).toEqual(['8.345', '8.351']);
+        expect(new Set(labels).size).toBe(labels.length);
+      });
+
+      it('should apply the same rules to radial axes', function() {
+        expect(axisLabels({ticks: {autoSkip: false}}, [1e15, 5e15, 3e15], 'radar')).toEqual(
+          ['1.0E15', '1.5E15', '2.0E15', '2.5E15', '3.0E15', '3.5E15', '4.0E15', '4.5E15', '5.0E15']);
+        expect(axisLabels({min: 0, max: 1, ticks: {stepSize: 0.25}}, [0.2, 0.9, 0.5], 'radar'))
+          .toEqual(['0', '0.25', '0.50', '0.75', '1.00']);
+      });
+
+      it('should leave logarithmic bounds to the spacing digits', function() {
+        const labels = axisLabels({type: 'logarithmic', min: 0.15, max: 3.3, ticks: {autoSkip: false}});
+        expect(labels[0]).toBe('0.2');
+      });
+    });
   });
 
   it('Should generate distinct labels for linear ticks with bounds: data', function() {

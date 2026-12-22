@@ -47,7 +47,7 @@
 
 ## 7. P7: Labels tell ticks apart (#12383)
 
-- [ ] 7.1 Add the label scenarios of the `numeric-tick-labels` spec, except the `precision` one, to `core.ticks.spec.js`, after P19's spacing specs. Confirm on master:
+- [x] 7.1 Add the label scenarios of the `numeric-tick-labels` spec, except the `precision` one, to `core.ticks.spec.js`, after P19's spacing specs. Confirm on master:
   - stepSize 0.25 gives "0.3";
   - `max: 12.000000001` gives "12.000000001";
   - [1e-5, 1.3e-5] gives "1.0000000E-5".
