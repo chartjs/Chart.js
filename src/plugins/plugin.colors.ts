@@ -1,5 +1,6 @@
 import {DoughnutController, PolarAreaController, defaults} from '../index.js';
-import {overrides} from '../core/core.defaults.js';
+import type Config from '../core/core.config.js';
+import {getRoutes, overrides} from '../core/core.defaults.js';
 import registry from '../core/core.registry.js';
 import {isArray, resolveObjectKey} from '../helpers/helpers.core.js';
 import type {Chart, ChartComponent, ChartDataset} from '../types.js';
@@ -117,13 +118,26 @@ function isSameColor(a: unknown, b: unknown) {
   return a === b || (isArray(a) && isArray(b) && a.join() === b.join());
 }
 
+// A routed color that is not set reads as its target's color, so take the value
+// that was set in this scope of `defaults`
+function getSetColors(path: string, values: ColorsDescriptor = {}) {
+  const colors = {backgroundColor: values.backgroundColor, borderColor: values.borderColor};
+
+  for (const route of getRoutes(path)) {
+    colors[route.name] = route.local();
+  }
+
+  return colors;
+}
+
 function containsUserColors(
-  scope: Record<string, unknown>,
+  scope: object,
   component: unknown,
   statics: 'defaults' | 'overrides',
-  path: string
+  path: string,
+  names: string[]
 ) {
-  return ['backgroundColor', 'borderColor'].some(name => {
+  return names.some(name => {
     const key = path ? `${path}.${name}` : name;
     const color = resolveObjectKey(scope, key);
 
@@ -142,6 +156,9 @@ function containsUserDefaultsColors(chart: Chart) {
     const {type, controller} = chart.getDatasetMeta(i);
     const {datasetElementType, dataElementType} = (controller || {}) as ElementTypes;
     const controllerClass = controller && controller.constructor;
+    // The palette of an arc chart writes only the background color
+    const isArcChart = controller instanceof DoughnutController || controller instanceof PolarAreaController;
+    const names = isArcChart ? ['backgroundColor'] : ['backgroundColor', 'borderColor'];
 
     return [datasetElementType, dataElementType].some(element => {
       if (!element) {
@@ -149,14 +166,17 @@ function containsUserDefaultsColors(chart: Chart) {
       }
 
       const elementKey = `elements.${element.id}`;
-      const elementDefaults = defaults.elements[element.id];
+      const [keys] = (chart.config as unknown as Config).datasetElementScopeKeys(type, element.id);
+      const datasetColors = getSetColors(`datasets.${type}`, defaults.datasets[type]);
+      const elementColors = getSetColors(elementKey, defaults.elements[element.id]);
 
-      return ['', elementKey].some(path => containsUserColors(defaults.datasets[type], controllerClass, 'defaults', path)) ||
-        ['', elementKey, `datasets.${type}`, `datasets.${type}.${elementKey}`].some(path =>
-          containsUserColors(overrides[chartType], chartController, 'overrides', path)) ||
-        // An element color that is not set falls back to the one in `defaults`
-        (elementDefaults && ['backgroundColor', 'borderColor'].some(key =>
-          elementDefaults[key] !== defaults[key] && containsUserColors({[key]: elementDefaults[key]}, element, 'defaults', '')));
+      // An element color that is not set falls back to the one in `defaults`
+      const elementNames = names.filter(name => elementColors[name] !== defaults[name]);
+
+      return containsUserColors(datasetColors, controllerClass, 'defaults', '', names) ||
+        containsUserColors(defaults.datasets[type], controllerClass, 'defaults', elementKey, names) ||
+        keys.some(path => containsUserColors(overrides[chartType], chartController, 'overrides', path, names)) ||
+        containsUserColors(elementColors, element, 'defaults', '', elementNames);
     });
   });
 }

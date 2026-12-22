@@ -166,6 +166,61 @@ describe('Plugin.colors', () => {
       });
     }
 
+    it('should use colors plugin with forceOverride', () => {
+      withColor(Chart.defaults.datasets.bar, 'backgroundColor', () => {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+          options: {plugins: {colors: {enabled: true, forceOverride: true}}}
+        });
+
+        expect(chart.data.datasets[0].backgroundColor).toBe(palette);
+      });
+    });
+
+    it('should not use colors plugin when only a later dataset has a color', () => {
+      withColor(Chart.defaults.datasets.line, 'borderColor', () => {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}, {type: 'line', data: [1, 2]}]},
+          options: {plugins: {colors: {enabled: true}}}
+        });
+
+        expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+        expect(chart.data.datasets[1].borderColor).toBeUndefined();
+      });
+    });
+
+    for (const [root, path] of [
+      ['defaults', ['elements', 'arc']],
+      ['defaults', ['datasets', 'doughnut']],
+      ['overrides', ['doughnut']],
+    ]) {
+      it(`should keep the palette fill of a doughnut when only the border color of ${root}.${path.join('.')} is set`, () => {
+        withScope(Chart[root], path, {borderColor: red}, () => {
+          const chart = createChart('doughnut');
+
+          expect(chart.getDatasetMeta(0).data[0].options.borderColor).toBe(red);
+          expect(chart.data.datasets[0].backgroundColor).toEqual(['rgb(54, 162, 235)', 'rgb(255, 99, 132)']);
+        });
+      });
+    }
+
+    it('should keep the palette fill of a polar area chart when only the arc border color is set', () => {
+      withScope(Chart.overrides, ['polarArea'], {borderColor: red}, () => {
+        expect(createChart('polarArea').data.datasets[0].backgroundColor.length).toBe(2);
+      });
+    });
+
+    it('should not use colors plugin when the background color of a doughnut is set', () => {
+      withScope(Chart.overrides, ['doughnut'], {backgroundColor: red}, () => {
+        const chart = createChart('doughnut');
+
+        expect(chart.getDatasetMeta(0).data[0].options.backgroundColor).toBe(red);
+        expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+      });
+    });
+
     describe('built-in colors', () => {
       function withRegistered(items, fn) {
         Chart.register(...items);
@@ -204,6 +259,31 @@ describe('Plugin.colors', () => {
           const chart = createChart('customBar');
 
           expectKept(chart, chart.getDatasetMeta(0).data[0].options);
+        });
+      });
+
+      it('should use colors plugin with a custom element that routes a color to another key', () => {
+        class RoutedElement extends Chart.Element {
+          draw() {}
+        }
+        RoutedElement.id = 'routed';
+        RoutedElement.defaultRoutes = {backgroundColor: 'backgroundColor', borderColor: 'color'};
+        class CustomController extends Chart.controllers.bar {}
+        CustomController.id = 'routedBar';
+        CustomController.defaults = {dataElementType: 'routed'};
+
+        withRegistered([RoutedElement, CustomController], () => {
+          expect(createChart('routedBar').data.datasets[0].backgroundColor).toBe(palette);
+        });
+      });
+
+      it('should use colors plugin with a custom controller that routes a color to another key', () => {
+        class CustomController extends Chart.controllers.bar {}
+        CustomController.id = 'routedController';
+        CustomController.defaultRoutes = {borderColor: 'color'};
+
+        withRegistered([CustomController], () => {
+          expect(createChart('routedController').data.datasets[0].backgroundColor).toBe(palette);
         });
       });
 
