@@ -1,5 +1,6 @@
 import {DoughnutController, PolarAreaController, defaults} from '../index.js';
-import type {Chart, ChartDataset} from '../types.js';
+import {overrides} from '../core/core.defaults.js';
+import type {Chart, ChartComponent, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
   enabled?: boolean;
@@ -9,6 +10,11 @@ export interface ColorsPluginOptions {
 interface ColorsDescriptor {
   backgroundColor?: unknown;
   borderColor?: unknown;
+}
+
+interface ElementTypes {
+  datasetElementType?: ChartComponent | null;
+  dataElementType?: ChartComponent | null;
 }
 
 const BORDER_COLORS = [
@@ -92,6 +98,28 @@ function containsDefaultColorsDefenitions() {
   return defaults.borderColor !== 'rgba(0,0,0,0.1)' || defaults.backgroundColor !== 'rgba(0,0,0,0.1)';
 }
 
+// Built-in element colors and routed fallbacks do not count as set by the user
+function containsElementDefaultsColors(chart: Chart, datasetIndex: number) {
+  const controller = chart.getDatasetMeta(datasetIndex).controller as ElementTypes;
+  const {datasetElementType, dataElementType} = controller || {};
+
+  return [datasetElementType, dataElementType].some(element =>
+    element && ['backgroundColor', 'borderColor'].some(key => {
+      const color = defaults.elements[element.id][key];
+      const builtIn = element.defaults && element.defaults[key];
+
+      return color && color !== (builtIn || defaults[key]);
+    }));
+}
+
+function containsTypeColorsDefinitions(type: string) {
+  const elements = overrides[type] && overrides[type].elements;
+
+  return containsColorsDefinition(defaults.datasets[type]) ||
+    containsColorsDefinition(overrides[type]) ||
+    (elements && containsColorsDefinitions(elements));
+}
+
 export default {
   id: 'colors',
 
@@ -115,7 +143,9 @@ export default {
       containsColorsDefinitions(datasets) ||
       containsColorsDefinition(chartOptions) ||
       (elements && containsColorsDefinitions(elements)) ||
-      containsDefaultColorsDefenitions());
+      containsDefaultColorsDefenitions() ||
+      datasets.some((_, i) => containsElementDefaultsColors(chart, i) ||
+        containsTypeColorsDefinitions(chart.getDatasetMeta(i).type)));
 
     if (!options.forceOverride && containsColorDefenition) {
       return;
