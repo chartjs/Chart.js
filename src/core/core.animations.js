@@ -72,7 +72,8 @@ export default class Animations {
     const animations = [];
     const running = target.$animations || (target.$animations = {});
     const props = Object.keys(values);
-    const date = this._chart._animationDate || Date.now();
+    const batch = this._chart._animationBatch;
+    const date = batch ? batch.date : Date.now();
     let i;
 
     for (i = props.length - 1; i >= 0; --i) {
@@ -93,6 +94,7 @@ export default class Animations {
         if (cfg && animation.active()) {
           // There is an existing active animation, let's update that
           animation.update(cfg, value, date);
+          trackAnimation(batch, animation);
           continue;
         } else {
           animation.cancel();
@@ -105,6 +107,7 @@ export default class Animations {
       }
 
       running[prop] = animation = new Animation(cfg, target, prop, value, date);
+      trackAnimation(batch, animation);
       animations.push(animation);
     }
     return animations;
@@ -130,6 +133,12 @@ export default class Animations {
       animator.add(this._chart, animations);
       return true;
     }
+  }
+}
+
+function trackAnimation(batch, animation) {
+  if (batch) {
+    batch.items.add(animation);
   }
 }
 
