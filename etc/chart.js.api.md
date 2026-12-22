@@ -4560,6 +4560,7 @@ class TimeScale_2 extends Scale_2 {
     _normalized: boolean;
     // (undocumented)
     _offsets: {};
+    _paddedValue: number | undefined;
     // (undocumented)
     parse(raw: any, index?: number | null): number;
     // (undocumented)

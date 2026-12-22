@@ -125,6 +125,7 @@ describe('Time scale single point tests', function() {
     expect(scale.ticks.map(function(tick) {
       return tick.value;
     })).toEqual([timestamp]);
+    expect([scale.min - timestamp, scale.max - timestamp]).toEqual([-1, 1]);
 
     var pixel = scale.getPixelForValue(timestamp);
     expect(isFinite(pixel)).toBe(true);
@@ -186,6 +187,31 @@ describe('Time scale single point tests', function() {
     expect(scale.ticks.map(function(tick) {
       return +tick.value;
     })).toEqual([scale.min, scale.max]);
+  });
+
+  ['time', 'timeseries'].forEach(function(type) {
+    it('should keep finite limits for a ' + type + ' scale with bounds ticks, ticks source labels, and no data', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: []}]
+        },
+        options: {
+          scales: {
+            x: {
+              type: type,
+              bounds: 'ticks',
+              ticks: {
+                source: 'labels'
+              }
+            }
+          }
+        }
+      });
+
+      var scale = chart.scales.x;
+      expect(isFinite(scale.min) && isFinite(scale.max)).toBe(true);
+    });
   });
 
   it('should keep one tick when a timeseries min equals its single timestamp', function() {
@@ -268,6 +294,7 @@ describe('Time scale single point tests', function() {
     expect(scale.ticks.map(function(tick) {
       return tick.value;
     })).toEqual([timestamp]);
+    expect([scale.min - timestamp, scale.max - timestamp]).toEqual([-1, 1]);
 
     var pixel = scale.getPixelForValue(timestamp);
     expect(isFinite(pixel)).toBe(true);
@@ -536,6 +563,7 @@ describe('Time scale single point tests', function() {
       });
 
       expect(getOffsets(scale)).toEqual([0]);
+      expect([scale.min - timestamp, scale.max - timestamp]).toEqual([-1, 1]);
       expect(isFinite(scale.getPixelForValue(timestamp))).toBe(true);
     });
 
@@ -597,6 +625,21 @@ describe('Time scale single point tests', function() {
       });
 
       expect(getOffsets(scale)).toEqual([10]);
+    });
+
+    ['time', 'timeseries'].forEach(function(type) {
+      it('should keep crossed configured ' + type + ' bounds with bounds ticks', function() {
+        var scale = createScale({
+          type: type,
+          bounds: 'ticks',
+          min: timestamp + 10,
+          max: timestamp - 10,
+          ticks: {source: 'data', autoSkip: false}
+        });
+
+        expect(getOffsets(scale)).toEqual([]);
+        expect([scale.min - timestamp, scale.max - timestamp]).toEqual([10, -10]);
+      });
     });
   });
 });
