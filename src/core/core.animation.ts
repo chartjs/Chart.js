@@ -47,7 +47,7 @@ export default class Animation {
   /** @internal */
   declare _promises: {res: () => void, rej: () => void}[];
 
-  constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown) {
+  constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown, date = Date.now()) {
     const currentValue = target[prop];
 
     to = resolve([cfg.to, to, currentValue, cfg.from]);
@@ -57,7 +57,7 @@ export default class Animation {
     this._cancelled = false;
     this._fn = cfg.fn || interpolators[cfg.type || typeof from];
     this._easing = effects[cfg.easing] || effects.linear;
-    this._start = Math.floor(Date.now() + (cfg.delay || 0));
+    this._start = Math.floor(date + (cfg.delay || 0));
     this._duration = this._total = Math.floor(cfg.duration);
     this._loop = !!cfg.loop;
     this._target = target;
