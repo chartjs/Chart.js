@@ -211,6 +211,10 @@ function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTr
  * @private
  */
 function findNeighborPixel(pixels: number[], index: number, step: -1 | 1): number | null {
+  // An item without a position gets no size, so don't walk the others for it
+  if (!isFinite(pixels[index])) {
+    return null;
+  }
   for (let i = index + step; i >= 0 && i < pixels.length; i += step) {
     if (isFinite(pixels[i])) {
       return pixels[i];

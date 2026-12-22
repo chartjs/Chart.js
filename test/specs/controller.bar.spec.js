@@ -2408,19 +2408,21 @@ describe('Chart.controllers.bar', function() {
   });
 
   it('should size flex bars from the nearest neighbors that have a position', function() {
-    const dated = ['2015-01-01', '2015-01-02', '2015-01-10', '2015-01-11'].map(x => ({x, y: 1}));
+    const dates = ['2015-01-01', '2015-01-02', '2015-01-10', '2015-01-13'];
+    const [first, second, third, fourth] = dates.map(x => ({x, y: 1}));
     const missing = {x: null, y: 1};
-    const widths = function(data) {
-      const chart = window.acquireChart({
-        type: 'bar',
-        data: {datasets: [{data, barThickness: 'flex'}]},
-        options: {scales: {x: {type: 'time'}}}
-      });
-      return chart.getDatasetMeta(0).data
-        .filter((bar, i) => data[i].x !== null)
-        .map(bar => bar.width);
-    };
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {datasets: [{data: [first, second, missing, third, missing, fourth], barThickness: 'flex'}]},
+      options: {scales: {x: {type: 'time'}}}
+    });
+    const scale = chart.scales.x;
+    const [a, b, c, d] = dates.map(date => scale.getPixelForValue(+moment(date)));
+    // each bar spans half the distance between its neighbors, the ends the distance to the only one
+    const spans = [b - a, (c - a) / 2, (d - b) / 2, d - c];
+    const widths = chart.getDatasetMeta(0).data.map(bar => bar.width).filter(Number.isFinite);
 
-    expect(widths([dated[0], dated[1], missing, dated[2], missing, dated[3]])).toEqual(widths(dated));
+    expect(widths.length).toBe(4);
+    widths.forEach((width, i) => expect(width).toBeCloseTo(spans[i] * 0.8 * 0.9, 6));
   });
 });
