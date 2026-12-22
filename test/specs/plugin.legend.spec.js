@@ -28,6 +28,72 @@ describe('Legend block tests', function() {
     });
   }
 
+  describe('legend padding', function() {
+    function createChart(legend) {
+      return window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {plugins: {legend}}
+      }, {canvas: {width: 400, height: 400}});
+    }
+
+    it('should reserve space below a top legend', function() {
+      const chart = createChart({position: 'top'});
+      const top = chart.chartArea.top;
+      chart.options.plugins.legend.padding = {bottom: 30};
+      chart.update();
+      expect(chart.chartArea.top).toBe(top + 30);
+      chart.options.plugins.legend.padding = 0;
+      chart.update();
+      expect(chart.chartArea.top).toBe(top);
+    });
+
+    it('should move the title and items with left padding', function() {
+      const chart = createChart({
+        align: 'start',
+        title: {display: true, text: 'TITLE', position: 'start'}
+      });
+      const first = chart.legend.legendHitBoxes[0].left;
+      const spy = vi.spyOn(chart.ctx, 'fillText');
+      chart.legend.drawTitle();
+      const titleX = spy.mock.calls.find(args => args[0] === 'TITLE')[1];
+
+      spy.mockClear();
+      chart.options.plugins.legend.padding = {left: 20};
+      chart.update();
+      expect(chart.legend.legendHitBoxes[0].left).toBe(first + 20);
+      expect(spy.mock.calls.find(args => args[0] === 'TITLE')[1]).toBe(titleX + 20);
+      spy.mockRestore();
+    });
+
+    it('should account for right padding in an RTL legend', function() {
+      const chart = createChart({align: 'start', rtl: true});
+      const first = chart.legend.legendHitBoxes[0].left;
+      chart.options.plugins.legend.padding = {left: 5, right: 25};
+      chart.update();
+      expect(chart.legend.legendHitBoxes[0].left).toBe(first - 25);
+    });
+
+    it('should reserve space on all sides of a vertical legend', function() {
+      const chart = createChart({position: 'left', align: 'start'});
+      const {width, legendHitBoxes} = chart.legend;
+      const {left, top} = legendHitBoxes[0];
+      chart.options.plugins.legend.padding = 15;
+      chart.update();
+      expect(chart.legend.width).toBe(width + 30);
+      expect(chart.legend.legendHitBoxes[0].left).toBe(left + 15);
+      expect(chart.legend.legendHitBoxes[0].top).toBe(top + 15);
+    });
+
+    it('should wrap items within the padded width', function() {
+      const chart = createChart({maxWidth: 160});
+      expect(chart.legend.lineWidths.length).toBe(1);
+      chart.options.plugins.legend.padding = {left: 30, right: 30};
+      chart.update();
+      expect(chart.legend.lineWidths.length).toBe(2);
+    });
+  });
+
   describe('vertical legend titles', function() {
     const padding = {left: 7, right: 17};
 
@@ -177,6 +243,7 @@ describe('Legend block tests', function() {
   it('should have the correct default config', function() {
     expect(Chart.defaults.plugins.legend).toEqual({
       display: true,
+      padding: 0,
       position: 'top',
       align: 'center',
       fullSize: true,

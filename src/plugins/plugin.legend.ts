@@ -314,6 +314,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       return;
     }
 
+    const padding = toPadding(options.padding);
     const labelOpts = options.labels;
     const font = toFont(labelOpts.font);
     const titleHeight = this._computeTitleHeight();
@@ -332,11 +333,11 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     if (this.isHorizontal()) {
       const limit = Math.min(this.maxWidth, options.maxWidth || Infinity);
       this.width = limit;
-      this.height = Math.min(this._fitRows(titleHeight, layout, limit) + 10, options.maxHeight || this.maxHeight);
+      this.height = Math.min(this._fitRows(titleHeight, layout, limit - padding.width) + 10 + padding.height, options.maxHeight || this.maxHeight);
     } else {
       const limit = Math.min(this.maxHeight, options.maxHeight || Infinity);
       this.height = limit;
-      const width = Math.max(this._fitCols(titleHeight, layout, limit), this._computeTitleWidth()) + 10;
+      const width = Math.max(this._fitCols(titleHeight, layout, limit - padding.height), this._computeTitleWidth()) + 10 + padding.width;
       this.width = Math.min(width, options.maxWidth || this.maxWidth);
     }
   }
@@ -441,41 +442,54 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     return totalWidth;
   }
 
+  /**
+   * @private
+   */
+  _contentBounds() {
+    const padding = toPadding(this.options.padding);
+    const left = this.left + padding.left;
+    const top = this.top + padding.top;
+    const width = Math.max(0, this.width - padding.width);
+    const height = Math.max(0, this.height - padding.height);
+    return {left, top, width, height, right: left + width, bottom: top + height};
+  }
+
   adjustHitBoxes() {
     if (!this.options.display) {
       return;
     }
     const titleHeight = this._computeTitleHeight();
     const {legendHitBoxes: hitboxes, legendItems, options: {align, rtl, labels: {padding, textAlign: labelAlign}}} = this;
-    const rtlHelper = getRtlAdapter(rtl, this.left, this.width);
+    const {left: contentLeft, right: contentRight, top: contentTop, bottom: contentBottom, width} = this._contentBounds();
+    const rtlHelper = getRtlAdapter(rtl, contentLeft, width);
     const placement: ItemPlacement = {layout: this._labelLayout, rtlHelper, rtl};
     if (this.isHorizontal()) {
       let row = 0;
-      let left = _alignStartEnd(align, this.left + padding, this.right - this.lineWidths[row]);
+      let left = _alignStartEnd(align, contentLeft + padding, contentRight - this.lineWidths[row]);
       for (let i = 0; i < hitboxes.length; i++) {
         const hitbox = hitboxes[i];
         if (row !== hitbox.row) {
           row = hitbox.row;
-          left = _alignStartEnd(align, this.left + padding, this.right - this.lineWidths[row]);
+          left = _alignStartEnd(align, contentLeft + padding, contentRight - this.lineWidths[row]);
         }
-        hitbox.top += this.top + titleHeight + padding;
+        hitbox.top += contentTop + titleHeight + padding;
         placeItem(placement, hitbox, applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
         hitbox.left = rtlHelper.leftForLtr(rtlHelper.x(left), hitbox.width);
         left += hitbox.width + padding;
       }
     } else {
       let col = 0;
-      let top = _alignStartEnd(align, this.top + titleHeight + padding, this.bottom - this.columnSizes[col].height);
+      let top = _alignStartEnd(align, contentTop + titleHeight + padding, contentBottom - this.columnSizes[col].height);
       for (let i = 0; i < hitboxes.length; i++) {
         const hitbox = hitboxes[i];
         if (hitbox.col !== col) {
           col = hitbox.col;
-          top = _alignStartEnd(align, this.top + titleHeight + padding, this.bottom - this.columnSizes[col].height);
+          top = _alignStartEnd(align, contentTop + titleHeight + padding, contentBottom - this.columnSizes[col].height);
         }
         hitbox.top = top;
         // The left edge from fit(), before the aligned text moves the hit box.
-        const x = hitbox.left + this.left + padding;
-        const right = this._columnRight(x, col);
+        const x = hitbox.left + contentLeft + padding;
+        const right = this._columnRight(x, col, contentRight);
         const textAlign = applyItemTextAlign(legendItems[i], labelAlign);
         placeItem(placement, hitbox, textAlign, x, right);
         coverAlignedText(placement, hitbox, textAlign, x, right);
@@ -489,11 +503,12 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
    * minus padding, or the legend's right edge for the last column.
    * @param x - the left edge of the column
    * @param col - the index of the column
+   * @param right - the right edge of the content area
    * @private
    */
-  _columnRight(x: number, col: number) {
+  _columnRight(x: number, col: number, right: number) {
     const {columnSizes} = this;
-    return col < columnSizes.length - 1 ? x + columnSizes[col].width : this.right;
+    return col < columnSizes.length - 1 ? x + columnSizes[col].width : right;
   }
 
   isHorizontal() {
@@ -503,7 +518,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   draw() {
     if (this.options.display) {
       const ctx = this.ctx;
-      clipArea(ctx, this);
+      clipArea(ctx, this._contentBounds());
 
       this._draw();
 
@@ -623,7 +638,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       return;
     }
 
-    const rtlHelper = getRtlAdapter(opts.rtl, this.left, this.width);
+    const bounds = this._contentBounds();
+    const rtlHelper = getRtlAdapter(opts.rtl, bounds.left, bounds.width);
     const ctx = this.ctx;
     const position = titleOpts.position;
     const halfFontSize = titleFont.size / 2;
@@ -632,18 +648,18 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
     // These defaults are used when the legend is vertical.
     // When horizontal, they are computed below.
-    let left = this.left;
-    let maxWidth = this.width;
+    let left = bounds.left;
+    let maxWidth = bounds.width;
 
     if (this.isHorizontal()) {
       // Move left / right so that the title is above the legend lines
       maxWidth = Math.max(...this.lineWidths);
-      y = this.top + topPaddingPlusHalfFontSize;
-      left = _alignStartEnd(opts.align, left, this.right - maxWidth);
+      y = bounds.top + topPaddingPlusHalfFontSize;
+      left = _alignStartEnd(opts.align, left, bounds.right - maxWidth);
     } else {
       // Move down so that the title is above the legend stack in every alignment
       const maxHeight = this.columnSizes.reduce((acc, size) => Math.max(acc, size.height), 0);
-      y = topPaddingPlusHalfFontSize + _alignStartEnd(opts.align, this.top, this.bottom - maxHeight - opts.labels.padding - this._computeTitleHeight());
+      y = topPaddingPlusHalfFontSize + _alignStartEnd(opts.align, bounds.top, bounds.bottom - maxHeight - opts.labels.padding - this._computeTitleHeight());
     }
 
     // Now that we know the left edge of the inner legend box, compute the correct
@@ -696,8 +712,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   _getLegendItemAt(x: number, y: number): LegendItem | null {
     let i: number, hitBox: LegendHitBox, lh: LegendHitBox[];
 
-    if (_isBetween(x, this.left, this.right)
-      && _isBetween(y, this.top, this.bottom)) {
+    const bounds = this._contentBounds();
+    if (_isBetween(x, bounds.left, bounds.right)
+      && _isBetween(y, bounds.top, bounds.bottom)) {
       // See if we are touching one of the dataset boxes
       lh = this.legendHitBoxes;
       for (i = 0; i < lh.length; ++i) {
@@ -829,6 +846,7 @@ export default {
     display: true,
     position: 'top',
     align: 'center',
+    padding: 0,
     fullSize: true,
     reverse: false,
     weight: 1000,

@@ -2136,6 +2136,7 @@ interface LegendOptions<TType extends ChartType> {
     onClick(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onHover(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onLeave(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
+    padding: Padding;
     position: LayoutPosition;
     reverse: boolean;
     rtl: boolean;
@@ -3900,7 +3901,7 @@ type TooltipXAlignment = 'left' | 'center' | 'right';
 type TooltipYAlignment = 'top' | 'center' | 'bottom';
 
 // @public
-export function toPadding(value?: number | TRBL): ChartArea;
+export function toPadding(value?: Padding): ChartArea;
 
 // @public (undocumented)
 export const toPercentage: (value: number | string, dimension: number) => number;
@@ -3909,7 +3910,7 @@ export const toPercentage: (value: number | string, dimension: number) => number
 export function toRadians(degrees: number): number;
 
 // @public
-export function toTRBL(value: number | TRBL | Point): Record<"left" | "top" | "bottom" | "right", number>;
+export function toTRBL(value: Padding): Record<"left" | "top" | "bottom" | "right", number>;
 
 // @public
 export function toTRBLCorners(value: number | TRBLCorners): Record<"topLeft" | "topRight" | "bottomLeft" | "bottomRight", number>;
