@@ -711,7 +711,6 @@ export declare class DatasetController<
     parsed: unknown[],
     stack: boolean | string
   ): void;
-  protected _isDataVisibleForValueScale(index: number): boolean;
   protected getMinMax(scale: Scale, canStack?: boolean): { min: number; max: number };
 }
 

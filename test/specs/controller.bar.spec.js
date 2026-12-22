@@ -30,10 +30,61 @@ describe('Chart.controllers.bar', function() {
       chart.hide(0, 1);
       expect(x.min).toBe(0);
       expect(x.max).toBe(8);
+      expect(chart.getDatasetMeta(0).data[1].width).toBe(0);
 
       chart.show(0, 1);
       expect(x.min).toBeLessThanOrEqual(-50);
       expect(x.max).toBeGreaterThanOrEqual(100);
+    });
+
+    it('should keep a hidden floating bar inside the chart area', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [[10, 90], [200, 210]]}]},
+        options: {animation: false}
+      });
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data[1].base).toBeCloseToPixel(chart.chartArea.top);
+    });
+
+    it.each([true, false])('should keep hidden bars out of the stack when data grows (parsing: %s)', function(parsing) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [
+          {data: [{x: 0, y: 5}, {x: 1, y: 100}, {x: 7, y: 2}]},
+          {data: [{x: 0, y: 1}, {x: 1, y: 10}]}
+        ]},
+        options: {animation: false, parsing, scales: {x: {type: 'linear'}, y: {stacked: true}}}
+      });
+      const [first, second] = chart.data.datasets;
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      first.data = first.data.concat({x: 2, y: 500});
+      second.data = second.data.concat({x: 2, y: 20});
+      chart.update();
+
+      const {y} = chart.scales;
+      const bars = chart.getDatasetMeta(1).data;
+      expect(bars[2].y).toBeCloseToPixel(y.getPixelForValue(520));
+      expect(bars[0].y).toBeCloseToPixel(y.getPixelForValue(1));
+    });
+
+    it('should keep the linear index axis range', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}, {x: 7, y: 3}]}]},
+        options: {animation: false, scales: {x: {type: 'linear'}}}
+      });
+      const max = chart.scales.x.max;
+
+      chart.toggleDataVisibility(2);
+      chart.update();
+
+      expect(chart.scales.x.max).toBe(max);
     });
 
     it.each([true, false])('should remove a hidden bar from the stack and scale bounds (parsing: %s)', function(parsing) {

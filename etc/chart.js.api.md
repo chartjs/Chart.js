@@ -1707,8 +1707,6 @@ export class DatasetController<TType extends ChartType = ChartType, TElement ext
     // (undocumented)
     initialize(): void;
     // (undocumented)
-    protected _isDataVisibleForValueScale(index: number): boolean;
-    // (undocumented)
     linkScales(): void;
     // (undocumented)
     parse(start: number, count: number): void;

@@ -1,6 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {
-  _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
+  _arrayUnique, _limitValue, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
@@ -744,7 +744,10 @@ export default class BarController extends DatasetController {
     if (visible) {
       head = vScale.getPixelForValue(start + length);
     } else {
-      // When not visible, no height
+      // When not visible, collapse at the nearest end of the scale.
+      const startPixel = vScale.getPixelForDecimal(0);
+      const endPixel = vScale.getPixelForDecimal(1);
+      base = _limitValue(base, Math.min(startPixel, endPixel), Math.max(startPixel, endPixel));
       head = base;
     }
 
