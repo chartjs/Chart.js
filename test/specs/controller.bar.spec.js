@@ -2406,4 +2406,21 @@ describe('Chart.controllers.bar', function() {
       after: []
     }]);
   });
+
+  it('should size flex bars from the nearest neighbors that have a position', function() {
+    const dated = ['2015-01-01', '2015-01-02', '2015-01-10', '2015-01-11'].map(x => ({x, y: 1}));
+    const missing = {x: null, y: 1};
+    const widths = function(data) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [{data, barThickness: 'flex'}]},
+        options: {scales: {x: {type: 'time'}}}
+      });
+      return chart.getDatasetMeta(0).data
+        .filter((bar, i) => data[i].x !== null)
+        .map(bar => bar.width);
+    };
+
+    expect(widths([dated[0], dated[1], missing, dated[2], missing, dated[3]])).toEqual(widths(dated));
+  });
 });

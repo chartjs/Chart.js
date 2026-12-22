@@ -1,7 +1,7 @@
 import DatasetController from '../core/core.datasetController.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
-  valueOrDefault, resolveObjectKey, sign, defined
+  valueOrDefault, resolveObjectKey, sign, defined, isFinite
 } from '../helpers/index.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
 import type BarElement from '../elements/element.bar.js';
@@ -206,6 +206,20 @@ function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTr
 }
 
 /**
+ * Returns the pixel of the closest item before (`step` -1) or after (`step` 1) `index`
+ * that has a position, or null when there is none.
+ * @private
+ */
+function findNeighborPixel(pixels: number[], index: number, step: -1 | 1): number | null {
+  for (let i = index + step; i >= 0 && i < pixels.length; i += step) {
+    if (isFinite(pixels[i])) {
+      return pixels[i];
+    }
+  }
+  return null;
+}
+
+/**
  * Computes an "optimal" category that globally arranges bars side by side (no gap when
  * percentage options are 1), based on the previous and following categories. This mode
  * generates bars with different widths when data are not evenly spaced.
@@ -214,8 +228,8 @@ function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTr
 function computeFlexCategoryTraits(index: number, ruler: BarRuler, options: BarTraitOptions, stackCount: number) {
   const pixels = ruler.pixels;
   const curr = pixels[index];
-  let prev = index > 0 ? pixels[index - 1] : null;
-  let next = index < pixels.length - 1 ? pixels[index + 1] : null;
+  let prev = findNeighborPixel(pixels, index, -1);
+  let next = findNeighborPixel(pixels, index, 1);
   const percent = options.categoryPercentage;
 
   if (prev === null) {
