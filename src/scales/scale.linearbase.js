@@ -141,7 +141,15 @@ function generateTicks(generationOptions, dataRange) {
     return [{value: niceMin}, {value: niceMax}];
   }
   niceMin = Math.round(niceMin * factor) / factor;
-  niceMax = Math.round(niceMax * factor) / factor;
+  const roundedMax = Math.round(niceMax * factor) / factor;
+  // With bounds: 'data' niceMax is the data maximum, which can have more decimals than
+  // the factor. Keep it when rounding would move the last tick above the data, unless
+  // the difference is only floating point error.
+  const epsilon = Math.max(spacing, Math.abs(niceMax)) * 1e-12;
+  if (bounds !== 'data' || maxDefined || roundedMax < niceMax || almostEquals(roundedMax, niceMax, epsilon)) {
+    niceMax = roundedMax;
+  }
+  const lastValue = maxDefined ? max : niceMax;
 
   let j = 0;
   if (minDefined) {
@@ -162,7 +170,7 @@ function generateTicks(generationOptions, dataRange) {
 
   for (; j < numSpaces; ++j) {
     const tickValue = Math.round((niceMin + j * spacing) * factor) / factor;
-    if (maxDefined && tickValue > max) {
+    if (tickValue > lastValue) {
       break;
     }
     ticks.push({value: tickValue});

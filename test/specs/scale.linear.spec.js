@@ -1324,6 +1324,42 @@ describe('Linear Scale', function() {
     ]);
   });
 
+  [
+    {data: [-50, -10, 2.5], ticks: {stepSize: 20}, expected: [-50, -30, -10, 2.5]},
+    {data: [-0.1, 0.1, 0.25], ticks: {stepSize: 0.1}, expected: [-0.1, 0, 0.1, 0.2, 0.25]},
+    // the minimum is rounded to the precision, so the ticks are not counted from the data minimum
+    {data: [0.6, 2.7], ticks: {precision: 0}, expected: [1, 2, 2.7]},
+    // the step is large compared to the decimals of the data max
+    {data: [-475948, -233308.4], ticks: {stepSize: 200000}, expected: [-475948, -275948, -233308.4]},
+    // above the data max only by floating point error
+    {data: [0, 0.7999999999999999], ticks: {stepSize: 0.1}, expected: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]}
+  ].forEach(({data, ticks, expected}) => {
+    it('Should not round the last tick above the data max for data ' + JSON.stringify(data) + ' with ' + JSON.stringify(ticks), function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: data.map(String),
+          datasets: [{data}]
+        },
+        options: {
+          scales: {
+            y: {
+              type: 'linear',
+              bounds: 'data',
+              ticks: {
+                autoSkip: false,
+                ...ticks
+              }
+            }
+          }
+        }
+      });
+
+      expect(chart.scales.y.max).toBe(Math.max(...data));
+      expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
+    });
+  });
+
   it('Should not repeat the last tick when the tick count is whole within the precision of the bounds', function() {
     var chart = window.acquireChart({
       type: 'line',
