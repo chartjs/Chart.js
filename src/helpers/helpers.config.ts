@@ -14,6 +14,12 @@ import {isArray, isFunction, isObject, resolveObjectKey, _capitalize} from './he
 
 export * from './helpers.config.types.js';
 
+const resolverPaths = new WeakMap<() => AnyObject, (string | number | symbol)[]>();
+
+function getResolverPath(resolver: ResolverCache) {
+  return resolverPaths.get(resolver._getTarget) || [];
+}
+
 /**
  * Creates a Proxy for resolving raw values for options.
  * @param scopes - The option scopes to look for values, in resolution order
@@ -45,7 +51,11 @@ export function _createResolver<
     _rootScopes: finalRootScopes,
     _fallback: fallback,
     _getTarget: getTarget,
-    override: (scope: AnyObject) => _createResolver([scope, ...scopes], prefixes, finalRootScopes, fallback),
+    override: (scope: AnyObject) => {
+      const getOverrideTarget = () => scope;
+      resolverPaths.set(getOverrideTarget, [Symbol()]);
+      return _createResolver([scope, ...scopes], prefixes, finalRootScopes, fallback, getOverrideTarget);
+    },
   };
   return new Proxy(cache, {
     /**
@@ -195,7 +205,11 @@ export function _attachContext<
     set(target, prop, value) {
       const assignedResolver = value && value._proxy;
       if (assignedResolver && isFunction(assignedResolver._getTarget)) {
-        value = assignedResolver._rootScopes[0] === proxy._rootScopes[0] ? assignedResolver._getTarget() : assignedResolver;
+        const sourcePath = getResolverPath(assignedResolver);
+        const destinationPath = getResolverPath(proxy);
+        const samePath = sourcePath.length === destinationPath.length + 1
+          && destinationPath.every((key, index) => key === sourcePath[index]) && sourcePath[sourcePath.length - 1] === prop;
+        value = assignedResolver._rootScopes[0] === proxy._rootScopes[0] && samePath ? assignedResolver._getTarget() : assignedResolver;
       }
       proxy[prop] = value;
       delete target[prop]; // remove from cache
@@ -293,8 +307,8 @@ function _resolveArray(
     const arr = value;
     const scopes = _proxy._scopes.filter(s => s !== arr);
     value = [];
-    for (const item of arr) {
-      const resolver = createSubResolver(scopes, _proxy, prop, item);
+    for (const [index, item] of arr.entries()) {
+      const resolver = createSubResolver(scopes, _proxy, prop, item, index);
       // No second proxy: a scriptable option in an item reads the item's own options,
       // not the array of the second proxy
       value.push(_attachContext(resolver, _context, undefined, descriptors));
@@ -348,7 +362,8 @@ function createSubResolver(
   parentScopes: AnyObject[],
   resolver: ResolverCache,
   prop: ResolverObjectKey,
-  value: unknown
+  value: unknown,
+  index?: number
 ) {
   const rootScopes = resolver._rootScopes;
   const fallback = resolveFallback(resolver._fallback, prop, value);
@@ -365,8 +380,13 @@ function createSubResolver(
       return false;
     }
   }
-  return _createResolver(Array.from(set), [''], rootScopes, fallback,
-    () => subGetTarget(resolver, prop as string, value));
+  const path = [...getResolverPath(resolver), prop as string];
+  if (typeof index !== 'undefined') {
+    path.push(index);
+  }
+  const getTarget = () => subGetTarget(resolver, prop as string, value);
+  resolverPaths.set(getTarget, path);
+  return _createResolver(Array.from(set), [''], rootScopes, fallback, getTarget);
 }
 
 function addScopesFromKey(

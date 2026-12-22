@@ -571,6 +571,16 @@ describe('Chart.helpers.config', function() {
       expect(destination.nested.value).toBe('destination');
     });
 
+    it('should retain inherited options when nested properties share a name', function() {
+      const options = {left: {nested: {}}, right: {nested: {}}};
+      const defaults = {left: {nested: {value: 'left'}}, right: {nested: {value: 'right'}}};
+      const createOptions = () => _attachContext(_createResolver([options, defaults]), {});
+      const opts = createOptions();
+
+      opts.right.nested = opts.left.nested;
+      expect(createOptions().right.nested.value).toBe('left');
+    });
+
     it('should resolve each option only once', function() {
       let calls = 0;
       const options = {

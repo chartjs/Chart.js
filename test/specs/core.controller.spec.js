@@ -145,6 +145,14 @@ describe('Chart', function() {
       expect(destination.options.hover.mode).toBe('index');
     });
 
+    it('should retain inherited hover options when assigned to another property', function() {
+      const chart = acquireChart({type: 'bar', options: {interaction: {mode: 'index'}}});
+
+      chart.options.interaction = chart.options.hover;
+      chart.update();
+      expect(chart.options.interaction.mode).toBe('index');
+    });
+
     it('should override default options', function() {
       var callback = function() {};
       var defaults = Chart.defaults;
