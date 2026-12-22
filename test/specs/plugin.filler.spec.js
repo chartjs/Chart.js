@@ -1,0 +1,464 @@
+describe('Plugin.filler', function() {
+  const fillerPluginRegisterWarning = 'Tried to use the \'fill\' option without the \'Filler\' plugin enabled. Please import and register the \'Filler\' plugin and make sure it is not disabled in the options';
+  function decodedFillValues(chart) {
+    return chart.data.datasets.map(function(dataset, index) {
+      var meta = chart.getDatasetMeta(index) || {};
+      expect(meta.$filler).toBeDefined();
+      return meta.$filler.fill;
+    });
+  }
+
+  describe('dataset.fill', function() {
+    it('Should show a warning when trying to use the filler plugin in the dataset when it\'s not registered', function() {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      Chart.unregister(Chart.Filler);
+      window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            fill: true
+          }]
+        }
+      });
+
+      expect(console.warn).toHaveBeenCalledWith(fillerPluginRegisterWarning);
+
+      Chart.register(Chart.Filler);
+    });
+
+    it('Should show a warning when trying to use the filler plugin in the root options when it\'s not registered', function() {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      Chart.unregister(Chart.Filler);
+      window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+          }]
+        },
+        options: {
+          fill: true
+        }
+      });
+
+      expect(console.warn).toHaveBeenCalledWith(fillerPluginRegisterWarning);
+
+      Chart.register(Chart.Filler);
+    });
+
+    it('should support boundaries', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 'origin'},
+            {fill: 'start'},
+            {fill: 'end'},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual(['origin', 'start', 'end']);
+    });
+
+    it('should support absolute dataset index', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 1},
+            {fill: 3},
+            {fill: 0},
+            {fill: 2},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([1, 3, 0, 2]);
+    });
+
+    it('should support relative dataset index', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: '+3'},
+            {fill: '-1'},
+            {fill: '+1'},
+            {fill: '-2'},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        3, // 0 + 3
+        0, // 1 - 1
+        3, // 2 + 1
+        1, // 3 - 2
+      ]);
+    });
+
+    it('should handle default fill when true (origin)', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: true},
+            {fill: false},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual(['origin', false]);
+    });
+
+    it('should ignore self dataset index', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 0},
+            {fill: '-0'},
+            {fill: '+0'},
+            {fill: 3},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        false, // 0 === 0
+        false, // 1 === 1 - 0
+        false, // 2 === 2 + 0
+        false, // 3 === 3
+      ]);
+    });
+
+    it('should ignore out of bounds dataset index', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: -2},
+            {fill: 4},
+            {fill: '-3'},
+            {fill: '+1'},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        false, // 0 - 2 < 0
+        false, // 1 + 4 > 3
+        false, // 2 - 3 < 0
+        false, // 3 + 1 > 3
+      ]);
+    });
+
+    it('should ignore invalid values', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 'foo'},
+            {fill: '+foo'},
+            {fill: '-foo'},
+            {fill: '+1.1'},
+            {fill: '-2.2'},
+            {fill: 3.3},
+            {fill: -4.4},
+            {fill: NaN},
+            {fill: Infinity},
+            {fill: ''},
+            {fill: null},
+            {fill: []},
+          ]
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        false, // NaN (string)
+        false, // NaN (string)
+        false, // NaN (string)
+        false, // float (string)
+        false, // float (string)
+        false, // float (number)
+        false, // float (number)
+        false, // NaN
+        false, // !isFinite
+        false, // empty string
+        false, // null
+        false, // array
+      ]);
+    });
+  });
+
+  describe('options.plugins.filler.propagate', function() {
+    it('should compute propagated fill targets if true', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 'start', hidden: true},
+            {fill: '-1', hidden: true},
+            {fill: 1, hidden: true},
+            {fill: '-2', hidden: true},
+            {fill: '+1'},
+            {fill: '+2'},
+            {fill: '-1'},
+            {fill: 'end', hidden: true},
+          ]
+        },
+        options: {
+          plugins: {
+            filler: {
+              propagate: true
+            }
+          }
+        }
+      });
+
+
+      expect(decodedFillValues(chart)).toEqual([
+        'start', // 'start'
+        'start', // 1 - 1 -> 0 (hidden) -> 'start'
+        'start', // 1 (hidden) -> 0 (hidden) -> 'start'
+        'start', // 3 - 2 -> 1 (hidden) -> 0 (hidden) -> 'start'
+        5,       // 4 + 1
+        'end',   // 5 + 2 -> 7 (hidden) -> 'end'
+        5,       // 6 - 1 -> 5
+        'end',   // 'end'
+      ]);
+    });
+
+    it('should preserve initial fill targets if false', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 'start', hidden: true},
+            {fill: '-1', hidden: true},
+            {fill: 1, hidden: true},
+            {fill: '-2', hidden: true},
+            {fill: '+1'},
+            {fill: '+2'},
+            {fill: '-1'},
+            {fill: 'end', hidden: true},
+          ]
+        },
+        options: {
+          plugins: {
+            filler: {
+              propagate: false
+            }
+          }
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        'start', // 'origin'
+        0,       // 1 - 1
+        1,       // 1
+        1,       // 3 - 2
+        5,       // 4 + 1
+        7,       // 5 + 2
+        5,       // 6 - 1
+        'end',   // 'end'
+      ]);
+    });
+
+    it('should prevent recursive propagation', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: '+2', hidden: true},
+            {fill: '-1', hidden: true},
+            {fill: '-1', hidden: true},
+            {fill: '-2'}
+          ]
+        },
+        options: {
+          plugins: {
+            filler: {
+              propagate: true
+            }
+          }
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual([
+        false, // 0 + 2 -> 2 (hidden) -> 1 (hidden) -> 0 (loop)
+        false, // 1 - 1 -> 0 (hidden) -> 2 (hidden) -> 1 (loop)
+        false, // 2 - 1 -> 1 (hidden) -> 0 (hidden) -> 2 (loop)
+        false, // 3 - 2 -> 1 (hidden) -> 0 (hidden) -> 2 (hidden) -> 1 (loop)
+      ]);
+    });
+  });
+
+  describe('boundary line', function() {
+    function boundaryPointCount(xValues, xOptions) {
+      const interpolate = vi.spyOn(Chart.elements.LineElement.prototype, 'interpolate');
+      window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data: xValues.map((x, i) => ({x, y: i + 1})),
+            fill: true,
+            segment: {
+              borderColor: (ctx) => (ctx.p0DataIndex % 2 ? 'red' : 'blue')
+            }
+          }]
+        },
+        options: {
+          scales: {
+            x: {type: 'linear', ...xOptions}
+          }
+        }
+      });
+      return interpolate.mock.contexts.at(-1).points.length;
+    }
+
+    it('should only keep the ends when the line moves forward', function() {
+      expect(boundaryPointCount([0, 1, 2, 3])).toBe(2);
+    });
+
+    it('should keep a pair of points for each segment when the line turns back', function() {
+      expect(boundaryPointCount([0, 2, 1, 3])).toBe(6);
+    });
+
+    it('should keep a pair of points for each segment on a reversed scale', function() {
+      expect(boundaryPointCount([0, 1, 2, 3], {reverse: true})).toBe(6);
+    });
+  });
+
+  describe('stack fill', function() {
+    it('should fill to the stepped line below', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [0, 10], stepped: true},
+            {data: [10, 10], stepped: true, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'},
+          ]
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 20}}
+        }
+      });
+
+      const x = Math.round(chart.scales.x.getPixelForValue(0.75));
+      const y = Math.round(chart.scales.y.getPixelForValue(2));
+      const [r, g, b, a] = chart.ctx.getImageData(x, y, 1, 1).data;
+
+      expect([r, g, b, a]).toEqual([255, 0, 0, 255]);
+    });
+
+    function stackAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: datasets[0].data.map((value, index) => String(index)),
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 25}}
+        }
+      });
+
+      return (index, value) => {
+        const x = Math.round(chart.scales.x.getPixelForValue(index));
+        const y = Math.round(chart.scales.y.getPixelForValue(value));
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+    }
+
+    [
+      {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
+      {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
+      {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
+    ].forEach(({stepped, filled, empty}) => {
+      it(`should follow the nearest line below with stepped: ${stepped}`, function() {
+        const alpha = stackAlpha([
+          {data: [0, 0]},
+          {data: [0, 10], stepped},
+          {data: [10, 10]},
+        ]);
+
+        expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
+        expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
+      });
+    });
+
+    it('should follow the straight line below a stepped line without points', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2]},
+        {data: [null, null, null], stepped: true},
+        {data: [5, 5, 5]},
+      ]);
+
+      expect(alpha(0.5, 9)).toBe(255);
+      expect(alpha(0.5, 5)).toBe(0);
+    });
+
+    it('should follow the straight line below a gap in a stepped line', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2, 12, 2]},
+        {data: [3, 3, null, 3, 3], stepped: true},
+        {data: [5, 5, 5, 5, 5]},
+      ]);
+
+      expect(alpha(1.5, 9)).toBe(255);
+      expect(alpha(1.5, 5)).toBe(0);
+    });
+
+    function linearAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            x: {type: 'linear', display: false, min: 0, max: 2},
+            y: {display: false, min: 0, max: 25}
+          }
+        }
+      });
+
+      return (x, y) => chart.ctx.getImageData(
+        Math.round(chart.scales.x.getPixelForValue(x)),
+        Math.round(chart.scales.y.getPixelForValue(y)), 1, 1).data[3];
+    }
+
+    it('should not move the step of a stepped line on a different x grid', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 2, y: 10}], stepped: 'middle'},
+        {data: [{x: 0, y: 20}, {x: 0.5, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(1.1, 3)).toBe(0);
+    });
+
+    it('should not move the step of a stepped line spanning a gap', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 1, y: null}, {x: 2, y: 10}], stepped: 'middle', spanGaps: true},
+        {data: [{x: 0, y: 20}, {x: 1, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(0.6, 8)).toBe(255);
+    });
+  });
+});

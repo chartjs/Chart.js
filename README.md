@@ -25,7 +25,7 @@ All the links point to the new version 4 of the lib.
 * [Axes](https://www.chartjs.org/docs/latest/axes/index)
 * [Developers](https://www.chartjs.org/docs/latest/developers/index)
 * [Popular Extensions](https://github.com/chartjs/awesome)
-* [Samples](https://www.chartjs.org/samples/)
+* [Samples](https://www.chartjs.org/docs/latest/samples/information.html)
 
 In case you are looking for an older version of the docs, you will have to specify the specific version in the url like this: [https://www.chartjs.org/docs/2.9.4/](https://www.chartjs.org/docs/2.9.4/)
 

@@ -53,12 +53,13 @@ let chart = new Chart(ctx, {
     data: data,
     options: {
         scales: {
-          r: {
-            ticks: {
-              backdropPadding: {
-                  x: 10,
-                  y: 4
-              }
+            r: {
+                ticks: {
+                    backdropPadding: {
+                        x: 10,
+                        y: 4
+                    }
+                }
             }
         }
     }
