@@ -205,6 +205,10 @@ export default class LogarithmicScale extends Scale {
     if (inside.length && inside.length < ticks.length) {
       ticks.splice(0, ticks.length, ...inside);
       this._labelSizes = null;
+      // Callbacks that depend on the index see the ticks that are drawn
+      if (this.options.ticks.callback !== Ticks.formatters.logarithmic) {
+        this.generateTickLabels(ticks);
+      }
     }
     super.beforeFit();
   }

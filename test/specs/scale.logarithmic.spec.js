@@ -1319,6 +1319,50 @@ describe('Logarithmic Scale tests', function() {
 
       expect(scale.ticks.map((tick) => tick.value)).toEqual([100]);
     });
+
+    it('should give an index based callback the ticks that are drawn', function() {
+      var callback = (value, index, ticks) => index === 0 || index === ticks.length - 1 ? value + ' ms' : '' + value;
+      var {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {ticks: {callback}}).scales.y;
+
+      expect(ticks[0].label).toEqual('20 ms');
+      expect(ticks[ticks.length - 1].label).toEqual('900 ms');
+    });
+
+    it('should keep a tick that afterBuildTicks moved to another value outside the data', function() {
+      var afterBuildTicks = (axis) => {
+        axis.ticks[0].value = 5;
+      };
+      var {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {afterBuildTicks}).scales.y;
+
+      expect(ticks[0].value).toEqual(5);
+    });
+
+    it('should call beforeFit with the ticks inside the data', function() {
+      var values;
+      var beforeFit = (axis) => {
+        values = axis.ticks.map((tick) => tick.value);
+      };
+      acquireLogChart([12, 60, 980], 'data', 400, {beforeFit});
+
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
+    });
+
+    it('should size the axis from the ticks that are left', function() {
+      var chart = window.acquireChart({
+        type: 'scatter',
+        data: {datasets: [{data: [{x: 12, y: 0}, {x: 980, y: 1}]}]},
+        options: {scales: {x: {type: 'logarithmic', bounds: 'data', ticks: {autoSkip: false}}}}
+      }, {canvas: {width: 500, height: 300}});
+      var scale = chart.scales.x;
+
+      expect(scale._getLabelSizes().widths.length).toEqual(scale.ticks.length);
+    });
+
+    it('should remove a tick just outside the data', function() {
+      var {ticks} = acquireLogChart([10.05, 980], 'data', 500).scales.y;
+
+      expect(ticks[0].value).toBeGreaterThan(10);
+    });
   });
 
   // The value range of a logarithmic scale is in decades, not in tick values.
