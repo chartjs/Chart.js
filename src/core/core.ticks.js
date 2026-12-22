@@ -113,7 +113,20 @@ function calculateDelta(tickValue, ticks) {
   // If we have a number like 2.5 as the delta, figure out how many decimal places we need
   if (Math.abs(delta) >= 1 && tickValue !== Math.floor(tickValue)) {
     // not an integer
-    delta = difference(tickValue, Math.floor(tickValue));
+    return difference(tickValue, Math.floor(tickValue));
+  }
+
+  // A tick off the grid, like an explicit min or max, gets one more digit than the grid ticks so
+  // it stays distinguishable from its neighbor (1.28 next to 1.3, not 1.3 twice)
+  const step = Math.abs(delta);
+  if (step > 0 && step < 1) {
+    const digits = -Math.floor(log10(step));
+    const factor = Math.pow(10, digits);
+    const nearest = Math.round(tickValue * factor) / factor;
+    const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * Number.EPSILON);
+    if (digits < 20 && Math.abs(tickValue - nearest) > tolerance) {
+      return step / 10;
+    }
   }
   return delta;
 }

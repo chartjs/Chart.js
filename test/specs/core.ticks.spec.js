@@ -158,6 +158,24 @@ describe('Test tick generators', function() {
         .toEqual(['0.0022', '0.0023', '0.0024', '0.0025']);
     });
 
+    it('should not add a decimal for floating point error in a five-decimal spacing', function() {
+      const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
+      const ticks = [0.00102, 0.00103, 0.00104, 0.00105].map(value => ({value}));
+      expect(ticks.map((t, i) => Chart.Ticks.formatters.numeric.call(scale, t.value, i, ticks)))
+        .toEqual(['0.00102', '0.00103', '0.00104', '0.00105']);
+    });
+
+    it('should keep explicit bounds distinguishable from the nearby grid ticks', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [1.3, 1.7]}]},
+        options: {locale: 'en-US', scales: {y: {min: 1.28, max: 1.72, ticks: {autoSkip: false, maxTicksLimit: 8}}}}
+      });
+      const labels = getLabels(chart.scales.y);
+      expect(labels).toEqual(['1.28', '1.3', '1.4', '1.5', '1.6', '1.7', '1.72']);
+      expect(new Set(labels).size).toBe(labels.length);
+    });
+
     it('should label linear ticks with the decimals of their step', function() {
       const chart = window.acquireChart({
         type: 'line',
