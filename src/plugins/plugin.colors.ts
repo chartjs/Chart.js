@@ -1,4 +1,6 @@
 import {DoughnutController, PolarAreaController, defaults} from '../index.js';
+import {getRoutes, overrides} from '../core/core.defaults.js';
+import registry from '../core/core.registry.js';
 import type {Chart, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
@@ -9,6 +11,11 @@ export interface ColorsPluginOptions {
 interface ColorsDescriptor {
   backgroundColor?: unknown;
   borderColor?: unknown;
+}
+
+interface ColorsDefaultsDescriptor extends ColorsDescriptor {
+  elements?: Record<string, ColorsDescriptor>;
+  datasets?: Record<string, ColorsDescriptor>;
 }
 
 const BORDER_COLORS = [
@@ -74,7 +81,7 @@ function containsColorsDefinitions(
   let k: number | string;
 
   for (k in descriptors) {
-    if (descriptors[k].borderColor || descriptors[k].backgroundColor) {
+    if (containsColorsDefinition(descriptors[k])) {
       return true;
     }
   }
@@ -90,6 +97,113 @@ function containsColorsDefinition(
 
 function containsDefaultColorsDefenitions() {
   return defaults.borderColor !== 'rgba(0,0,0,0.1)' || defaults.backgroundColor !== 'rgba(0,0,0,0.1)';
+}
+
+interface RegisteredDefaultsContainer {
+  defaults?: ColorsDefaultsDescriptor;
+  overrides?: ColorsDefaultsDescriptor;
+}
+
+function getBuiltInDefaults(
+  items: {get: (key: string) => object | null},
+  key: string,
+  section: 'defaults' | 'overrides'
+): ColorsDefaultsDescriptor | undefined {
+  const item = items && (items.get(key) as RegisteredDefaultsContainer | null);
+  return item && item[section];
+}
+
+function hasCustomDescriptorColors(
+  descriptor: ColorsDefaultsDescriptor,
+  scope?: string,
+  builtIn?: ColorsDefaultsDescriptor
+) {
+  if (!descriptor) {
+    return false;
+  }
+  const routes = scope ? getRoutes(scope) : [];
+  for (const prop of ['borderColor', 'backgroundColor'] as const) {
+    const route = routes.find((r) => r.name === prop);
+    if (route) {
+      if (route.local()) {
+        return true;
+      }
+      continue;
+    }
+    const value = descriptor[prop];
+    if (value && (!builtIn || value !== builtIn[prop])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsElementDefaultsColors() {
+  const elements = defaults.elements as Record<string, ColorsDescriptor>;
+  for (const key of Object.keys(elements)) {
+    const builtIn = getBuiltInDefaults(registry.elements, key, 'defaults');
+    if (hasCustomDescriptorColors(elements[key], 'elements.' + key, builtIn)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsScopedDefaultsColors(
+  chartType: string | undefined,
+  datasets: ChartDataset[]
+) {
+  const types = new Set<string>();
+  if (chartType) {
+    types.add(chartType);
+  }
+  for (const dataset of datasets) {
+    if (dataset.type) {
+      types.add(dataset.type);
+    }
+  }
+  for (const type of types) {
+    const dsDefaults = (defaults.datasets as Record<string, ColorsDefaultsDescriptor>)[type];
+    const dsBuiltIn = getBuiltInDefaults(registry.controllers, type, 'defaults');
+    if (hasCustomScopeColors(dsDefaults, 'datasets.' + type, dsBuiltIn)) {
+      return true;
+    }
+    const typeOverrides = (overrides as Record<string, ColorsDefaultsDescriptor>)[type];
+    const ovBuiltIn = getBuiltInDefaults(registry.controllers, type, 'overrides');
+    if (hasCustomScopeColors(typeOverrides, undefined, ovBuiltIn)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasCustomScopeColors(
+  descriptor: ColorsDefaultsDescriptor,
+  scope?: string,
+  builtIn?: ColorsDefaultsDescriptor
+) {
+  if (!descriptor) {
+    return false;
+  }
+  if (hasCustomDescriptorColors(descriptor, scope, builtIn)) {
+    return true;
+  }
+  if (descriptor.elements && containsNestedScopeColors(descriptor.elements, builtIn && builtIn.elements)) {
+    return true;
+  }
+  return Boolean(descriptor.datasets && containsNestedScopeColors(descriptor.datasets, builtIn && builtIn.datasets));
+}
+
+function containsNestedScopeColors(
+  scopes: Record<string, ColorsDescriptor>,
+  builtInScopes?: Record<string, ColorsDescriptor>
+) {
+  for (const key of Object.keys(scopes)) {
+    if (hasCustomDescriptorColors(scopes[key], undefined, builtInScopes && builtInScopes[key])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export default {
@@ -109,13 +223,16 @@ export default {
       data: {datasets},
       options: chartOptions
     } = chart.config;
+    const chartType = (chart.config as {type?: string}).type;
     const {elements} = chartOptions;
 
     const containsColorDefenition = (
       containsColorsDefinitions(datasets) ||
       containsColorsDefinition(chartOptions) ||
       (elements && containsColorsDefinitions(elements)) ||
-      containsDefaultColorsDefenitions());
+      containsDefaultColorsDefenitions() ||
+      containsElementDefaultsColors() ||
+      containsScopedDefaultsColors(chartType, datasets));
 
     if (!options.forceOverride && containsColorDefenition) {
       return;
