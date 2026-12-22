@@ -153,6 +153,35 @@ describe('Chart', function() {
       expect(chart.options.interaction.mode).toBe('index');
     });
 
+    it('should restore a saved options block after replacing it', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const saved = chart.options.plugins.title;
+
+      chart.options.plugins.title = {display: true, text: 'B'};
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('B');
+
+      chart.options.plugins.title = saved;
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('A');
+    });
+
+    it('should keep the raw options block when assigning it to itself', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const raw = chart.config.options.plugins.title;
+      const resolved = chart.options.plugins.title;
+
+      chart.options.plugins.title = resolved;
+
+      expect(chart.config.options.plugins.title).toBe(raw);
+    });
+
     it('should override default options', function() {
       var callback = function() {};
       var defaults = Chart.defaults;
