@@ -3,7 +3,22 @@ const Tooltip = tooltipPlugin._element;
 
 describe('Plugin.Tooltip', function() {
   describe('config', function() {
-    it.each(['doughnut', 'pie', 'polarArea'])('should keep numeric zero labels in %s tooltips', async function(type) {
+    const arcTypes = ['doughnut', 'pie', 'polarArea'];
+
+    it.each(arcTypes)('should preserve multiline labels and default missing labels to an empty string for %s', function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: [['First', 'line']],
+          datasets: [{data: [12, 15]}]
+        }
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller.getLabelAndValue(0).label).toEqual(['First', 'line']);
+      expect(controller.getLabelAndValue(1).label).toBe('');
+    });
+
+    it.each([...arcTypes, 'radar'])('should keep numeric zero labels in %s tooltips', async function(type) {
       const chart = window.acquireChart({
         type,
         data: {
