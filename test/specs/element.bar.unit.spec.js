@@ -1,7 +1,7 @@
 // Test the bar element
 
 describe('Bar element tests', function() {
-  it('should not inflate a zero-length bar into a visible rectangle', function() {
+  it('should skip zero-length bars but draw half-pixel bars', function() {
     for (const horizontal of [false, true]) {
       const ctx = createMockContext();
       const bar = new Chart.elements.BarElement({
@@ -18,6 +18,11 @@ describe('Bar element tests', function() {
 
       bar.draw(ctx);
       expect(ctx.getCalls()).toEqual([]);
+
+      bar[horizontal ? 'x' : 'y'] += 0.5;
+      bar[horizontal ? 'width' : 'height'] = 0.5;
+      bar.draw(ctx);
+      expect(ctx.getCalls().some(call => call.name === 'fill')).toBe(true);
     }
   });
 

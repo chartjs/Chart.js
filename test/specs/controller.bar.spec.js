@@ -2061,6 +2061,38 @@ describe('Chart.controllers.bar', function() {
   });
 
   ['x', 'y'].forEach(function(indexAxis) {
+    it(`should apply the grid offset consistently to short bars on indexAxis ${indexAxis}`, function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3], barThickness: 20}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10}}}
+        }
+      });
+
+      const {vScale, data} = chart.getDatasetMeta(0);
+      const base = vScale.getPixelForValue(0);
+      const direction = indexAxis === 'x' ? -1 : 1;
+      const dataset = chart.data.datasets[0];
+      dataset.data = [4.9, 5.1, 11].map(px => vScale.getValueForPixel(base + direction * px));
+      chart.update();
+
+      expect(Math.abs(data[0][valueAxis] - data[0].base)).toBeCloseTo(0.1);
+      expect(Math.abs(data[1][valueAxis] - data[1].base)).toBeCloseTo(0.1);
+
+      dataset.minBarLength = 5;
+      chart.update();
+      [5, 5, 6].forEach((length, i) => {
+        expect(data[i][valueAxis] - data[i].base).toBeCloseTo(direction * length);
+      });
+    });
+
     it.each([10, 12])(`should preserve minBarLength with a %i px grid line on indexAxis ${indexAxis}`, (lineWidth) => {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
