@@ -15,58 +15,6 @@ describe('Plugin.colors', () => {
     });
   }
 
-  describe('colors set in the defaults and overrides', () => {
-    function createChart(type = 'bar') {
-      return window.acquireChart({
-        type,
-        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
-        options: {plugins: {colors: {enabled: true}}}
-      });
-    }
-
-    const red = 'rgb(255, 0, 0)';
-
-    for (const [name, get] of [
-      ['defaults.datasets.bar', () => Chart.defaults.datasets.bar],
-      ['defaults.elements.bar', () => Chart.defaults.elements.bar],
-      ['overrides.bar', () => Chart.overrides.bar],
-    ]) {
-      it(`should not use colors plugin when ${name} has a color`, () => {
-        const target = get();
-        target.backgroundColor = red;
-        const chart = createChart();
-        const color = chart.getDatasetMeta(0).data[0].options.backgroundColor;
-        // undefined, not delete: element colors are accessors that fall back to Chart.defaults
-        target.backgroundColor = undefined;
-
-        expect(color).toBe(red);
-        expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
-        expect(chart.data.datasets[0].borderColor).toBeUndefined();
-      });
-    }
-
-    it('should use colors plugin with the built-in element colors', () => {
-      expect(Chart.defaults.elements.arc.borderColor).toBe('#fff');
-      expect(createChart().data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
-    });
-
-    it('should use colors plugin when only another chart type has a color', () => {
-      Chart.defaults.datasets.line.borderColor = red;
-      const chart = createChart();
-      delete Chart.defaults.datasets.line.borderColor;
-
-      expect(chart.data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
-    });
-
-    it('should use colors plugin when only an element of another chart type has a color', () => {
-      Chart.defaults.elements.line.borderColor = red;
-      const chart = createChart();
-      Chart.defaults.elements.line.borderColor = undefined;
-
-      expect(chart.data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
-    });
-  });
-
   describe('Plugin.colors.chartDefaults', () => {
     beforeAll(() => {
       Chart.defaults.backgroundColor = ['green', 'yellow'];
@@ -98,6 +46,183 @@ describe('Plugin.colors', () => {
       const meta = chart.getDatasetMeta(0);
       expect(meta.data[0].options.backgroundColor).toBe('green');
       expect(meta.data[1].options.backgroundColor).toBe('yellow');
+    });
+  });
+
+  describe('colors set in the defaults and overrides', () => {
+    const red = 'rgb(255, 0, 0)';
+    const palette = 'rgba(54, 162, 235, 0.5)';
+
+    function createChart(type = 'bar', datasetType = type) {
+      return window.acquireChart({
+        type,
+        data: {labels: ['A', 'B'], datasets: [{type: datasetType, data: [1, 2]}]},
+        options: {plugins: {colors: {enabled: true}}}
+      });
+    }
+
+    function withColor(target, key, fn) {
+      target[key] = red;
+      try {
+        return fn();
+      } finally {
+        // undefined, not delete: element colors are accessors that fall back to Chart.defaults
+        target[key] = undefined;
+      }
+    }
+
+    // Puts `values` at `path` of `target` and removes them after `fn`
+    function withScope(target, path, values, fn) {
+      const [key, ...rest] = path;
+      const had = key in target;
+      const previous = target[key];
+
+      if (!rest.length) {
+        target[key] = {...previous, ...values};
+      } else if (!had) {
+        target[key] = {};
+      }
+      try {
+        return rest.length ? withScope(target[key], rest, values, fn) : fn();
+      } finally {
+        if (had) {
+          target[key] = previous;
+        } else {
+          delete target[key];
+        }
+      }
+    }
+
+    function expectKept(chart, options) {
+      expect(options.borderColor).toBe(red);
+      expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+      expect(chart.data.datasets[0].borderColor).toBeUndefined();
+    }
+
+    for (const [name, get] of [
+      ['defaults.datasets.bar', () => Chart.defaults.datasets.bar],
+      ['defaults.elements.bar', () => Chart.defaults.elements.bar],
+      ['overrides.bar', () => Chart.overrides.bar],
+    ]) {
+      for (const key of ['backgroundColor', 'borderColor']) {
+        it(`should not use colors plugin when ${name}.${key} is set`, () => {
+          withColor(get(), key, () => {
+            const chart = createChart();
+
+            expect(chart.getDatasetMeta(0).data[0].options[key]).toBe(red);
+            expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+            expect(chart.data.datasets[0].borderColor).toBeUndefined();
+          });
+        });
+      }
+    }
+
+    it('should not use colors plugin when the element that draws the dataset has a color', () => {
+      withColor(Chart.defaults.elements.line, 'borderColor', () => {
+        const chart = createChart('line');
+
+        expectKept(chart, chart.getDatasetMeta(0).dataset.options);
+      });
+    });
+
+    for (const [root, path] of [
+      ['defaults', ['datasets', 'line', 'elements', 'line']],
+      ['overrides', ['bar', 'elements', 'line']],
+      ['overrides', ['bar', 'datasets', 'line']],
+      ['overrides', ['bar', 'datasets', 'line', 'elements', 'line']],
+      ['overrides', ['bar']],
+    ]) {
+      it(`should not use colors plugin for a line dataset of a bar chart when ${root}.${path.join('.')} has a color`, () => {
+        withScope(Chart[root], path, {borderColor: red}, () => {
+          const chart = createChart('bar', 'line');
+
+          expectKept(chart, chart.getDatasetMeta(0).dataset.options);
+        });
+      });
+    }
+
+    it('should use colors plugin in a mixed chart when the overrides of a dataset type have a color', () => {
+      withColor(Chart.overrides.line, 'backgroundColor', () => {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}, {type: 'line', data: [1, 2]}]},
+          options: {plugins: {colors: {enabled: true}}}
+        });
+
+        expect(chart.data.datasets[0].backgroundColor).toBe(palette);
+        expect(chart.data.datasets[1].backgroundColor).toBe('rgba(255, 99, 132, 0.5)');
+      });
+    });
+
+    for (const [name, get] of [
+      ['defaults.datasets.line', () => Chart.defaults.datasets.line],
+      ['defaults.elements.line', () => Chart.defaults.elements.line],
+      ['overrides.line', () => Chart.overrides.line],
+    ]) {
+      it(`should use colors plugin in a bar chart when only ${name} has a color`, () => {
+        withColor(get(), 'borderColor', () => {
+          expect(createChart().data.datasets[0].backgroundColor).toBe(palette);
+        });
+      });
+    }
+
+    describe('built-in colors', () => {
+      function withRegistered(items, fn) {
+        Chart.register(...items);
+        try {
+          fn();
+        } finally {
+          Chart.unregister(...items);
+        }
+      }
+
+      it('should use colors plugin with the built-in element colors', () => {
+        expect(Chart.defaults.elements.arc.borderColor).toBe('#fff');
+        expect(createChart('doughnut').data.datasets[0].backgroundColor).toEqual(['rgb(54, 162, 235)', 'rgb(255, 99, 132)']);
+      });
+
+      for (const [name, color] of [['color', '#000'], ['array of colors', ['#000', '#111']]]) {
+        it(`should use colors plugin when a controller has a built-in ${name}`, () => {
+          class CustomController extends Chart.controllers.bar {}
+          CustomController.id = 'customBar';
+          CustomController.defaults = {borderColor: color};
+          CustomController.overrides = {...Chart.controllers.bar.overrides, backgroundColor: color};
+
+          withRegistered([CustomController], () => {
+            expect(createChart('customBar').data.datasets[0].backgroundColor).toBe(palette);
+          });
+        });
+      }
+
+      it('should not use colors plugin when the user changes a built-in color', () => {
+        class CustomController extends Chart.controllers.bar {}
+        CustomController.id = 'customBar';
+        CustomController.defaults = {borderColor: '#000'};
+
+        withRegistered([CustomController], () => {
+          Chart.defaults.datasets.customBar.borderColor = red;
+          const chart = createChart('customBar');
+
+          expectKept(chart, chart.getDatasetMeta(0).data[0].options);
+        });
+      });
+
+      it('should use colors plugin when an element inherits a built-in color', () => {
+        class CustomArc extends Chart.elements.ArcElement {}
+        CustomArc.id = 'customArc';
+        CustomArc.defaults = {spacing: 1};
+        class CustomController extends Chart.controllers.doughnut {}
+        CustomController.id = 'customDoughnut';
+        CustomController.defaults = {dataElementType: 'customArc'};
+
+        withRegistered([CustomArc, CustomController], () => {
+          const chart = createChart('customDoughnut');
+
+          expect(chart.getDatasetMeta(0).data[0]).toBeInstanceOf(CustomArc);
+          expect(Chart.defaults.elements.customArc.borderColor).toBe('#fff');
+          expect(chart.data.datasets[0].backgroundColor).toEqual(['rgb(54, 162, 235)', 'rgb(255, 99, 132)']);
+        });
+      });
     });
   });
 });

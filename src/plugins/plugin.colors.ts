@@ -1,5 +1,7 @@
 import {DoughnutController, PolarAreaController, defaults} from '../index.js';
 import {overrides} from '../core/core.defaults.js';
+import registry from '../core/core.registry.js';
+import {isArray, resolveObjectKey} from '../helpers/helpers.core.js';
 import type {Chart, ChartComponent, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
@@ -98,26 +100,65 @@ function containsDefaultColorsDefenitions() {
   return defaults.borderColor !== 'rgba(0,0,0,0.1)' || defaults.backgroundColor !== 'rgba(0,0,0,0.1)';
 }
 
-// Built-in element colors and routed fallbacks do not count as set by the user
-function containsElementDefaultsColors(chart: Chart, datasetIndex: number) {
-  const controller = chart.getDatasetMeta(datasetIndex).controller as ElementTypes;
-  const {datasetElementType, dataElementType} = controller || {};
+// The value of the class, or of the closest parent that has one: the static
+// `defaults` and `overrides` of a class do not repeat what it inherits.
+function getBuiltIn(component: unknown, key: string) {
+  for (let item = component; item; item = Object.getPrototypeOf(item)) {
+    const value = resolveObjectKey(item, key);
 
-  return [datasetElementType, dataElementType].some(element =>
-    element && ['backgroundColor', 'borderColor'].some(key => {
-      const color = defaults.elements[element.id][key];
-      const builtIn = element.defaults && element.defaults[key];
-
-      return color && color !== (builtIn || defaults[key]);
-    }));
+    if (value !== undefined) {
+      return value;
+    }
+  }
 }
 
-function containsTypeColorsDefinitions(type: string) {
-  const elements = overrides[type] && overrides[type].elements;
+// Registering a component clones its arrays
+function isSameColor(a: unknown, b: unknown) {
+  return a === b || (isArray(a) && isArray(b) && a.join() === b.join());
+}
 
-  return containsColorsDefinition(defaults.datasets[type]) ||
-    containsColorsDefinition(overrides[type]) ||
-    (elements && containsColorsDefinitions(elements));
+function containsUserColors(
+  scope: Record<string, unknown>,
+  component: unknown,
+  statics: 'defaults' | 'overrides',
+  path: string
+) {
+  return ['backgroundColor', 'borderColor'].some(name => {
+    const key = path ? `${path}.${name}` : name;
+    const color = resolveObjectKey(scope, key);
+
+    return color && !isSameColor(color, getBuiltIn(component, `${statics}.${key}`));
+  });
+}
+
+// Colors that the user set in the defaults or overrides that the datasets of
+// this chart resolve from, see `Config.datasetElementScopeKeys`
+function containsUserDefaultsColors(chart: Chart) {
+  // A chart whose datasets all name a type needs none itself
+  const {type: chartType} = chart.config as {type?: string};
+  const chartController = registry.controllers.get(chartType);
+
+  return chart.data.datasets.some((_, i) => {
+    const {type, controller} = chart.getDatasetMeta(i);
+    const {datasetElementType, dataElementType} = (controller || {}) as ElementTypes;
+    const controllerClass = controller && controller.constructor;
+
+    return [datasetElementType, dataElementType].some(element => {
+      if (!element) {
+        return false;
+      }
+
+      const elementKey = `elements.${element.id}`;
+      const elementDefaults = defaults.elements[element.id];
+
+      return ['', elementKey].some(path => containsUserColors(defaults.datasets[type], controllerClass, 'defaults', path)) ||
+        ['', elementKey, `datasets.${type}`, `datasets.${type}.${elementKey}`].some(path =>
+          containsUserColors(overrides[chartType], chartController, 'overrides', path)) ||
+        // An element color that is not set falls back to the one in `defaults`
+        (elementDefaults && ['backgroundColor', 'borderColor'].some(key =>
+          elementDefaults[key] !== defaults[key] && containsUserColors({[key]: elementDefaults[key]}, element, 'defaults', '')));
+    });
+  });
 }
 
 export default {
@@ -143,11 +184,9 @@ export default {
       containsColorsDefinitions(datasets) ||
       containsColorsDefinition(chartOptions) ||
       (elements && containsColorsDefinitions(elements)) ||
-      containsDefaultColorsDefenitions() ||
-      datasets.some((_, i) => containsElementDefaultsColors(chart, i) ||
-        containsTypeColorsDefinitions(chart.getDatasetMeta(i).type)));
+      containsDefaultColorsDefenitions());
 
-    if (!options.forceOverride && containsColorDefenition) {
+    if (!options.forceOverride && (containsColorDefenition || containsUserDefaultsColors(chart))) {
       return;
     }
 
