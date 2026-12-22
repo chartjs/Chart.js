@@ -170,37 +170,7 @@ describe('Chart.controllers.bubble', function() {
     }
   });
 
-  it('should use the radius from a derived controller during initial parsing', function() {
-    class DerivedBubbleController extends Chart.BubbleController {
-      resolveDataElementOptions(index, mode = 'default') {
-        const options = super.resolveDataElementOptions(index, mode);
-        return this.getParsed(index) ? options : {...options, radius: 11};
-      }
-    }
-    DerivedBubbleController.id = 'derivedBubble';
-    Chart.register(DerivedBubbleController);
-    try {
-      const chart = acquireChart({
-        type: 'derivedBubble',
-        data: {
-          labels: [1, 2],
-          datasets: [
-            {data: [{x: 1, y: 1}, {x: 2, y: 2, r: 5}]},
-            {data: [[1, 1], [2, 2, 5]]},
-            {data: [1, 2]}
-          ]
-        },
-        options: {animation: false}
-      });
-      const radii = chart.data.datasets.map((_, index) =>
-        chart.getDatasetMeta(index).data.map(({options}) => options.radius));
-      expect(radii).toEqual([[11, 5], [11, 5], [11, 11]]);
-    } finally {
-      Chart.unregister(DerivedBubbleController);
-    }
-  });
-
-  it('should retain the parsed radius in nested style lookups during parsing', function() {
+  it('should retain the point radius in nested style lookups', function() {
     const chart = acquireChart({
       type: 'bubble',
       data: {
@@ -243,6 +213,57 @@ describe('Chart.controllers.bubble', function() {
 
     expect(chart.width).toBe(256);
     expect(radii()).toEqual([[8, 5], [8, 5], [8, 8]]);
+  });
+
+  it('should resolve a layout-dependent radius after resizing', function() {
+    const chart = acquireChart({
+      type: 'bubble',
+      data: {
+        datasets: [{
+          data: [{x: 1, y: 4}],
+          radius: ({chart: owner}) => owner.chartArea ? Math.round(owner.chartArea.width / 20) : 1
+        }]
+      }
+    }, {canvas: {width: 512, height: 256}});
+
+    chart.resize(256, 128);
+
+    expect(chart.getDatasetMeta(0).data[0].options.radius).toBe(Math.round(chart.chartArea.width / 20));
+  });
+
+  it('should resolve a scriptable radius from the current parsed point', function() {
+    const chart = acquireChart({
+      type: 'bubble',
+      data: {
+        datasets: [{
+          data: [{x: 1, y: 4}, {x: 2, y: 8}],
+          radius: ({parsed}) => parsed ? parsed.y : 1
+        }]
+      }
+    });
+    const meta = chart.getDatasetMeta(0);
+    const initialRadii = meta.data.map(({options}) => options.radius);
+
+    chart.data.datasets[0].data[0].y = 20;
+    chart.update();
+
+    expect(initialRadii).toEqual([4, 8]);
+    expect(meta.data.map(({options}) => options.radius)).toEqual([20, 8]);
+  });
+
+  it('should use a changed dataset radius on the first update', function() {
+    const chart = acquireChart({
+      type: 'bubble',
+      data: {datasets: [{data: [{x: 1, y: 1}], radius: 3, hoverRadius: 4}]}
+    });
+    const meta = chart.getDatasetMeta(0);
+
+    chart.data.datasets[0].radius = 10;
+    chart.update();
+
+    expect(meta.data[0].options.radius).toBe(10);
+    expect(meta.controller.getStyle(0, true).radius).toBe(14);
+    expect(meta.controller.getLabelAndValue(0).value).toBe('(1, 1, 10)');
   });
 
   it('should handle number of data point changes in update', function() {

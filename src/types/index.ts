@@ -3757,8 +3757,7 @@ export interface BarParsedData extends CartesianParsedData {
 }
 
 export interface BubbleParsedData extends CartesianParsedData {
-  // The bubble radius value
-  _custom: number;
+  _custom?: number;
 }
 
 export interface RadialParsedData {
