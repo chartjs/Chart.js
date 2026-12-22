@@ -9,9 +9,36 @@ describe('Core.scale', function() {
       display: false,
       text: '',
       padding: {
-        top: 4,
-        bottom: 4
+        y: 4
       }
+    });
+  });
+
+  describe('title padding', function() {
+    function getTitleHeight(padding) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 3, 2]}]
+        },
+        options: {
+          plugins: {legend: false},
+          scales: {
+            x: {title: {display: true, text: 'x', padding}}
+          }
+        }
+      });
+      return chart.scales.x.height;
+    }
+
+    it('should read the {y} shorthand like top and bottom', function() {
+      expect(getTitleHeight({y: 20})).toBeCloseTo(getTitleHeight({top: 20, bottom: 20}));
+      expect(getTitleHeight({y: 20})).toBeGreaterThan(getTitleHeight(undefined));
+    });
+
+    it('should keep the default for a side that is not set', function() {
+      expect(getTitleHeight({top: 20})).toBeCloseTo(getTitleHeight({top: 20, bottom: 4}));
     });
   });
 
