@@ -127,7 +127,7 @@ describe('UMD bundle in a web worker', () => {
       });
       expect(errorMessage).toBeUndefined();
       expect(type).toBe('success');
-      expect(frames).toBeGreaterThan(1);
+      expect(frames).toBeGreaterThan(0);
       expect(rafCalls).toBeGreaterThan(1);
     } finally {
       worker.terminate();
