@@ -1165,6 +1165,30 @@ describe('Time scale tests', function() {
     expect(scale.getPixelForDecimal(1.0)).toBeCloseToPixel(512);
   });
 
+  ['timeseries', 'time'].forEach(function(type) {
+    [null, '', 'n/a'].forEach(function(label) {
+      it('should leave the label ' + JSON.stringify(label) + ' out of the range of a "' + type + '" scale', function() {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['2015-01-01', label, '2015-01-02'],
+            datasets: [{data: [1, 2, 3]}]
+          },
+          options: {
+            scales: {
+              x: {type}
+            }
+          }
+        });
+        const scale = chart.scales.x;
+
+        expect(scale.min).toEqual(+moment('2015-01-01'));
+        expect(scale.max).toEqual(+moment('2015-01-02'));
+        expect(scale.getLabelTimestamps()).toEqual([scale.min, scale.max]);
+      });
+    });
+  });
+
   it('should invert getPixelForValue when the axis has asymmetric offsets', function() {
     // Irregularly spaced labels so the first and last gaps differ, giving
     // offsets.start !== offsets.end once offset is enabled.
