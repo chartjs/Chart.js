@@ -78,6 +78,7 @@ export class Animator {
           item.tick(date);
           draw = true;
         } else {
+          draw = draw || item._cancelled;
           // Remove the item by replacing it with last item and removing the last
           // A lot faster than splice.
           items[i] = items[items.length - 1];

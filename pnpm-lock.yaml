@@ -223,10 +223,10 @@ importers:
         version: 5.1.1(vitest@5.1.1)
       chartjs-adapter-luxon:
         specifier: ^1.2.0
-        version: 1.3.1(chart.js@4.6.2)(luxon@3.3.0)
+        version: 1.3.1(chart.js@4.6.3)(luxon@3.3.0)
       chartjs-adapter-moment:
         specifier: ^1.0.0
-        version: 1.0.1(chart.js@4.6.2)(moment@2.29.4)
+        version: 1.0.1(chart.js@4.6.3)(moment@2.29.4)
       chartjs-test-utils:
         specifier: ^1.1.2
         version: 1.1.2(@vitest/browser@5.1.1(vite@8.3.8(stylus@0.54.8(supports-color@8.1.1))(terser@5.51.2)(yaml@2.9.1))(vitest@5.1.1))(vitest@5.1.1)
@@ -337,7 +337,7 @@ importers:
         version: 0.11.2(typedoc-plugin-markdown@3.14.0(typedoc@0.23.28(typescript@4.9.5)))(typedoc@0.23.28(typescript@4.9.5))
       vuepress-theme-chartjs:
         specifier: ^0.2.0
-        version: 0.2.0(chart.js@4.6.2)(postcss@8.5.33)(vue@2.7.14)
+        version: 0.2.0(chart.js@4.6.3)(postcss@8.5.33)(vue@2.7.14)
       webpack:
         specifier: ^4.46.0
         version: 4.47.0(supports-color@6.1.0)
@@ -4140,8 +4140,8 @@ packages:
   character-reference-invalid@1.1.4:
     resolution: {integrity: sha512-mKKUkUbhPpQlCOfIuZkvSEgktjPFIsZKRRbC6KWVEMvlzblj3i3asQv5ODsrwt0N3pHAEvjP8KTQPHkp0+6jOg==}
 
-  chart.js@4.6.2:
-    resolution: {integrity: sha512-xachB+pPHjp0syJi7llUBA1w3kMYl6NF3o7eVrvjnWCT+IB2zMaF2pX5UYDiwbbfsioFEIRnAjreNOMsGj5TIA==}
+  chart.js@4.6.3:
+    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
     engines: {pnpm: '>=12'}
 
   chartjs-adapter-luxon@1.3.1:
@@ -6223,8 +6223,8 @@ packages:
   htmlparser2@8.0.2:
     resolution: {integrity: sha512-GYdjWKDkbRLkZ5geuHs5NY1puJ+PXwP7+fHPRz06Eirsb9ugf6d8kkXav6ADhcODhFFPMIXyxkxSuMf3D6NCFA==}
 
-  http-cache-semantics@4.1.1:
-    resolution: {integrity: sha512-er295DKPVsV82j5kw1Gjt+ADA/XYHsajl82cGNQG2eyoPkvgUhX+nDIyelzhIWbbsXP39EHcI6l5tYs2FYqYXQ==}
+  http-cache-semantics@4.3.0:
+    resolution: {integrity: sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA==}
 
   http-deceiver@1.2.7:
     resolution: {integrity: sha512-LmpOGxTfbpgtGVxJrj5k7asXHCgNZp5nLfp+hWc8QQRqtb7fUy6kRY3BO1h9ddF6yIPYUARgxGOwB42DnxIaNw==}
@@ -16053,7 +16053,7 @@ snapshots:
     dependencies:
       clone-response: 1.0.3
       get-stream: 5.2.0
-      http-cache-semantics: 4.1.1
+      http-cache-semantics: 4.3.0
       keyv: 3.1.0
       lowercase-keys: 2.0.0
       normalize-url: 4.5.1
@@ -16162,18 +16162,18 @@ snapshots:
 
   character-reference-invalid@1.1.4: {}
 
-  chart.js@4.6.2:
+  chart.js@4.6.3:
     dependencies:
       '@kurkle/color': 0.6.6
 
-  chartjs-adapter-luxon@1.3.1(chart.js@4.6.2)(luxon@3.3.0):
+  chartjs-adapter-luxon@1.3.1(chart.js@4.6.3)(luxon@3.3.0):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
       luxon: 3.3.0
 
-  chartjs-adapter-moment@1.0.1(chart.js@4.6.2)(moment@2.29.4):
+  chartjs-adapter-moment@1.0.1(chart.js@4.6.3)(moment@2.29.4):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
       moment: 2.29.4
 
   chartjs-test-utils@1.1.2(@vitest/browser@5.1.1(vite@8.3.8(stylus@0.54.8(supports-color@8.1.1))(terser@5.51.2)(yaml@2.9.1))(vitest@5.1.1))(vitest@5.1.1):
@@ -18681,7 +18681,7 @@ snapshots:
       domutils: 3.0.1
       entities: 4.4.0
 
-  http-cache-semantics@4.1.1: {}
+  http-cache-semantics@4.3.0: {}
 
   http-deceiver@1.2.7: {}
 
@@ -23887,10 +23887,10 @@ snapshots:
       typedoc: 0.23.28(typescript@4.9.5)
       typedoc-plugin-markdown: 3.14.0(typedoc@0.23.28(typescript@4.9.5))
 
-  vuepress-theme-chartjs@0.2.0(chart.js@4.6.2)(postcss@8.5.33)(vue@2.7.14):
+  vuepress-theme-chartjs@0.2.0(chart.js@4.6.3)(postcss@8.5.33)(vue@2.7.14):
     dependencies:
       acorn: 8.8.2
-      chart.js: 4.6.2
+      chart.js: 4.6.3
       vue-prism-editor: 1.3.0(vue@2.7.14)
       vue2-perfect-scrollbar: 1.5.56(postcss@8.5.33)
     transitivePeerDependencies:

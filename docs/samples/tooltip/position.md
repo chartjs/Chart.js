@@ -55,8 +55,8 @@ const data = {
 
 // <block:positioner:1>
 // Create a custom tooltip positioner to put at the bottom of the chart area
-components.Tooltip.positioners.bottom = function(items) {
-  const pos = components.Tooltip.positioners.average.call(this, items);
+components.Tooltip.positioners.bottom = function(items, eventPosition) {
+  const pos = components.Tooltip.positioners.average.call(this, items, eventPosition);
 
   // Happens when nothing is found
   if (pos === false) {
