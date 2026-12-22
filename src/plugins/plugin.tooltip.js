@@ -178,13 +178,17 @@ function createTooltipItem(chart, item) {
   };
 }
 
+function getColorBoxSpace(options) {
+  return options.boxWidth + 2 + options.boxPadding;
+}
+
 /**
  * Get the size of the tooltip
  */
 function getTooltipSize(tooltip, options) {
   const ctx = tooltip.chart.ctx;
   const {body, footer, title} = tooltip;
-  const {boxWidth, boxHeight} = options;
+  const {boxHeight} = options;
   const bodyFont = toFont(options.bodyFont);
   const titleFont = toFont(options.titleFont);
   const footerFont = toFont(options.footerFont);
@@ -234,7 +238,7 @@ function getTooltipSize(tooltip, options) {
   each(tooltip.beforeBody.concat(tooltip.afterBody), maxLineWidth);
 
   // Body lines may include some extra width due to the color box
-  widthPadding = options.displayColors ? (boxWidth + 2 + options.boxPadding) : 0;
+  widthPadding = options.displayColors ? getColorBoxSpace(options) : 0;
   each(body, (bodyItem) => {
     each(bodyItem.before, maxLineWidth);
     each(bodyItem.lines, maxLineWidth);
@@ -927,9 +931,9 @@ export class Tooltip extends Element {
     ctx.fillStyle = this.labelTextColors[i];
   }
 
-  drawBody(pt, ctx, options) {
+  drawBody(pt, ctx, options, padding = toPadding(options.padding)) {
     const {body} = this;
-    const {bodySpacing, bodyAlign, displayColors, boxHeight, boxWidth, boxPadding} = options;
+    const {bodySpacing, bodyAlign, displayColors, boxHeight} = options;
     const bodyFont = toFont(options.bodyFont);
     let bodyLineHeight = bodyFont.lineHeight;
     let xLinePadding = 0;
@@ -954,9 +958,10 @@ export class Tooltip extends Element {
     ctx.fillStyle = options.bodyColor;
     each(this.beforeBody, fillLineOfText);
 
-    xLinePadding = displayColors && bodyAlignForCalculation !== 'right'
-      ? bodyAlign === 'center' ? (boxWidth / 2 + boxPadding) : (boxWidth + 2 + boxPadding)
-      : 0;
+    if (displayColors && bodyAlignForCalculation !== 'right') {
+      const space = getColorBoxSpace(options);
+      xLinePadding = bodyAlign === 'center' ? (space + padding.left - padding.right) / 2 : space;
+    }
 
     // Draw body lines now
     for (i = 0, ilen = body.length; i < ilen; ++i) {
@@ -1138,7 +1143,7 @@ export class Tooltip extends Element {
       this.drawTitle(pt, ctx, options);
 
       // Body
-      this.drawBody(pt, ctx, options);
+      this.drawBody(pt, ctx, options, padding);
 
       // Footer
       this.drawFooter(pt, ctx, options);
