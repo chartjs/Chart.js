@@ -76,8 +76,6 @@ class Animation_4 {
     }[];
     // @internal (undocumented)
     _prop: string;
-    // @internal
-    retarget(target: AnyObject): void;
     // @internal (undocumented)
     _start: number;
     // @internal (undocumented)
@@ -2743,9 +2741,9 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)

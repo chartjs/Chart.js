@@ -116,22 +116,45 @@ const formatters = {
 function calculateDelta(tickValue, ticks) {
   // Figure out how many digits to show
   // The space between the first two ticks might be smaller than normal spacing
-  let delta = ticks.length > 3 ? ticks[2].value - ticks[1].value : ticks[1].value - ticks[0].value;
+  let delta = ticks.length > 3 ? difference(ticks[2].value, ticks[1].value) : difference(ticks[1].value, ticks[0].value);
 
   // If we have a number like 2.5 as the delta, figure out how many decimal places we need
   if (Math.abs(delta) >= 1 && tickValue !== Math.floor(tickValue)) {
     // not an integer
-    delta = tickValue - Math.floor(tickValue);
-  } else if (Math.abs(delta) < 1) {
-    // The tick might not be a multiple of the spacing, e.g. with `bounds: 'data'` the ticks are
-    // `min + k * spacing`. Show enough decimal places for its offset from the nearest multiple.
-    const unit = Math.pow(10, Math.floor(log10(Math.abs(delta))));
-    const offset = Math.abs(tickValue - Math.round(tickValue / unit) * unit);
-    if (offset > Math.abs(tickValue) * 1e-12) {
-      delta = offset;
+    return difference(tickValue, Math.floor(tickValue));
+  }
+
+  // A tick off the grid, like an explicit min or max, gets one more digit than the grid ticks so
+  // it stays distinguishable from its neighbor (1.28 next to 1.3, not 1.3 twice)
+  const step = Math.abs(delta);
+  if (step > 0 && step < 1) {
+    const digits = -Math.floor(log10(step));
+    const factor = Math.pow(10, digits);
+    const nearest = Math.round(tickValue * factor) / factor;
+    const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * Number.EPSILON);
+    if (digits < 20 && Math.abs(tickValue - nearest) > tolerance) {
+      return step / 10;
     }
   }
   return delta;
+}
+
+/**
+ * Returns a - b without the floating point error of the subtraction. The difference of two numbers
+ * with at most n decimal places has at most n decimal places, so 1.4 - 1.3 is 0.1 here, not
+ * 0.09999999999999987, which would ask for one more decimal than the ticks have.
+ * @param {number} a
+ * @param {number} b
+ * @return {number}
+ */
+function difference(a, b) {
+  // 20 is the most decimals the numeric formatter shows
+  for (let places = 0, factor = 1; places <= 20; places++, factor *= 10) {
+    if (Math.round(a * factor) / factor === a && Math.round(b * factor) / factor === b) {
+      return Math.round((a - b) * factor) / factor;
+    }
+  }
+  return a - b;
 }
 
 /**
