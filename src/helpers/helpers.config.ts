@@ -302,9 +302,17 @@ function _resolveArray(
 function resolveFallback(
   fallback: ResolverObjectKey | ((prop: ResolverObjectKey, value: unknown) => ResolverObjectKey),
   prop: ResolverObjectKey,
-  value: unknown
+  value: unknown,
+  staticPath?: Set<ResolverObjectKey>
 ) {
-  return isFunction(fallback) ? fallback(prop, value) : fallback;
+  if (isFunction(fallback)) {
+    // A callback can change the route on a later visit, even if it yields no new key now.
+    if (staticPath) {
+      staticPath.clear();
+    }
+    return fallback(prop, value);
+  }
+  return fallback;
 }
 
 const getScope = (key: ResolverObjectKey, parent: AnyObject) => key === true ? parent
@@ -315,7 +323,8 @@ function addScopes(
   parentScopes: AnyObject[],
   key: ResolverObjectKey,
   parentFallback: ResolverObjectKey,
-  value: unknown
+  value: unknown,
+  staticPath: Set<ResolverObjectKey>
 ) {
   for (const parent of parentScopes) {
     const scope = getScope(key, parent);
@@ -325,7 +334,7 @@ function addScopes(
     }
     if (scope) {
       set.add(scope);
-      const fallback = resolveFallback(scope._fallback, key, value);
+      const fallback = resolveFallback(scope._fallback, key, value, staticPath);
       if (typeof fallback !== 'undefined' && fallback !== key && fallback !== parentFallback) {
         // When we reach the descriptor that defines a new _fallback, return that.
         // The fallback will resume to that new scope.
@@ -372,13 +381,13 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
-  const visited = new Set<ResolverObjectKey>();
+  const staticPath = new Set<ResolverObjectKey>();
   while (key) {
-    if (visited.has(key)) {
-      throw new Error('Circular _fallback detected: ' + Array.from(visited).join(' -> ') + ' -> ' + String(key));
+    if (staticPath.has(key)) {
+      throw new Error('Circular _fallback detected: ' + Array.from(staticPath).join(' -> ') + ' -> ' + String(key));
     }
-    visited.add(key);
-    key = addScopes(set, allScopes, key, fallback, item);
+    staticPath.add(key);
+    key = addScopes(set, allScopes, key, fallback, item, staticPath);
   }
   return key;
 }

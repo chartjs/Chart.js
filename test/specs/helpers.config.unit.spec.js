@@ -315,24 +315,53 @@ describe('Chart.helpers.config', function() {
         });
       });
 
-      it('should throw instead of looping forever on a cyclic _fallback', function() {
-        // The counter turns a runaway resolver loop into a failing test instead of a hang.
-        let calls = 0;
-        const fallbackTo = (key) => () => {
-          if (++calls > 1000) {
-            throw new Error('runaway _fallback loop');
-          }
-          return key;
-        };
+      it.each(['b', () => 'b'])('should throw on a static _fallback cycle (entry: %s)', function(entry) {
+        let visits = 0;
         const options = {
-          font: {_fallback: fallbackTo('b')},
-          b: {_fallback: fallbackTo('c')},
-          c: {_fallback: fallbackTo('b')}
+          font: {_fallback: entry},
+          // Stop a broken guard from hanging this test without making the descriptor a callback.
+          get b() {
+            if (++visits > 10) {
+              throw new Error('runaway _fallback loop');
+            }
+            return {_fallback: 'c'};
+          },
+          c: {_fallback: 'b'}
         };
         const resolver = _createResolver([options]);
 
         expect(() => resolver.font).toThrowError('Circular _fallback');
-        expect(calls).toBeLessThan(10);
+      });
+
+      it('should revisit a scope when a fallback callback can change the next key', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce('c')
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+
+        expect(_createResolver([options]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
+      });
+
+      it('should revisit a scope when an earlier fallback callback yields to a static fallback', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce(undefined)
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+        const defaults = {b: {_fallback: 'c'}};
+
+        expect(_createResolver([options, defaults]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
       });
 
       it('should fallback through multiple routes', function() {
