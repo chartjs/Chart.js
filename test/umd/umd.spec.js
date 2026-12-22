@@ -120,7 +120,7 @@ describe('UMD bundle in a web worker', () => {
     const worker = new Worker(new URL('./worker-animation.js', import.meta.url));
 
     try {
-      const {type, errorMessage, frames} = await new Promise((resolve, reject) => {
+      const {type, errorMessage, frames, rafCalls} = await new Promise((resolve, reject) => {
         worker.onmessage = (event) => resolve(event.data);
         worker.onerror = (event) => reject(new Error(`worker failed: ${event.message}`));
         worker.postMessage({canvas: offscreenCanvas}, [offscreenCanvas]);
@@ -128,6 +128,7 @@ describe('UMD bundle in a web worker', () => {
       expect(errorMessage).toBeUndefined();
       expect(type).toBe('success');
       expect(frames).toBeGreaterThan(1);
+      expect(rafCalls).toBeGreaterThan(1);
     } finally {
       worker.terminate();
     }

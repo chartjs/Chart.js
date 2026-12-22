@@ -31,7 +31,7 @@ overrides:
   - files: ['fixtures/**/*.js']
     globals:
       triggerMouseEvent: readonly
-  # The classic web worker of the smoke suite (importScripts, postMessage).
+  # The classic web workers of the smoke suite (importScripts, postMessage).
   - files: ['umd/worker*.js']
     env:
       worker: true

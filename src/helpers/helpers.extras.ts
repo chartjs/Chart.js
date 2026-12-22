@@ -12,9 +12,11 @@ export function fontString(pixelSize: number, fontStyle: string, fontFamily: str
 * Request animation polyfill
 */
 export const requestAnimFrame = (function(): (callback: FrameRequestCallback) => any {
-  const animationFrame = globalThis.requestAnimationFrame;
+  // A host without a DOM can provide its frames on a `window` shim only.
+  const host = typeof window !== 'undefined' && window.requestAnimationFrame ? window : globalThis;
+  const animationFrame = host.requestAnimationFrame;
   if (typeof animationFrame === 'function') {
-    return (callback) => animationFrame.call(globalThis, callback);
+    return (callback) => animationFrame.call(host, callback);
   }
   // No animation frames (a SharedWorker, Node.js): a timer, so that the
   // animator's loop does not call itself until the stack overflows.
