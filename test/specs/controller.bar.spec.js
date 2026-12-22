@@ -2406,4 +2406,23 @@ describe('Chart.controllers.bar', function() {
       after: []
     }]);
   });
+
+  it('should size non-grouped flex bars from the neighboring points', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 1}, {x: 4, y: 1}], barThickness: 'flex', grouped: false}]},
+      options: {scales: {x: {type: 'linear'}}}
+    });
+    const scale = chart.scales.x;
+    const [a, b, c] = [0, 1, 4].map(value => scale.getPixelForValue(value));
+    // each bar reaches halfway to its neighbors, an end bar as far outwards as inwards
+    const spans = [b - a, (c - a) / 2, c - b];
+    // the middle bar is centered on its range, which is off its value when unevenly spaced
+    const centers = [a, b + (a - 2 * b + c) / 4 * 0.8, c];
+
+    chart.getDatasetMeta(0).data.forEach((bar, i) => {
+      expect(bar.width).toBeCloseTo(spans[i] * 0.8 * 0.9, 6);
+      expect(bar.x).toBeCloseTo(centers[i], 6);
+    });
+  });
 });
