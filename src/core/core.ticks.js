@@ -1,6 +1,6 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {log10} from '../helpers/helpers.math.js';
+import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -77,11 +77,8 @@ const formatters = {
     // toFixed has a max of 20 decimal places
     let numDecimal = isNaN(logDelta) ? 1 : -1 * Math.floor(logDelta);
 
-    const format = this.options.ticks.format;
-    if ((format && format.notation || notation) === 'scientific') {
-      // In scientific notation the fraction digits apply to the significand, so
-      // the digits needed for the spacing are counted from the tick's exponent
-      numDecimal += Math.floor(log10(Math.abs(tickValue)));
+    if (this.type === 'linear') {
+      numDecimal = linearFractionDigits(this, tickValue, index, ticks, numDecimal, notation);
     }
     numDecimal = isNaN(numDecimal) ? 1 : Math.max(Math.min(numDecimal, 20), 0);
 
@@ -137,6 +134,96 @@ function calculateDelta(tickValue, ticks) {
     }
   }
   return delta;
+}
+
+/**
+ * The fraction digits of a label on a linear axis. Logarithmic and radial axes keep the digits
+ * the spacing asks for.
+ * @param {object} scale
+ * @param {number} tickValue
+ * @param {number} index
+ * @param {object[]} ticks
+ * @param {number} digits - the digits the spacing between ticks asks for
+ * @param {string} [notation] - 'scientific' when the ticks are too small or too large for plain digits
+ * @return {number}
+ */
+function linearFractionDigits(scale, tickValue, index, ticks, digits, notation) {
+  if (ticks.length < 2) {
+    return digits;
+  }
+  const format = scale.options.ticks.format;
+  const scientific = (format && format.notation || notation) === 'scientific';
+  const step = Math.abs(ticks.length > 3 ? difference(ticks[2].value, ticks[1].value) : difference(ticks[1].value, ticks[0].value));
+  const gap = nearestGap(tickValue, index, ticks);
+
+  if (step > 0 && step < 1) {
+    digits = fractionalGridDigits(tickValue, step, gap, digits);
+  }
+
+  if (scientific) {
+    // The fraction digits apply to the significand, so they are counted from the tick's exponent
+    const exponent = Math.floor(log10(Math.abs(tickValue)));
+    digits += exponent;
+    if (gap < step / 2) {
+      // A neighbor closer than half a step, like a bound next to a grid tick, needs the digits of that gap
+      digits = Math.max(digits, exponent - Math.floor(log10(gap)));
+    }
+  }
+  return digits;
+}
+
+/**
+ * The fraction digits of a tick on a grid whose step is below 1. Every tick on the grid shows the
+ * step's last significant digit, so a 0.25 step gives "0.50". A tick off the grid, like a bound, gets
+ * one digit more, or fewer if it needs fewer, when that states it exactly and keeps it apart from
+ * its neighbors.
+ * @param {number} tickValue
+ * @param {number} step - the spacing between ticks, below 1
+ * @param {number} gap - the distance to the nearest tick with another value
+ * @param {number} digits - the digits the spacing between ticks asks for
+ * @return {number}
+ */
+function fractionalGridDigits(tickValue, step, gap, digits) {
+  // Only a simple step, with at most three significant digits, sets the digits
+  const simple = Number(step.toPrecision(3));
+  if (Math.abs(simple - step) > step * 1e-9) {
+    return digits;
+  }
+  const grid = _decimalPlaces(simple);
+  if (grid === undefined || grid > 20) {
+    return digits;
+  }
+
+  const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * 4 * Number.EPSILON);
+  if (Math.abs(tickValue - Math.round(tickValue / step) * step) <= tolerance) {
+    return grid;
+  }
+
+  const unit = Math.pow(10, -(grid + 1));
+  const exact = Math.abs(tickValue - Math.round(tickValue / unit) * unit) <= tolerance;
+  if (!exact || gap < unit * (1 - 1e-9)) {
+    return digits;
+  }
+  // Fewer when the tick itself, read without float noise, needs fewer: 0.3 off a 0.5 grid stays "0.3"
+  return Math.min(grid + 1, _decimalPlaces(Number(tickValue.toPrecision(6))));
+}
+
+/**
+ * The distance from a tick to the nearest tick with another value.
+ * @param {number} tickValue
+ * @param {number} index
+ * @param {object[]} ticks
+ * @return {number}
+ */
+function nearestGap(tickValue, index, ticks) {
+  let gap = Infinity;
+  for (const neighbor of [ticks[index - 1], ticks[index + 1]]) {
+    const distance = neighbor ? Math.abs(difference(tickValue, neighbor.value)) : 0;
+    if (distance > 0) {
+      gap = Math.min(gap, distance);
+    }
+  }
+  return gap;
 }
 
 /**

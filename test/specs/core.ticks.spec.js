@@ -147,7 +147,7 @@ describe('Test tick generators', function() {
     });
 
     function formatTicks(values, locale, format) {
-      const scale = {chart: {options: {locale: locale || 'en-US'}}, options: {ticks: {format: format || {}}}};
+      const scale = {type: 'linear', chart: {options: {locale: locale || 'en-US'}}, options: {ticks: {format: format || {}}}};
       const ticks = values.map(value => ({value}));
       return values.map((value, index) => Chart.Ticks.formatters.numeric.call(scale, value, index, ticks));
     }
@@ -170,8 +170,36 @@ describe('Test tick generators', function() {
 
     it('should keep the digits of a symmetric fractional grid whose spacing is not a power of ten', function() {
       const values = [-0.075, -0.05, -0.025, 0, 0.025, 0.05, 0.075];
-      expect(formatTicks(values)).toEqual(['-0.075', '-0.05', '-0.025', '0', '0.025', '0.05', '0.075']);
-      expect(formatTicks(values, 'de-DE')).toEqual(['-0,075', '-0,05', '-0,025', '0', '0,025', '0,05', '0,075']);
+      expect(formatTicks(values)).toEqual(['-0.075', '-0.050', '-0.025', '0', '0.025', '0.050', '0.075']);
+      expect(formatTicks(values, 'de-DE')).toEqual(['-0,075', '-0,050', '-0,025', '0', '0,025', '0,050', '0,075']);
+    });
+
+    it('should show the last significant digit of the step on every tick of a fractional grid', function() {
+      expect(formatTicks([0, 0.25, 0.5, 0.75, 1])).toEqual(['0', '0.25', '0.50', '0.75', '1.00']);
+    });
+
+    it('should give data bounds off a fractional grid one more digit than the grid', function() {
+      // bounds: 'data' with data [0.31, 0.97] and a 0.1 step
+      expect(formatTicks([0.31, 0.41, 0.51, 0.61, 0.71, 0.81, 0.91, 0.97]))
+        .toEqual(['0.31', '0.41', '0.51', '0.61', '0.71', '0.81', '0.91', '0.97']);
+      // A bound with one digit more than a quarter grid, and one that needs fewer
+      expect(formatTicks([0.125, 0.25, 0.5, 0.75, 1])).toEqual(['0.125', '0.25', '0.50', '0.75', '1.00']);
+      expect(formatTicks([0.1, 0.25, 0.5, 0.75, 1])).toEqual(['0.1', '0.25', '0.50', '0.75', '1.00']);
+    });
+
+    it('should keep the last two scientific labels distinct when the bound is close to a grid tick', function() {
+      // A 400 x 300 linear chart with data [1.6e-6, 5.23e-5] and bounds: 'data'
+      const values = [1.6e-6, 1.16e-5, 2.16e-5, 3.16e-5, 4.16e-5, 5.16e-5, 5.23e-5];
+      const labels = formatTicks(values);
+      expect(labels.slice(-2)).toEqual(['5.16E-5', '5.23E-5']);
+      expect(new Set(labels).size).toBe(values.length);
+    });
+
+    it('should count the significand digits with an explicit scientific notation', function() {
+      const values = [1e5, 1.5e5, 2e5, 2.5e5, 3e5];
+      expect(formatTicks(values, 'en-US', {notation: 'scientific'}))
+        .toEqual(['1.0E5', '1.5E5', '2.0E5', '2.5E5', '3.0E5']);
+      expect(formatTicks(values, 'en-US', {notation: 'scientific', maximumFractionDigits: 0})[1]).toBe('2E5');
     });
 
     it('should give distinct labels to ticks that differ only in a far decimal place', function() {
