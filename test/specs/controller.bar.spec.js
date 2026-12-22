@@ -2430,4 +2430,49 @@ describe('Chart.controllers.bar', function() {
 
     chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
+
+  describe('flex thickness', function() {
+    // the [left, right] edge of each bar in data units, with both percentages at 1
+    function getSpans(xs, options) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [{data: xs.map(x => ({x, y: 1})), barThickness: 'flex', barPercentage: 1, categoryPercentage: 1}]},
+        options: {scales: {x: {type: 'linear', ...options}}}
+      });
+      const scale = chart.scales.x;
+      return chart.getDatasetMeta(0).data.map(({x, width}) =>
+        [x - width / 2, x + width / 2].map(pixel => scale.getValueForPixel(pixel)).sort((a, b) => a - b));
+    }
+
+    function expectSpans(actual, expected) {
+      expect(actual.length).toBe(expected.length);
+      expected.forEach((span, i) => span.forEach((value, j) => expect(actual[i][j]).toBeCloseTo(value, 6)));
+    }
+
+    [false, true].forEach(reverse => {
+      const name = reverse ? 'a reversed' : 'an';
+
+      it(`should not depend on the order of the data on ${name} axis`, function() {
+        expectSpans(getSpans([0, 1, 4, 10], {reverse}), [[-0.5, 0.5], [0.5, 2.5], [2.5, 7], [7, 13]]);
+        expectSpans(getSpans([0, 4, 1, 10], {reverse}), [[-0.5, 0.5], [2.5, 7], [0.5, 2.5], [7, 13]]);
+      });
+
+      it(`should give bars at the same position the same size on ${name} axis`, function() {
+        expectSpans(getSpans([1, 5, 1, 5], {reverse}), [[-1, 3], [3, 7], [-1, 3], [3, 7]]);
+        expectSpans(getSpans([1, 1, 5, 5], {reverse}), [[-1, 3], [-1, 3], [3, 7], [3, 7]]);
+      });
+    });
+
+    it('should size bars as without a point that has no position', function() {
+      const spans = getSpans([0, null, 1, 4, 10]);
+      spans.splice(1, 1);
+      expectSpans(spans, [[-0.5, 0.5], [0.5, 2.5], [2.5, 7], [7, 13]]);
+    });
+
+    it('should size bars at one single position as one bar', function() {
+      const [single] = getSpans([3]);
+      expect(single[1] - single[0]).toBeGreaterThan(0);
+      expectSpans(getSpans([3, 3]), [single, single]);
+    });
+  });
 });
