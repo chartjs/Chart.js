@@ -652,6 +652,24 @@ describe('Linear Scale', function() {
     expect(labels[labels.length - 1]).toBe('1,010');
   });
 
+  it('keeps grace ticks inside data bounds while respecting explicit limits', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [2, 6, 10]}]},
+      options: {scales: {y: {bounds: 'data', grace: '10%', ticks: {autoSkip: false}}}}
+    });
+    const scale = chart.scales.y;
+    expect(scale.min).toBeCloseTo(1.6);
+    expect(scale.max).toBeCloseTo(10.4);
+    expect(scale.ticks.every(t => t.value >= scale.min && t.value <= scale.max)).toBe(true);
+
+    chart.options.scales.y.min = 2;
+    chart.update();
+    expect(scale.min).toBe(2);
+    expect(scale.max).toBeCloseTo(10.4);
+    expect(scale.ticks.every(t => t.value >= scale.min && t.value <= scale.max)).toBe(true);
+  });
+
   [5, '20%'].forEach(function(grace) {
     [{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}].forEach(function(bounds) {
       it('should apply grace ' + grace + ' only to data bounds with ' + JSON.stringify(bounds), function() {
