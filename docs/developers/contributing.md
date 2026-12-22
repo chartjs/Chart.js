@@ -51,6 +51,8 @@ The TypeScript packages in `test/integration` compile the published types as a c
 
 `pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:unit`, `pnpm run test-unit` and `pnpm run test-ci-vitest` can be appended with a string that is used to match the spec filenames. For example: `pnpm run dev plugin` will start watch mode for the `*.spec.js` files whose path contains `plugin`, each in the project it belongs to. `pnpm test` takes no such string.
 
+Browser tests run headless by default. To open a browser window for debugging, run `pnpm run dev --browser.headless=false` for Chromium or `pnpm run dev:ff --browser.headless=false` for Firefox.
+
 All image-based tests run from the one file `test/specs/fixtures.spec.js`, so a file name does not select them. Filter by test name with `-t` instead. Each fixture test is named after its path under `test/fixtures` without the extension (`scale.time/ticks-round`), in a group named after its top-level directory. `-t` takes a regular expression and runs every test whose full name contains a match, so `-t scale.time` runs `scale.timeseries` too. Include the slash to select one directory: `pnpm run dev fixtures -t "scale\.time/"` runs the fixtures in `test/fixtures/scale.time` and its subdirectories, and `-t "controller\.bar/stacking/"` only those in `test/fixtures/controller.bar/stacking`. End with `$` to select one fixture: `-t "scale\.time/ticks-round$"`.
 
 Vitest runs the tests in a random order and prints the seed it used (`Running tests with seed "..."`). To repeat an order, pass the seed: `pnpm run test-ci-vitest --sequence.seed=<seed>`.
@@ -126,7 +128,7 @@ Only `pnpm run fixtures:update` writes images; every other run compares, and a f
 
 Tests should pass in both browsers, and on macOS as well as on Linux: CI checks the images on Linux, but contributors also run them on macOS. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. When the text is what the test is about, set `spriteText: true` in the fixture's `options`: the text is then drawn from a fixed bitmap rather than the system font, which differs from one operating system to another. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**. Rotated text is antialiased slightly differently on each operating system, even when it is drawn from sprites, so a fixture with rotated labels may need a `threshold` closer to the default 0.1 to pass on both.
 
-When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
+When a test fails, the actual, expected and difference images are logged to the browser console. Run `pnpm run dev --browser.headless=false` to see them in the Vitest UI. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
 
 ## Bugs and Issues
 
