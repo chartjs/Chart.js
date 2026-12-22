@@ -517,6 +517,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
   _draw() {
     const {options: opts, ctx, legendHitBoxes: hitboxes} = this;
     const {font: labelFont, boxWidth, boxHeight, usePointStyle, pointStyleWidth} = this._labelLayout;
+    const {decorationWidth} = opts.labels;
     const defaultColor = defaults.color;
     const rtlHelper = getRtlAdapter(opts.rtl, this.left, this.width);
 
@@ -595,14 +596,19 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       }
       const {_symbol: symbol, _text: text} = hitbox;
 
-      ctx.strokeStyle = legendItem.fontColor; // for strikethrough effect
+      ctx.strokeStyle = legendItem.fontColor; // for the text decoration
       ctx.fillStyle = legendItem.fontColor; // render in correct colour
 
       drawLegendBox(symbol.x, symbol.y, legendItem);
 
+      // renderText() draws a width of 0 as the default 2, so leave the line out.
+      const decoration = decorationWidth === 0 ? 'none' : legendItem.textDecoration || (legendItem.hidden ? 'line-through' : 'none');
+
       // Fill the actual label
       renderText(ctx, legendItem.text, text.x, text.y, labelFont, {
-        strikethrough: legendItem.hidden,
+        strikethrough: decoration === 'line-through',
+        underline: decoration === 'underline',
+        decorationWidth,
         textAlign: text.align
       });
     });
@@ -853,6 +859,7 @@ export default {
       color: (ctx) => ctx.chart.options.color,
       boxWidth: 40,
       padding: 10,
+      decorationWidth: 2,
       // Generates labels shown in the legend
       // Valid properties to return:
       // text : text to display
@@ -864,6 +871,7 @@ export default {
       // lineDashOffset :
       // lineJoin :
       // lineWidth :
+      // textDecoration : 'line-through', 'underline' or 'none'; a hidden item without one is struck through
       generateLabels(chart) {
         const datasets = chart.data.datasets;
         const {labels: {usePointStyle, pointStyle, textAlign, color, useBorderRadius, borderRadius}} = chart.legend.options;

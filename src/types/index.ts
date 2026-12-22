@@ -2376,7 +2376,7 @@ export interface LegendItem {
   fontColor?: Color;
 
   /**
-   * If true, this item represents a hidden dataset. Label will be rendered with a strike-through effect
+   * If true, this item represents a hidden dataset. Label will be rendered with a strike-through effect, unless `textDecoration` is set
    */
   hidden?: boolean;
 
@@ -2428,6 +2428,11 @@ export interface LegendItem {
    * Text alignment
    */
   textAlign?: TextAlign;
+
+  /**
+   * Line drawn on the text. When not set, a hidden item is struck through and a visible item has no line.
+   */
+  textDecoration?: 'line-through' | 'underline' | 'none';
 }
 
 export interface LegendElement<TType extends ChartType> extends Element<AnyObject, LegendOptions<TType>>, LayoutItem {
@@ -2517,6 +2522,11 @@ export interface LegendOptions<TType extends ChartType> {
      * @default 10
      */
     padding: number;
+    /**
+     * Width of the strikethrough or underline of the label, in pixels. 0 draws no line.
+     * @default 2
+     */
+    decorationWidth: number;
     /**
      * If usePointStyle is true, the width of the point style used for the legend.
      */
