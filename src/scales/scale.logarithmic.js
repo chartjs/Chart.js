@@ -171,6 +171,16 @@ export default class LogarithmicScale extends Scale {
     // since we probably have expanded the range of the scale
     if (opts.bounds === 'ticks') {
       _setMinAndMaxByKey(ticks, this, 'value');
+    } else if (opts.bounds === 'data') {
+      // Mark the ticks outside the data, allowing for floating point error at the bounds. The mark
+      // is the value, so that beforeFit can tell whether afterBuildTicks changed the tick.
+      const min = this.min * (1 - 1e-12);
+      const max = this.max * (1 + 1e-12);
+      for (const tick of ticks) {
+        if (tick.value < min || tick.value > max) {
+          tick._outside = tick.value;
+        }
+      }
     }
 
     if (opts.reverse) {
@@ -184,6 +194,19 @@ export default class LogarithmicScale extends Scale {
     }
 
     return ticks;
+  }
+
+  beforeFit() {
+    // Drop the marked ticks only after auto skipping, so that the ticks inside the data and their
+    // labels stay the same. Keep those that afterBuildTicks moved, or included by changing min or
+    // max. Keep them all if none is inside, to not leave the axis empty.
+    const ticks = /** @type {any[]} */ (this.ticks);
+    const inside = ticks.filter(tick => tick._outside !== tick.value || (tick.value >= this.min && tick.value <= this.max));
+    if (inside.length && inside.length < ticks.length) {
+      ticks.splice(0, ticks.length, ...inside);
+      this._labelSizes = null;
+    }
+    super.beforeFit();
   }
 
   /**

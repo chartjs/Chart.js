@@ -1245,6 +1245,82 @@ describe('Logarithmic Scale tests', function() {
     expect(chart.scales.y.max).toEqual(99);
   });
 
+  describe('bounds: data', function() {
+    function acquireLogChart(data, bounds, height, options) {
+      return window.acquireChart({
+        type: 'line',
+        data: {
+          labels: data.map((value, index) => index),
+          datasets: [{data}]
+        },
+        options: {
+          scales: {
+            y: {type: 'logarithmic', bounds, ...options}
+          }
+        }
+      }, {canvas: {width: 300, height}});
+    }
+
+    it('should only remove the ticks outside the data', function() {
+      var scale = acquireLogChart([12, 60, 980], 'data', 200).scales.y;
+      var full = acquireLogChart([12, 60, 980], 'ticks', 200).scales.y;
+      var values = scale.ticks.map((tick) => tick.value);
+
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
+      expect(Math.max(...values)).toBeLessThanOrEqual(980);
+      expect(getLabels(scale)).toEqual(full.ticks.filter((tick) => tick.value >= 12 && tick.value <= 980).map((tick) => tick.label));
+    });
+
+    it('should keep the ticks that afterBuildTicks moves to the data bounds', function() {
+      var inPlace = (axis) => {
+        axis.ticks[0].value = axis.min;
+        axis.ticks[axis.ticks.length - 1].value = axis.max;
+      };
+      var copies = (axis) => {
+        axis.ticks = axis.ticks.map((tick) => ({...tick, value: Math.min(Math.max(tick.value, axis.min), axis.max)}));
+      };
+
+      for (const afterBuildTicks of [inPlace, copies]) {
+        const {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {afterBuildTicks}).scales.y;
+
+        expect(ticks[0].value).toEqual(12);
+        expect(ticks[ticks.length - 1].value).toEqual(980);
+      }
+    });
+
+    it('should keep the ticks that afterBuildTicks includes by changing min and max', function() {
+      var afterBuildTicks = (axis) => {
+        axis.min = axis.ticks[0].value;
+        axis.max = axis.ticks[axis.ticks.length - 1].value;
+      };
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [{x: 12, y: 0}, {x: 60, y: 1}, {x: 980, y: 2}]}]},
+        options: {
+          scales: {
+            x: {type: 'logarithmic', bounds: 'data', afterBuildTicks}
+          }
+        }
+      }, {canvas: {width: 400, height: 300}});
+      var {ticks} = chart.scales.x;
+
+      expect(ticks[0].value).toEqual(10);
+      expect(ticks[ticks.length - 1].value).toEqual(1000);
+    });
+
+    it('should keep a tick that differs from the data bound by floating point error', function() {
+      var scale = acquireLogChart([0.1 + 0.2, 0.9], 'data', 500).scales.y;
+
+      expect(scale.ticks[0].value).toEqual(0.3);
+    });
+
+    it('should not remove all the ticks', function() {
+      var scale = acquireLogChart([101, 999], 'data', 60).scales.y;
+
+      expect(scale.ticks.map((tick) => tick.value)).toEqual([100]);
+    });
+  });
+
   // The value range of a logarithmic scale is in decades, not in tick values.
   it('should fit the labels over the decades its ticks cover', function() {
     var chart = window.acquireChart({
