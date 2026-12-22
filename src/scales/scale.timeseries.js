@@ -62,7 +62,8 @@ class TimeSeriesScale extends TimeScale {
     const table = this._table = this.buildLookupTable(timestamps);
     this._minPos = interpolate(table, this.min);
     this._tableRange = interpolate(table, this.max) - this._minPos;
-    super.initOffsets(timestamps);
+    // A label that can't be parsed is `null` here and has no position
+    super.initOffsets(timestamps.filter(t => t !== null));
   }
 
   /**

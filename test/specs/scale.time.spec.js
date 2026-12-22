@@ -1186,6 +1186,20 @@ describe('Time scale tests', function() {
     });
   });
 
+  ['timeseries', 'time'].forEach(function(type) {
+    it('should draw the dated bars with a null label on a "' + type + '" scale', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['2015-01-01', null, '2015-01-02'], datasets: [{data: [1, 2, 3]}]},
+        options: {scales: {x: {type}}}
+      });
+      const points = chart.getDatasetMeta(0).data;
+
+      expect(Number.isFinite(points[0].x)).toBe(true);
+      expect(Number.isFinite(points[2].x)).toBe(true);
+    });
+  });
+
   it('should invert getPixelForValue when the axis has asymmetric offsets', function() {
     // Irregularly spaced labels so the first and last gaps differ, giving
     // offsets.start !== offsets.end once offset is enabled.
