@@ -47,7 +47,7 @@ export default class BubbleController extends DatasetController {
   /**
    * @private
    */
-  _resolvingParsedRadius = false;
+  _parsingRadiusIndex = -1;
 
   initialize() {
     this.enableOptionSharing = true;
@@ -58,12 +58,12 @@ export default class BubbleController extends DatasetController {
    * @private
    */
   _resolveParsedRadius(index) {
-    const previous = this._resolvingParsedRadius;
-    this._resolvingParsedRadius = true;
+    const previous = this._parsingRadiusIndex;
+    this._parsingRadiusIndex = index;
     try {
       return this.resolveDataElementOptions(index).radius;
     } finally {
-      this._resolvingParsedRadius = previous;
+      this._parsingRadiusIndex = previous;
     }
   }
 
@@ -176,8 +176,12 @@ export default class BubbleController extends DatasetController {
 	 * @param {string} [mode]
 	 * @protected
 	 */
-  resolveDataElementOptions(index, mode) {
-    const parsed = this._resolvingParsedRadius ? undefined : this.getParsed(index);
+  resolveDataElementOptions(index, mode = 'default') {
+    const parsingRadius = mode === 'default' && index === this._parsingRadiusIndex;
+    if (parsingRadius) {
+      this._parsingRadiusIndex = -1;
+    }
+    const parsed = parsingRadius ? undefined : this.getParsed(index);
     let values = super.resolveDataElementOptions(index, mode);
 
     // In case values were cached (and thus frozen), we need to clone the values

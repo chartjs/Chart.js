@@ -172,7 +172,7 @@ describe('Chart.controllers.bubble', function() {
 
   it('should use the radius from a derived controller during initial parsing', function() {
     class DerivedBubbleController extends Chart.BubbleController {
-      resolveDataElementOptions(index, mode) {
+      resolveDataElementOptions(index, mode = 'default') {
         const options = super.resolveDataElementOptions(index, mode);
         return this.getParsed(index) ? options : {...options, radius: 11};
       }
@@ -198,6 +198,27 @@ describe('Chart.controllers.bubble', function() {
     } finally {
       Chart.unregister(DerivedBubbleController);
     }
+  });
+
+  it('should retain the parsed radius in nested style lookups during parsing', function() {
+    const chart = acquireChart({
+      type: 'bubble',
+      data: {
+        datasets: [{
+          data: [{x: 1, y: 1, r: 20}],
+          hoverRadius: 4,
+          radius: ({chart: owner, dataIndex}) => dataIndex === 0
+            ? 3
+            : owner.getDatasetMeta(0).controller.getStyle(0, true).radius
+        }]
+      },
+      options: {animation: false}
+    });
+
+    chart.data.datasets[0].data.push({x: 2, y: 2});
+    chart.update();
+
+    expect(chart.getDatasetMeta(0).data.map(({options}) => options.radius)).toEqual([20, 24]);
   });
 
   it('should update scriptable radii after resizing', function() {
