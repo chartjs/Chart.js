@@ -3083,7 +3083,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
-    interpolate(point: PointElement_2, property: string): PointElement_2 | undefined;
+    interpolate(point: PointElement_2, property: string): PointElement_2 | PointElement_2[] | undefined;
     last(): PointElement_2 | undefined;
     // @internal (undocumented)
     _loop: boolean;

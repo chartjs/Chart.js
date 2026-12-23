@@ -5,7 +5,7 @@
  */
 
 import {LineElement} from '../../elements/index.js';
-import {_isBetween} from '../../helpers/index.js';
+import {_isBetween, isArray} from '../../helpers/index.js';
 import {_createBoundaryLine} from './filler.helper.js';
 
 /**
@@ -115,11 +115,13 @@ function addPointsBelow(points, sourcePoint, linesBelow, owners) {
  * @returns {{point?: PointElement, first?: boolean, last?: boolean}}
  */
 function findPoint(line, sourcePoint, property) {
-  const point = line.interpolate(sourcePoint, property);
-  if (!point) {
+  const interpolated = line.interpolate(sourcePoint, property);
+  if (!interpolated) {
     return {};
   }
-
+  // Use the first matching segment. At a shared vertex of a linear line,
+  // the matching points agree within rounding error.
+  const point = isArray(interpolated) ? interpolated[0] : interpolated;
   const pointValue = point[property];
   const segments = line.segments;
   const linePoints = line.points;
