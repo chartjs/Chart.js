@@ -796,8 +796,13 @@ export default class BarController extends DatasetController {
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
+    } else if (options.barThickness === 'flex') {
+      // A non-grouped flex bar takes the whole range up to halfway to its neighbors
+      const range = computeFlexCategoryTraits(index, ruler, options, 1);
+      center = range.start + (range.chunk / 2);
+      size = Math.min(maxBarThickness, range.chunk * range.ratio);
     } else {
-      // For non-grouped bar charts, exact pixel values are used
+      // For other non-grouped bar charts, exact pixel values are used
       center = scale.getPixelForValue(this.getParsed(index)[scale.axis], index);
       size = Math.min(maxBarThickness, ruler.min * ruler.ratio);
     }

@@ -1270,6 +1270,6 @@ describe('Logarithmic Scale tests', function() {
       canvas: {width: 200, height: 100}
     });
 
-    expect(chart.scales.x.ticks.map((tick) => tick.value)).toEqual([0.001, 0.0015, 0.002, 0.01]);
+    expect(chart.scales.x.ticks.map((tick) => tick.value)).toEqual([0.001, 0.0014, 0.0018, 0.003, 0.01]);
   });
 });

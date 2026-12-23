@@ -202,6 +202,25 @@ function ticksFromTimestamps(scale, values, majorUnit) {
   return setMajorTicks(scale, ticks, map, majorUnit);
 }
 
+/**
+ * Positions need a range where max is above min. Pad it if that is not the case,
+ * but only move a configured bound if both have the same value.
+ * @param {number} min
+ * @param {number} max
+ * @param {boolean} minDefined
+ * @param {boolean} maxDefined
+ * @return {{min: number, max: number}}
+ */
+function padRange(min, max, minDefined, maxDefined) {
+  if (min === max && minDefined === maxDefined) {
+    return {min: min - 1, max: max + 1};
+  }
+  if (min >= max && minDefined !== maxDefined) {
+    return minDefined ? {min, max: min + 1} : {min: max - 1, max};
+  }
+  return {min, max};
+}
+
 export default class TimeScale extends Scale {
 
   static id = 'time';
@@ -267,6 +286,8 @@ export default class TimeScale extends Scale {
     this._offsets = {};
     this._normalized = false;
     this._parseOpts = undefined;
+    /** @type {number=} The value of a range that determineDataLimits had to pad */
+    this._paddedValue = undefined;
   }
 
   init(scaleOpts, opts = {}) {
@@ -351,6 +372,7 @@ export default class TimeScale extends Scale {
     // Make sure that max is strictly higher than min (required by the timeseries lookup table)
     this.min = Math.min(min, max - 1);
     this.max = Math.max(min + 1, max);
+    this._paddedValue = min === max ? min : undefined;
   }
 
   /**
@@ -377,14 +399,15 @@ export default class TimeScale extends Scale {
     const tickOpts = options.ticks;
     const timestamps = tickOpts.source === 'labels' ? this.getLabelTimestamps() : this._generate();
 
+    let {min, max} = this;
+
     if (options.bounds === 'ticks' && timestamps.length) {
-      this.min = this._userMin || timestamps[0];
-      this.max = this._userMax || timestamps[timestamps.length - 1];
+      min = this._userMin || timestamps[0];
+      max = this._userMax || timestamps[timestamps.length - 1];
+      Object.assign(this, padRange(min, max, !!this._userMin, !!this._userMax));
     }
 
-    const min = this.min;
-    const max = this.max;
-
+    // Filter with the resolved bounds, not with the padded range
     const ticks = _filterBetween(timestamps, min, max);
 
     // PRIVATE

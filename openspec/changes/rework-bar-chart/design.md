@@ -49,7 +49,7 @@ Other value-axis faults:
 **Other designs.**
 
 - `rework-options` P6 (PR #12334) makes `base` per bar in `_calculateBarValuePixels`.
-- `rework-legend` P18 makes hidden bars leave the value axis.
+- `rework-legend` P18 makes hidden bars leave the value axis and the stack totals.
 - The open `rework-ticks` design (PR #12492) changes `computeMinSampleSize` (its P16).
 - PR #12505 renames `controller.bar.tests.js` to `controller.bar.spec.js`.
 - PR #12499 renames the core specs.
@@ -73,7 +73,7 @@ Other value-axis faults:
   P3 documents that `borderDash` does not apply to bars.
 - **Several values at one index in a dataset** (#9080, #11202), and line points aligned to bar slots (#10756, #11610).
 - **Category widths that vary** (#11731), aligning the categories themselves (#5822), and a thickness per bar (#9775). Each is a scale feature or needs its own design.
-- **Hiding data items.** The value axis (rework-legend P18), widening the remaining bars (#11319), and the gap a hidden item leaves in a stack go to a follow-up issue.
+- **Hiding data items.** The value axis and the stack totals belong to rework-legend P18. Widening the remaining bars (#11319) goes to a follow-up issue.
 - **Time-scale ticks** (#11545, #10258's offset grid): rework-ticks.
 - **Hit testing.** #10401 is won't-do: the hit area is the drawn shape. After P14 `minBarLength` is the visible length, and after P17 `index` mode follows the index axis.
 - **#12162** (UMD "before initialization") is not bar code and is not reproduced from source.
@@ -163,7 +163,7 @@ Rejected: recomputing `_top`/`_bottom` in core on hide and show (PR #12335's dir
 
 ### D8. Floating bars take no room in a stack
 
-`updateStacks` stores `controller._stackValue(item, vAxis)`, a private hook whose default is `item[vAxis]`. The bar returns `NaN` for floating items; core's `applyStack` already skips non-finite values. `updateRangeFromParsed` uses only `[min, max]` for floating items. Today's offset is by the far ends of earlier segments, which has no coherent use. Rejected: a `floatingBarMode` option (#12197).
+`updateStacks` stores `controller._stackValue(item, vAxis)`, a private hook whose default is `item[vAxis]`; an item rework-legend P18 leaves out as hidden stays `null`. The bar returns `NaN` for floating items; core's `applyStack` already skips non-finite values. `updateRangeFromParsed` uses only `[min, max]` for floating items. Today's offset is by the far ends of earlier segments, which has no coherent use. Rejected: a `floatingBarMode` option (#12197).
 
 ### D9. Open pull requests
 
@@ -180,7 +180,7 @@ Rejected: recomputing `_top`/`_bottom` in core on hide and show (PR #12335's dir
 - `docs/charts/bar.md` is held by #11898, which P19 adopts. Pieces before P19 rebase over it; none waits on it (that wait made a cycle: review).
 - New specs go to `test/specs/controller.bar.layout.spec.js` (index axis) and `test/specs/controller.bar.value.spec.js` (value axis), so the two chains share no test file. `controller.bar.spec.js` (after #12505) keeps the existing specs.
 - rework-ticks (open design, PR #12492) P16 changes `computeMinSampleSize`. If it lands before P5, P5 moves its change; otherwise rework-ticks P16 edits the function in `controller.bar.layout.ts`. Its bar-on-time fixture guards P5 as well.
-- rework-legend P18 adds a protected hook "is this data item left out of bounds" (bar: `!getDataVisibility(i) || meta.data[i]?.hidden`) and edits `controller.bar.js`. If it lands before P4, P4 converts it; otherwise it is written in TypeScript. P14 reads that hook for hidden items and waits for it.
+- rework-legend P18 adds the protected hook `_isDataVisibleForValueScale` (bar: `_isDataVisible(i)`), read by `getMinMax()` and `updateStacks`, and edits `controller.bar.ts`. P14 reads that hook for hidden items and waits for it.
 
 ### D12. The user's answers (2026-11-26)
 
@@ -260,7 +260,7 @@ The samples could not be opened, so the causes were found by running master f92c
 | P11 | fix: short stacked segments chain without gaps | `controller.bar.stacks.ts`, `controller.bar.ts`, value spec | stacked, `minBarLength: 10`, `[100], [0], [30]`: dataset 2 starts 5 px above dataset 1's head on master, expect at it; a value of 1 lengthened at 100 px high and not after growing to 600 px: dataset 1 keeps the stale offset on master; `order` that puts the lengthened segment lower but with the higher index: dataset 1 overlaps dataset 0 on master; a line stacked on a bar lengthened by `minBarLength` sits on the data value (release note) | ~280 | P10 | | #11515 |
 | P12 | refactor: `_top`, `_bottom` and `_visualValues` leave core | `src/core/core.datasetController.js`, `test/specs/core.datasetController.spec.js` | none (refactor); the `_stacks` specs updated; nothing reads the removed fields after P11 | ~80 | P11, #12499 | | |
 | P13 | feat: floating bars keep their values in a stack | `src/core/core.datasetController.js`, `controller.bar.ts`, `controller.bar.stacks.ts`, `docs/charts/bar.md`, value spec | stacked `[[[0, 5]], [[5, 9]]]`: dataset 1 at 10-14 and y max 14 on master, expect 5-9, max ≈ 9; `[[[0, 5]], [3]]`: dataset 1 starts at 5, expect 0 | ~180 | P12 | #11730, #11290 | #12197 |
-| P14 | feat: `minBarLength` is the visible length | `controller.bar.ts`, `docs/charts/bar.md`, value spec | `y.min: 10`, `[10, 50]`, `minBarLength: 5` (#7174's case without setting `base`): 0 px on master, expect 5; y 10-20, `[[5, 5]]`, `minBarLength: 6`: 6 px at the bottom edge on master, expect none in the area; `toggleDataVisibility(1)`: height 5 on master, expect 0; the 10 minBarLength fixtures unchanged, so a zero at the axis edge keeps its whole length (#10005, D14) | ~220 | P13, rework-legend P18 | #11667 | #10487, #7174 |
+| P14 | feat: `minBarLength` is the visible length | `controller.bar.ts`, `docs/charts/bar.md`, value spec | `y.min: 10`, `[10, 50]`, `minBarLength: 5` (#7174's case without setting `base`): 0 px on master, expect 5; y 10-20, `[[5, 5]]`, `minBarLength: 6`: 6 px at the bottom edge on master, expect none in the area; the 10 minBarLength fixtures unchanged, so a zero at the axis edge keeps its whole length (#10005, D14) | ~220 | P13, rework-legend P18 | #11667 | #10487, #7174 |
 | P15 | feat: zero-length bars centre on their value | `controller.bar.ts`, value spec | y 0-10, `[[5, 5]]`, `minBarLength: 10`: base at px(5), head 10 px above on master, expect ±5; y 0-10, `[[0, 0]]`, `minBarLength: 10`: kept whole inside the area, from px(0) up (as master); the 10 minBarLength fixtures unchanged | ~60 | P14 | | #11667 |
 | P16 | fix: bars cut off by the chart area are found and pointed at through their visible part | `src/core/core.interaction.ts`, `element.bar.ts` (internal `_getAreaCenter`), `src/plugins/plugin.tooltip.js` (the `average` and `nearest` positioners), `docs/configuration/interactions.md`, `docs/configuration/tooltip.md`, `test/specs/core.interaction.spec.js`, `test/specs/plugin.tooltip.spec.js` | `y.min: 1`, `[1.5, 10]`, nearest, `intersect: false`, `axis: 'x'`: bar 1 on master, expect bar 0, with the tooltip anchored inside the chart area; `y.max: 50`, `[100, 20]`, index, intersect, inside bar 0: `[]` on master, expect bar 0; the point spec "out-of-range datapoints are not shown in tooltip" still passes | ~170 | P2, #12499 | | #11733 |
 | P17 | feat: `index` mode follows `indexAxis` | `src/core/core.interaction.js`, `src/types/index.d.ts` (the `axis` comment), `docs/configuration/interactions.md`, interaction spec | `indexAxis: 'y'`, `[10, 2]`, index, `intersect: false`, pointer in row 0 at px(2): index 1 on master, expect 0; a radar chart in `index` mode unchanged | ~60 | P16 | | #10312 |
@@ -299,7 +299,7 @@ The samples could not be opened, so the causes were found by running master f92c
 - **P10 → P11, P12, P13:** `getStackInfo(vScale, parsed): BarStackInfo | undefined` (D7), cached in `vScale._cache.$barStacks`, dropped in `beforeLayout` and `configure()`. A zero or non-finite stack value is no segment.
 - **P11 → P12:** nothing reads `_visualValues`; the first reader of a stack fills every segment's `base` and `head` in stacking order.
 - **P13:** `DatasetController#_stackValue(item, vAxis): number` (private; default `item[vAxis]`).
-- **rework-legend P18 → P14:** the protected "left out of bounds" hook of the bar controller.
+- **rework-legend P18 → P14:** the protected `_isDataVisibleForValueScale` hook of the bar controller.
 - **P16 → P17, P18:** `getIntersectItems` and `getNearestCartesianItems` use `element._getAreaCenter(chartArea, useFinalPosition)` when the element has it; it returns `{x, y}`, `null` when no part of the bar is inside, or `undefined` for a subclass that overrides `getCenterPoint` (own geometry), which keeps the generic rule. `tooltipPosition` is unchanged: the tooltip's `average` and `nearest` positioners anchor a cut-off bar at that point through a helper in `plugin.tooltip.js`, and the `nearest` positioner also picks by it.
 - **P17:** `index` mode without `axis` uses `chart.options.indexAxis` when it is `'x'` or `'y'`, else `'x'`.
 

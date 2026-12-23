@@ -3,6 +3,40 @@ const Tooltip = tooltipPlugin._element;
 
 describe('Plugin.Tooltip', function() {
   describe('config', function() {
+    const arcTypes = ['doughnut', 'pie', 'polarArea'];
+
+    it.each(arcTypes)('should preserve multiline labels and default missing labels to an empty string for %s', function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: [['First', 'line']],
+          datasets: [{data: [12, 15]}]
+        }
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller.getLabelAndValue(0).label).toEqual(['First', 'line']);
+      expect(controller.getLabelAndValue(1).label).toBe('');
+    });
+
+    it.each([...arcTypes, 'radar'])('should keep numeric zero labels in %s tooltips', async function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: [0, ''],
+          datasets: [{label: 'Series', data: [12, 15]}]
+        }
+      });
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[0]);
+      expect(chart.tooltip.title).toEqual(['0']);
+
+      chart.options.plugins.tooltip.mode = 'dataset';
+      chart.update();
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1]);
+      expect(chart.tooltip.body[0].lines).toEqual(['0: 12']);
+      expect(chart.tooltip.body[1].lines).toEqual(['15']);
+    });
+
     it('should only add a separator for labeled points in dataset mode', async function() {
       const chart = window.acquireChart({
         type: 'scatter',
