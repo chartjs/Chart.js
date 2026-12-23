@@ -265,6 +265,38 @@ describe('Plugin.filler', function() {
       ]);
     });
 
+    it('should propagate through a dataset whose fill changed while it was hidden', function() {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {fill: 'start'},
+            {fill: 'end'},
+            {fill: '-1'}
+          ]
+        },
+        options: {
+          plugins: {
+            filler: {
+              propagate: true
+            }
+          }
+        }
+      });
+
+      expect(decodedFillValues(chart)).toEqual(['start', 'end', 1]);
+
+      chart.setDatasetVisibility(1, false);
+      chart.data.datasets[1].fill = '-1';
+      chart.update();
+
+      expect(decodedFillValues(chart)).toEqual([
+        'start', // 'start'
+        0,       // 1 - 1
+        0,       // 2 - 1 -> 1 (hidden) -> 0
+      ]);
+    });
+
     it('should prevent recursive propagation', function() {
       var chart = window.acquireChart({
         type: 'line',

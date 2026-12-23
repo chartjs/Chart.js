@@ -9,24 +9,42 @@ import {_drawfill} from './filler.drawing.js';
 import {_shouldApplyFill} from './filler.helper.js';
 import {_decodeFill, _resolveTarget} from './filler.options.js';
 
+/**
+ * The elements of a hidden dataset are not updated when animations are disabled, so its
+ * line has no options, or options from before it was hidden. Its fill option is still
+ * needed to propagate a fill through it, so it is resolved from the current config.
+ */
+function getLineOptions(chart, meta, index) {
+  const line = meta.dataset;
+  if (!(line instanceof LineElement)) {
+    return null;
+  }
+  if (chart._animationsDisabled && !chart.isDatasetVisible(index)) {
+    return meta.controller.resolveDatasetElementOptions('default');
+  }
+  return line.options;
+}
+
 export default {
   id: 'filler',
 
   afterDatasetsUpdate(chart, _args, options) {
     const count = (chart.data.datasets || []).length;
     const sources = [];
-    let meta, i, line, source;
+    let meta, i, line, lineOptions, source;
 
     for (i = 0; i < count; ++i) {
       meta = chart.getDatasetMeta(i);
       line = meta.dataset;
       source = null;
 
-      if (line && line.options && line instanceof LineElement) {
+      lineOptions = getLineOptions(chart, meta, i);
+
+      if (lineOptions) {
         source = {
           visible: chart.isDatasetVisible(i),
           index: i,
-          fill: _decodeFill(line, i, count),
+          fill: _decodeFill(lineOptions, i, count),
           chart,
           axis: meta.controller.options.indexAxis,
           scale: meta.vScale,
