@@ -209,6 +209,38 @@ describe('Arc element tests', function() {
     expect(center.y).toBeCloseTo(2, 6);
   });
 
+  for (const circumference of [Math.PI / 4, Math.PI / 2, Math.PI, Math.PI * 1.5, Math.PI * 2]) {
+    it(`should include the drawn outer edge of an offset arc in range, circumference: ${circumference}`, function() {
+      const ctx = window.createMockContext();
+      const arc = new Chart.elements.ArcElement({
+        x: 200,
+        y: 200,
+        startAngle: 0,
+        endAngle: circumference,
+        circumference,
+        innerRadius: 50,
+        outerRadius: 100,
+        options: {offset: 40, spacing: 0, borderWidth: 0, borderRadius: 0, circular: true}
+      });
+      const angle = circumference / 2;
+      const inRange = (radius) => arc.inRange(200 + Math.cos(angle) * radius, 200 + Math.sin(angle) * radius);
+
+      arc.draw(ctx);
+
+      const calls = ctx.getCalls();
+      const [dx, dy] = calls.find(({name}) => name === 'translate').args;
+      const drawnRadius = Math.max(...calls.filter(({name}) => name === 'arc').map(({args}) => args[2]));
+      const outerEdge = Math.hypot(dx, dy) + drawnRadius;
+
+      expect(outerEdge).toBeGreaterThan(109);
+      expect(inRange(outerEdge - 0.5)).toBe(true);
+      expect(inRange(outerEdge + 0.5)).toBe(false);
+      // The inner edge does not follow the offset.
+      expect(inRange(50.5)).toBe(true);
+      expect(inRange(49.5)).toBe(false);
+    });
+  }
+
   it('should not draw when radius < 0', function() {
     var ctx = window.createMockContext();
 

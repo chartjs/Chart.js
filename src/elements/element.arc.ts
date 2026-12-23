@@ -362,6 +362,21 @@ function drawBorder(
   }
 }
 
+/**
+ * How `offset` moves a drawn arc: its center goes outward along the bisector, and its radii grow.
+ */
+function getArcOffset(startAngle: number, endAngle: number, circumference: number, options: ArcOptions) {
+  const offset = (options.offset || 0) / 4;
+  const halfAngle = (startAngle + endAngle) / 2;
+  const fix = 1 - Math.sin(Math.min(PI, circumference || 0));
+
+  return {
+    x: Math.cos(halfAngle) * offset,
+    y: Math.sin(halfAngle) * offset,
+    radius: offset * fix
+  };
+}
+
 export interface ArcProps extends Point {
   startAngle: number;
   endAngle: number;
@@ -440,7 +455,12 @@ export default class ArcElement extends Element<ArcProps, ArcOptions> {
     const _circumference = valueOrDefault(circumference, endAngle - startAngle);
     const nonZeroBetween = _angleBetween(angle, startAngle, endAngle) && startAngle !== endAngle;
     const betweenAngles = _circumference >= TAU || nonZeroBetween;
-    const withinRadius = _isBetween(distance, innerRadius + rAdjust, outerRadius + rAdjust);
+    const offset = getArcOffset(startAngle, endAngle, circumference, this.options);
+    const offsetCenter = {x: point.x + offset.x, y: point.y + offset.y};
+    const offsetDistance = getAngleFromPoint(offsetCenter, {x: chartX, y: chartY}).distance;
+    // Only the outer edge follows the offset: an arc that moves away from the pointer on hover has to stay hovered.
+    const outerOffset = Math.max(0, offset.radius + distance - offsetDistance);
+    const withinRadius = _isBetween(distance, innerRadius + rAdjust, outerRadius + rAdjust + outerOffset);
 
     return (betweenAngles && withinRadius);
   }
@@ -469,7 +489,6 @@ export default class ArcElement extends Element<ArcProps, ArcOptions> {
 
   draw(ctx: CanvasRenderingContext2D) {
     const {options, circumference} = this;
-    const offset = (options.offset || 0) / 4;
     const spacing = (options.spacing || 0) / 2;
     const circular = options.circular;
     this.pixelMargin = (options.borderAlign === 'inner') ? 0.33 : 0;
@@ -481,10 +500,8 @@ export default class ArcElement extends Element<ArcProps, ArcOptions> {
 
     ctx.save();
 
-    const halfAngle = (this.startAngle + this.endAngle) / 2;
-    ctx.translate(Math.cos(halfAngle) * offset, Math.sin(halfAngle) * offset);
-    const fix = 1 - Math.sin(Math.min(PI, circumference || 0));
-    const radiusOffset = offset * fix;
+    const {x, y, radius: radiusOffset} = getArcOffset(this.startAngle, this.endAngle, circumference, options);
+    ctx.translate(x, y);
 
     ctx.fillStyle = options.backgroundColor;
     ctx.strokeStyle = options.borderColor;
