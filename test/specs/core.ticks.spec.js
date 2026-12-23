@@ -176,6 +176,24 @@ describe('Test tick generators', function() {
       expect(new Set(labels).size).toBe(labels.length);
     });
 
+    it('should keep explicit bounds distinguishable on a reversed axis', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [1.3, 1.7]}]},
+        options: {locale: 'en-US', scales: {y: {reverse: true, min: 1.28, max: 1.72, ticks: {autoSkip: false, maxTicksLimit: 8}}}}
+      });
+      expect(getLabels(chart.scales.y)).toEqual(['1.72', '1.7', '1.6', '1.5', '1.4', '1.3', '1.28']);
+    });
+
+    it('should not label a bound close to the grid as a grid tick', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [1.3, 1.7]}]},
+        options: {locale: 'en-US', scales: {y: {min: 1.192, max: 1.71, ticks: {autoSkip: false, maxTicksLimit: 8}}}}
+      });
+      expect(getLabels(chart.scales.y)).toEqual(['1.19', '1.3', '1.4', '1.5', '1.6', '1.71']);
+    });
+
     it('should take the spacing from the first two ticks when there are three or fewer', function() {
       const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
       const ticks = [1.3, 1.4].map(value => ({value}));

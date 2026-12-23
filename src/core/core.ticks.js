@@ -1,6 +1,6 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {log10} from '../helpers/helpers.math.js';
+import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -117,8 +117,9 @@ function calculateDelta(tickValue, ticks) {
     return difference(tickValue, Math.floor(tickValue));
   }
 
-  // Only a tick on the grid gets the shorter label. Any other, like an explicit min or max, is
-  // labelled from the plain subtraction, as before
+  // Only a tick on the grid gets the shorter label. With a step below 1, any other tick, like an
+  // explicit min or max, is labelled from the plain subtraction, as before. With a step of 1 or
+  // more, a non-integer tick took the branch above and follows its own decimals
   return isOnGrid(tickValue, Math.abs(delta)) ? delta : high.value - low.value;
 }
 
@@ -144,13 +145,10 @@ function isOnGrid(value, step) {
  * @return {number}
  */
 function difference(a, b) {
-  // 20 is the most decimals the numeric formatter shows
-  for (let places = 0, factor = 1; places <= 20; places++, factor *= 10) {
-    if (Math.round(a * factor) / factor === a && Math.round(b * factor) / factor === b) {
-      return Math.round((a - b) * factor) / factor;
-    }
-  }
-  return a - b;
+  // 20 is the most decimals the numeric formatter shows. An undefined count makes this NaN,
+  // which falls back to the plain subtraction
+  const places = Math.max(_decimalPlaces(a), _decimalPlaces(b));
+  return places <= 20 ? Math.round((a - b) * 10 ** places) / 10 ** places : a - b;
 }
 
 /**
