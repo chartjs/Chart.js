@@ -395,18 +395,17 @@ export const defined = (value: unknown) => typeof value !== 'undefined';
 export const isFunction = (value: unknown): value is (...args: any[]) => any => typeof value === 'function';
 
 export const setsEqual = <T>(a: Set<T>, b: Set<T>) => {
-  let equal = a.size === b.size;
+  if (a.size !== b.size) {
+    return false;
+  }
 
-  if (equal) {
-    for (const item of a) {
-      if (!b.has(item)) {
-        equal = false;
-        break;
-      }
+  for (const item of a) {
+    if (!b.has(item)) {
+      return false;
     }
   }
 
-  return equal;
+  return true;
 };
 
 /**
