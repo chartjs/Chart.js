@@ -24,6 +24,8 @@ export default class Animation {
   /** @internal */
   declare _active: boolean;
   /** @internal */
+  declare _cancelled: boolean;
+  /** @internal */
   declare _fn: (from: unknown, to: unknown, factor: number) => unknown;
   /** @internal */
   declare _easing: (t: number) => number;
@@ -52,6 +54,7 @@ export default class Animation {
     const from = resolve([cfg.from, currentValue, to]);
 
     this._active = true;
+    this._cancelled = false;
     this._fn = cfg.fn || interpolators[cfg.type || typeof from];
     this._easing = effects[cfg.easing] || effects.linear;
     this._start = Math.floor(Date.now() + (cfg.delay || 0));
@@ -84,19 +87,12 @@ export default class Animation {
     }
   }
 
-  /**
-   * Moves the animation to `target`, which takes the place of the object it animated.
-   * @internal
-   */
-  retarget(target: AnyObject): void {
-    this._target = target;
-  }
-
   cancel(): void {
     if (this._active) {
       // update current evaluated value, for smoother animations
       this.tick(Date.now());
       this._active = false;
+      this._cancelled = true;
       this._notify(false);
     }
   }

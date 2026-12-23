@@ -11,8 +11,8 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `display` | `boolean` | `true` | Is the legend shown?
 | `position` | `string` | `'top'` | Position of the legend. [more...](#position)
 | `align` | `string` | `'center'` | Alignment of the legend. [more...](#align)
-| `maxHeight` | `number` | | Maximum height of the legend, in pixels
-| `maxWidth` | `number` | | Maximum width of the legend, in pixels
+| `maxHeight` | `number` | | For a left or right legend, the height its columns of items wrap within; for a top or bottom legend, the maximum height of the legend. Either way the title counts in it. In pixels. [more...](#wrapping)
+| `maxWidth` | `number` | | For a top or bottom legend, the width its rows of items wrap within; for a left or right legend, the maximum width of the legend. In pixels. [more...](#wrapping)
 | `fullSize` | `boolean` | `true` | Marks that this box should take the full width/height of the canvas (moving other boxes). This is unlikely to need to be changed in day-to-day use.
 | `onClick` | `function` | | A callback that is called when a `'click'` event is registered on a label item, or a `'mouseup'` (also from `'touchend'` and `'pointerup'`) when the [legend's events](./interactions.md#event-option) do not include `'click'`. A right-click (`'contextmenu'`) does not call it. Arguments: `[event, legendItem, legend]`.
 | `onHover` | `function` | | A callback that is called when a `'mousemove'` event moves the pointer onto a label item. Arguments: `[event, legendItem, legend]`. [more...](#hover-and-scrolling)
@@ -53,6 +53,18 @@ Alignment of the legend. Options are:
 
 Defaults to `'center'` for unrecognized values.
 
+## Wrapping
+
+A top or bottom legend puts its items in rows, and starts a new row when the next item would make the row wider than the available width or `maxWidth`, whichever is smaller. A left or right legend puts its items in columns in the same way, within the available height or `maxHeight`. The legend's own padding around the items counts in the row width or column height, and the legend title counts in `maxHeight` on every side.
+
+With the default `fullSize: true`, the legend's box still takes the full width (top, bottom) or height (left, right) of the chart, and `align` places each row or column within it.
+
+* A limit smaller than an item puts one item in each row or column.
+* On a left or right legend, a `maxHeight` at or below the height of the title puts every item in its own column.
+* `0` means no limit.
+
+On the other axis, `maxHeight` (top, bottom) or `maxWidth` (left, right) limits the size of the legend.
+
 ## Hover and scrolling
 
 `onHover` and `onLeave` run only on pointer events, the chart's `'mousemove'` and `'mouseout'`. Scrolling the page does not move the pointer, and in Chromium and Firefox it sends no `'mousemove'` to the canvas. So when a hovered label scrolls away from a pointer that stays over the canvas, `onLeave` is called only when the pointer next moves. When the scroll takes the whole canvas out from under the pointer, Chromium and Firefox send `'mouseout'` and `onLeave` is called. If your page needs to react to the scroll itself, listen for the page's `'scroll'` event.
@@ -72,7 +84,7 @@ Namespace: `options.plugins.legend.labels`
 | `filter` | `function` | `null` | Filters legend items out of the legend. Receives 2 parameters, a [Legend Item](#legend-item-interface) and the chart data.
 | `sort` | `function` | `null` | Sorts legend items. Type is : `sort(a: LegendItem, b: LegendItem, data: ChartData): number;`. Receives 3 parameters, two [Legend Items](#legend-item-interface) and the chart data. The return value of the function is a number that indicates the order of the two legend item parameters. The ordering matches the [return value](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort#description) of `Array.prototype.sort()`
 | [`pointStyle`](elements.md#point-styles) | [`pointStyle`](elements.md#types) | `'circle'` | If specified, this style of point is used for the legend. Only used if `usePointStyle` is true.
-| `textAlign` | `string` | `'center'` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
+| `textAlign` | `string` | `undefined` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
 | `usePointStyle` | `boolean` | `false` | Label style will match corresponding point style (size is based on pointStyleWidth or the minimum value between boxWidth and font.size).
 | `pointStyleWidth` | `number` | `null` | If `usePointStyle` is true, the width of the point style used for the legend.
 | `useBorderRadius` | `boolean` | `false` | Label borderRadius will match corresponding borderRadius.
@@ -88,7 +100,7 @@ Namespace: `options.plugins.legend.title`
 | `display` | `boolean` | `false` | Is the legend title displayed.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | [`Padding`](../general/padding.md) | `0` | Padding around the title.
-| `text` | `string` | | The string title.
+| `text` | `string` \| `string[]` | | The legend title. An array renders one line per element.
 
 ## Legend Item Interface
 

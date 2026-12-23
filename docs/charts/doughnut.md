@@ -110,7 +110,7 @@ The doughnut/pie chart allows a number of properties to be specified for each da
 | [`borderJoinStyle`](#styling)            | `'round'`\|`'bevel'`\|`'miter'` | Yes | Yes | `undefined`
 | [`borderRadius`](#border-radius)         | `number`\|`object`              | Yes | Yes | `0`
 | [`borderWidth`](#styling)                | `number`                        | Yes | Yes | `2`
-| [`circumference`](#general)              | `number`                        | - | - | `undefined`
+| [`circumference`](#general)              | `number`                        | - | - | `360`
 | [`clip`](#general)                       | `number`\|`object`\|`false`     | - | - | `undefined`
 | [`data`](#data-structure)                | `number[]`                      | - | - | **required**
 | [`hoverBackgroundColor`](#interactions)  | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
@@ -121,7 +121,7 @@ The doughnut/pie chart allows a number of properties to be specified for each da
 | [`hoverBorderWidth`](#interactions)      | `number`                        | Yes | Yes | `undefined`
 | [`hoverOffset`](#interactions)           | `number`                        | Yes | Yes | `0`
 | [`offset`](#styling)                     | `number`\|`number[]`            | Yes | Yes | `0`
-| [`rotation`](#general)                   | `number`                        | - | - | `undefined`
+| [`rotation`](#general)                   | `number`                        | - | - | `0`
 | [`spacing`](#styling)                    | `number`                        | - | - | `0`
 | [`spacingMode`](#styling)                | `angular`\|`proportional`\|`parallel`                       | - | - | `angular`
 | [`weight`](#styling)                     | `number`                        | - | - | `1`

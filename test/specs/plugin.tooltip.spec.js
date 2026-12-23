@@ -3,6 +3,22 @@ const Tooltip = tooltipPlugin._element;
 
 describe('Plugin.Tooltip', function() {
   describe('config', function() {
+    it('should only add a separator for labeled points in dataset mode', async function() {
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {
+          labels: ['First', ''],
+          datasets: [{label: 'Series', data: [{x: 1, y: 2}, {x: 3, y: 4}]}]
+        },
+        options: {plugins: {tooltip: {mode: 'dataset'}}}
+      });
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[0]);
+      expect(chart.tooltip.title).toEqual(['Series']);
+      expect(chart.tooltip.body[0].lines).toEqual(['First: (1, 2)']);
+      expect(chart.tooltip.body[1].lines).toEqual(['(3, 4)']);
+    });
+
     it('should not include the dataset label in the body string if not defined', function() {
       var data = {
         datasets: [{

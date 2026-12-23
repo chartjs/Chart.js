@@ -41,7 +41,7 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `displayColors` | `boolean` | `true` | If true, color boxes are shown in the tooltip.
 | `boxWidth` | `number` | `bodyFont.size` | Width of the color box if displayColors is true.
 | `boxHeight` | `number` | `bodyFont.size` | Height of the color box if displayColors is true.
-| `boxPadding` | `number` | `1` | Padding between the color box and the text.
+| `boxPadding` | `number` | `0` | Padding between the color box and the text.
 | `usePointStyle` | `boolean` | `false` | Use the corresponding point style (from dataset options) instead of color boxes, ex: star, triangle etc. (size is based on the minimum value between boxWidth and boxHeight).
 | `borderColor` | [`Color`](../general/colors.md) | `'rgba(0, 0, 0, 0)'` | Color of the border.
 | `borderWidth` | `number` | `0` | Size of the border.
@@ -442,7 +442,7 @@ new Chart(ctx, {
 })
 ```
 
-See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements)`, so that cut-off bars are placed in their visible part.
+See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements, eventPosition)`, so that cut-off bars are placed in their visible part.
 
 If you're using TypeScript, you'll also need to register the new mode:
 

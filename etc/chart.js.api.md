@@ -58,6 +58,8 @@ class Animation_4 {
     // (undocumented)
     cancel(): void;
     // @internal (undocumented)
+    _cancelled: boolean;
+    // @internal (undocumented)
     _duration: number;
     // @internal (undocumented)
     _easing: (t: number) => number;
@@ -76,8 +78,6 @@ class Animation_4 {
     }[];
     // @internal (undocumented)
     _prop: string;
-    // @internal
-    retarget(target: AnyObject): void;
     // @internal (undocumented)
     _start: number;
     // @internal (undocumented)
@@ -2596,10 +2596,10 @@ export interface GridLineOptions {
     // (undocumented)
     tickBorderDashOffset: Scriptable<number, ScriptableScaleContext>;
     tickColor: ScriptableAndArray<Color, ScriptableScaleContext>;
+    // (undocumented)
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;
-    // (undocumented)
     z: number;
 }
 
@@ -2743,9 +2743,9 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)
@@ -2916,7 +2916,7 @@ export interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 
@@ -2937,9 +2937,7 @@ interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onC
     // (undocumented)
     textDirection: 'ltr' | 'rtl';
     // (undocumented)
-    title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {
-        text: string | string[];
-    };
+    title: WithResolvedFont<PublicLegendOptions['title']>;
 }
 
 // @public (undocumented)
@@ -4944,9 +4942,9 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 type Unit = TimeUnit;
 
 // @public (undocumented)
-export type UpdateMode = keyof typeof UpdateModeEnum;
+export type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export enum UpdateModeEnum {
     // (undocumented)
     active = "active",
@@ -4962,6 +4960,24 @@ export enum UpdateModeEnum {
     resize = "resize",
     // (undocumented)
     show = "show"
+}
+
+// @public (undocumented)
+export interface UpdateModeRegistry {
+    // (undocumented)
+    active: unknown;
+    // (undocumented)
+    default: unknown;
+    // (undocumented)
+    hide: unknown;
+    // (undocumented)
+    none: unknown;
+    // (undocumented)
+    reset: unknown;
+    // (undocumented)
+    resize: unknown;
+    // (undocumented)
+    show: unknown;
 }
 
 // @public (undocumented)
