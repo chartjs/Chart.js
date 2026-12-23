@@ -736,6 +736,34 @@ describe('Chart', function() {
   });
 
   describe('config.options.responsive: true (maintainAspectRatio: false)', function() {
+    it('should measure an attached chart only once during initialization', function() {
+      const measure = vi.spyOn(Chart.DomPlatform.prototype, 'getMaximumSize');
+      try {
+        const chart = acquireChart({
+          options: {responsive: true, maintainAspectRatio: false}
+        }, {wrapper: {style: 'width: 300px; height: 350px'}});
+
+        expect(measure).toHaveBeenCalledTimes(1);
+        expect(chart).toBeChartOfSize({dw: 300, dh: 350, rw: 300, rh: 350});
+      } finally {
+        measure.mockRestore();
+      }
+    });
+
+    it('should remeasure when onResize changes the container during initialization', function() {
+      const chart = acquireChart({
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onResize(resizedChart) {
+            resizedChart.canvas.parentNode.style.width = '400px';
+          }
+        }
+      }, {wrapper: {style: 'width: 300px; height: 350px'}});
+
+      expect(chart.width).toBe(400);
+    });
+
     it('should fill parent width and height', function() {
       var chart = acquireChart({
         options: {

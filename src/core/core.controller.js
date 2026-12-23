@@ -249,7 +249,10 @@ class Chart {
       retinaScale(this, this.options.devicePixelRatio);
     }
 
-    this.bindEvents();
+    // Resize callbacks can change the container during the initial resize.
+    const plugins = this._plugins._cache;
+    const alreadySized = !this.options.onResize && plugins && plugins.every(({plugin}) => !plugin.resize);
+    this.bindEvents(alreadySized);
 
     // After init plugin notification
     this.notifyPlugins('afterInit');
@@ -1045,10 +1048,10 @@ class Chart {
   /**
 	 * @private
 	 */
-  bindEvents() {
+  bindEvents(alreadySized = false) {
     this.bindUserEvents();
     if (this.options.responsive) {
-      this.bindResponsiveEvents();
+      this.bindResponsiveEvents(alreadySized);
     } else {
       this.attached = true;
     }
@@ -1078,7 +1081,7 @@ class Chart {
   /**
    * @private
    */
-  bindResponsiveEvents() {
+  bindResponsiveEvents(alreadySized) {
     if (!this._responsiveListeners) {
       this._responsiveListeners = {};
     }
@@ -1103,15 +1106,21 @@ class Chart {
     };
 
     let detached; // eslint-disable-line prefer-const
-    const attached = () => {
-      _remove('attach', attached);
+    const attach = (skipResize) => {
+      _remove('attach');
 
       this.attached = true;
-      this.resize();
+      // _initialize just sized the canvas. Measuring it again after those writes
+      // forces layout. Rebinding and later attach events still need a fresh size.
+      if (!skipResize) {
+        this.resize();
+      }
 
       _add('resize', listener);
       _add('detach', detached);
     };
+
+    const attached = () => attach(false);
 
     detached = () => {
       this.attached = false;
@@ -1126,7 +1135,7 @@ class Chart {
     };
 
     if (platform.isAttached(this.canvas)) {
-      attached();
+      attach(alreadySized);
     } else {
       detached();
     }
