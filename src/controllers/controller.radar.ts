@@ -32,10 +32,11 @@ export default class RadarController extends DatasetController {
 
   protected override getLabelAndValue(index: number): {label: string; value: string} {
     const vScale = this._cachedMeta.vScale;
+    const label = vScale.getLabels()[index];
     const parsed = this.getParsed(index);
 
     return {
-      label: vScale.getLabels()[index],
+      label: label === 0 ? '0' : label,
       value: '' + vScale.getLabelForValue(parsed[vScale.axis])
     };
   }

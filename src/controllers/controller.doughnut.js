@@ -320,11 +320,11 @@ export default class DoughnutController extends DatasetController {
   getLabelAndValue(index) {
     const meta = this._cachedMeta;
     const chart = this.chart;
-    const labels = chart.data.labels || [];
+    const label = (chart.data.labels || [])[index];
     const value = formatNumber(meta._parsed[index], chart.options.locale);
 
     return {
-      label: labels[index] || '',
+      label: label === 0 ? '0' : label || '',
       value,
     };
   }
