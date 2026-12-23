@@ -568,3 +568,40 @@ describe('Chart.layouts', function() {
     });
   });
 });
+
+describe('Chart.layouts stacked axis width', function() {
+  const long = '1000 widgets/hour';
+
+  function createChart(scales) {
+    return window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: Object.keys(scales).filter(id => id !== 'x').map(yAxisID => ({data: [0, 1000], yAxisID}))},
+      options: {responsive: false, animation: false, plugins: {legend: false}, scales}
+    }, {canvas: {width: 400, height: 240}});
+  }
+
+  const axis = (text, options) => ({position: 'left', ticks: {callback: () => text}, ...options});
+  const stacked = text => axis(text, {stack: 's'});
+
+  it('should give a stack the width that a single axis gets', function() {
+    const single = createChart({x: {display: false}, y: axis(long)});
+    const chart = createChart({x: {display: false}, y: stacked(long), y2: stacked(long)});
+
+    expect(chart.scales.y.width).toBeCloseToPixel(single.scales.y.width);
+    expect(chart.scales.y2.width).toBeCloseToPixel(single.scales.y.width);
+  });
+
+  it('should not draw the chart area over a stack of axes with different widths', function() {
+    const chart = createChart({x: {display: false}, y: stacked('1234567'), y2: stacked('1')});
+
+    expect(chart.chartArea.left).toBeCloseToPixel(chart.scales.y.right);
+  });
+
+  it('should count a stack as one column for the axes beside it', function() {
+    const right = axis(long, {position: 'right'});
+    const single = createChart({x: {display: false}, y: axis('1'), y3: right});
+    const chart = createChart({x: {display: false}, y: stacked('1'), y2: stacked('1'), y3: right});
+
+    expect(chart.scales.y3.width).toBeCloseToPixel(single.scales.y3.width);
+  });
+});
