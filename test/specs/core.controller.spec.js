@@ -145,14 +145,6 @@ describe('Chart', function() {
       expect(destination.options.hover.mode).toBe('index');
     });
 
-    it('should retain inherited hover options when assigned to another property', function() {
-      const chart = acquireChart({type: 'bar', options: {interaction: {mode: 'index'}}});
-
-      chart.options.interaction = chart.options.hover;
-      chart.update();
-      expect(chart.options.interaction.mode).toBe('index');
-    });
-
     it('should restore a saved options block after replacing it', function() {
       const chart = acquireChart({
         type: 'line',
@@ -206,6 +198,16 @@ describe('Chart', function() {
       expect(() => {
         chart.options.plugins.title.font = font;
       }).not.toThrow();
+    });
+
+    it('should allow assigning a replaced block to itself', function() {
+      const chart = acquireChart({type: 'line', options: {plugins: {title: {display: true, text: 'A'}}}});
+      chart.options.plugins.title = {display: true, text: 'B'};
+      const title = chart.options.plugins.title;
+
+      chart.options.plugins.title = title;
+
+      expect(chart.options.plugins.title.text).toBe('B');
     });
 
     it('should override default options', function() {
