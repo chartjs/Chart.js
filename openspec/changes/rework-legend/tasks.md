@@ -122,6 +122,6 @@
 
 ## 19. P18: Hidden bars leave the value axis
 
-- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change.
-- [ ] 19.2 A protected controller hook (false in the base, `!getDataVisibility(i) || meta.data[i]?.hidden` in the bar controller), checked in `getMinMax()` for the value axis only.
+- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change. In a stack, the bars and lines above a hidden bar move down.
+- [ ] 19.2 A protected controller hook `_isDataVisibleForValueScale` (true in the base, `_isDataVisible(i)` in the bar controller), checked in `getMinMax()` for the value axis only and in `updateStacks`.
 - [ ] 19.3 api.md. Commit type `feat`, with a release-note line. The pull request says it is part of #11949.
