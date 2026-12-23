@@ -1132,6 +1132,28 @@ describe('Chart.controllers.bar', function() {
     expect(bar2.y).toBeCloseToPixel(4);
   });
 
+  it('should not lengthen a bar hidden with chart.hide', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [0, 30], minBarLength: 10}, {data: [20, 5]}]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: {stacked: true},
+          y: {stacked: true, min: 0, max: 100, grid: {lineWidth: 0}}
+        }
+      }
+    });
+
+    chart.hide(0, 0);
+
+    const {vScale, data} = chart.getDatasetMeta(1);
+    expect(data[0].base).toBeCloseTo(vScale.getPixelForValue(0));
+  });
+
   it('should get the bar points for hidden dataset', function() {
     var chart = window.acquireChart({
       type: 'bar',
