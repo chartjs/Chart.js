@@ -142,6 +142,10 @@ function generateTicks(generationOptions, dataRange) {
   }
   niceMin = Math.round(niceMin * factor) / factor;
   niceMax = Math.round(niceMax * factor) / factor;
+  if (bounds === 'data' && niceMax > rmax) {
+    // With bounds 'data' the top tick must not round above the largest data value.
+    niceMax = Math.floor(rmax * factor) / factor;
+  }
 
   let j = 0;
   if (minDefined) {
