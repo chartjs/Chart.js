@@ -2732,6 +2732,26 @@ describe('Chart', function() {
       chart.destroy();
       expect(chart._metasets).toEqual([undefined, undefined, undefined, undefined]);
     });
+
+    it('destroys controllers of datasets removed before destroy without an update', function() {
+      const dataA = [1, 2, 3];
+      const dataB = [3, 2, 1];
+      const removedChart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['x', 'y', 'z'],
+          datasets: [{data: dataA}, {data: dataB}]
+        }
+      });
+      const destroySpy = vi.spyOn(removedChart.getDatasetMeta(1).controller, '_destroy');
+
+      removedChart.data.datasets.pop();
+      removedChart.destroy();
+
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(dataB._chartjs).toBeUndefined();
+      expect(removedChart._metasets).toEqual([undefined, undefined]);
+    });
   });
 
   describe('data visibility', function() {
@@ -2926,6 +2946,40 @@ describe('Chart', function() {
   });
 
   describe('active elements', function() {
+    // https://github.com/chartjs/Chart.js/issues/11979
+    it('should not restore a stale hover style after a direct update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{
+            data: [1, 2],
+            pointRadius: 3,
+            pointHoverRadius: 8,
+            pointBackgroundColor: 'blue',
+            pointBorderColor: 'blue',
+            pointHoverBackgroundColor: 'red',
+            pointHoverBorderColor: 'red'
+          }]
+        },
+        options: {animation: {duration: 400}}
+      });
+      chart.stop();
+      const [point, other] = chart.getDatasetMeta(0).data;
+
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      chart.update('none');
+      chart.setActiveElements([]);
+
+      // Finish both hover transitions and let the shared options callbacks run.
+      Chart.animator._update(Date.now() + 1000);
+      await new Promise(requestAnimationFrame);
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+      expect(point.options).toBe(other.options);
+    });
+
     it('should set the active elements', function() {
       var chart = acquireChart({
         type: 'pie',
@@ -2995,6 +3049,20 @@ describe('Chart', function() {
 
       expect(chart.getActiveElements()).toEqual([{datasetIndex: 0, index: 0, element}]);
       expect(element.options.borderColor).toBe('blue');
+    });
+
+    it('ends the dataset hover when its only active item is removed', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2, 3, 4, 5, 6].map((y, x) => ({x, y})), borderWidth: 1, hoverBorderWidth: 9}]},
+        options: {scales: {x: {type: 'linear'}}, animation: false, hover: {mode: 'dataset'}}
+      });
+      chart.setActiveElements([{datasetIndex: 0, index: 5}]);
+      chart.data.datasets[0].data.pop();
+      chart.update();
+      const meta = chart.getDatasetMeta(0);
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.dataset.options.borderWidth).toBe(1);
     });
   });
 

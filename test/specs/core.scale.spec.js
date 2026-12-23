@@ -15,7 +15,7 @@ describe('Core.scale', function() {
     });
   });
 
-  it('can give titles on opposite sides the same reading direction', function() {
+  it.each([false, true])('can give titles on opposite sides the same reading direction (reverse: %s)', function(reverse) {
     const chart = window.acquireChart({
       type: 'line',
       data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
@@ -23,11 +23,13 @@ describe('Core.scale', function() {
         scales: {
           y: {
             position: 'left',
+            reverse,
             title: {display: true, direction: 'clockwise', align: 'start', text: ['Left', 'axis']}
           },
           right: {
             axis: 'y',
             position: 'right',
+            reverse,
             title: {display: true, direction: 'clockwise', align: 'start', text: 'Right'}
           }
         }

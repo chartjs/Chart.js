@@ -98,11 +98,11 @@ export default class PolarAreaController extends DatasetController {
   override getLabelAndValue(index: number): {label: string; value: string} {
     const meta = this._cachedMeta;
     const chart = this.chart;
-    const labels = chart.data.labels || [];
+    const label = (chart.data.labels || [])[index];
     const value = formatNumber(meta._parsed[index].r, chart.options.locale);
 
     return {
-      label: labels[index] || '',
+      label: label === 0 ? '0' : label || '',
       value,
     };
   }

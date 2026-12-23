@@ -119,13 +119,9 @@ function createTickContext(parent, index, tick) {
   });
 }
 
-function titleAlign(align, position, reverse) {
-  /** @type {CanvasTextAlign} */
-  let ret = _toLeftRightCenter(align);
-  if ((reverse && position !== 'right') || (!reverse && position === 'right')) {
-    ret = reverseAlign(ret);
-  }
-  return ret;
+function titleAlign(align, rotation) {
+  const textAlign = _toLeftRightCenter(align);
+  return rotation > 0 ? reverseAlign(textAlign) : textAlign;
 }
 
 function titleArgs(scale, offset, position, align) {
@@ -1591,7 +1587,7 @@ export default class Scale extends Element {
 	 * @protected
 	 */
   drawTitle() {
-    const {ctx, options: {position, title, reverse}} = this;
+    const {ctx, options: {position, title}} = this;
 
     if (!title.display) {
       return;
@@ -1608,12 +1604,13 @@ export default class Scale extends Element {
       offset += font.lineHeight * (title.text.length - 1);
     }
     const {titleX, titleY, maxWidth, rotation} = titleArgs(this, offset, position, align);
+    const titleRotation = flipTitle ? -rotation : rotation;
 
     renderText(ctx, title.text, 0, 0, font, {
       color: title.color,
       maxWidth,
-      rotation: flipTitle ? -rotation : rotation,
-      textAlign: titleAlign(align, position, flipTitle ? !reverse : reverse),
+      rotation: titleRotation,
+      textAlign: titleAlign(align, titleRotation),
       textBaseline: 'middle',
       translation: [titleX, titleY],
       strokeColor: title.strokeColor,

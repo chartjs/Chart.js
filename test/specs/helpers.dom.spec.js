@@ -127,6 +127,27 @@ describe('DOM helpers tests', function() {
     document.body.removeChild(div);
   });
 
+  it('should preserve fractional percentages and pixels in canvas size limits', function() {
+    const div = document.createElement('div');
+    div.style.width = '800px';
+    div.style.height = '400px';
+    const canvas = document.createElement('canvas');
+    div.appendChild(canvas);
+    document.body.appendChild(div);
+
+    try {
+      canvas.style.maxWidth = '0.5%';
+      canvas.style.maxHeight = '50.5%';
+      expect(helpers.getMaximumSize(canvas)).toEqual({width: 4, height: 202});
+
+      canvas.style.maxWidth = '250.5px';
+      canvas.style.maxHeight = '150.5px';
+      expect(helpers.getMaximumSize(canvas)).toEqual({width: 250.5, height: 150.5});
+    } finally {
+      div.remove();
+    }
+  });
+
   it ('should get the maximum width of a node that has a percentage max-width style', function() {
     // Create div with fixed size as a test bed
     var div = document.createElement('div');
