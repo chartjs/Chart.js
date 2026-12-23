@@ -397,9 +397,14 @@ export const isFunction = (value: unknown): value is (...args: any[]) => any => 
 export const setsEqual = <T>(a: Set<T>, b: Set<T>) => {
   let equal = a.size === b.size;
 
-  a.forEach((item) => {
-    equal = equal && b.has(item);
-  });
+  if (equal) {
+    for (const item of a) {
+      if (!b.has(item)) {
+        equal = false;
+        break;
+      }
+    }
+  }
 
   return equal;
 };
