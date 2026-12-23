@@ -297,6 +297,7 @@ export default class DatasetController {
     this._sharedOptions = undefined;
     this._drawStart = undefined;
     this._drawCount = undefined;
+    this._drawHidden = false;
     this.enableOptionSharing = false;
     this.supportsDecimation = false;
     this.$context = undefined;
@@ -764,7 +765,7 @@ export default class DatasetController {
 
     for (i = start; i < start + count; ++i) {
       const element = elements[i];
-      if (!this._isDataDrawn(i)) {
+      if (element.hidden && !this._drawHidden) {
         continue;
       }
       if (element.active && drawActiveElementsOnTop) {
@@ -789,17 +790,6 @@ export default class DatasetController {
   _isDataVisible(index) {
     const element = this._cachedMeta.data[index];
     return !(element && element.hidden);
-  }
-
-  /**
-   * Whether the data element at `index` is drawn. Controllers that animate a hidden
-   * element out draw it until the animation ends.
-   * @param {number} index - data index
-   * @returns {boolean}
-   * @protected
-   */
-  _isDataDrawn(index) {
-    return !this._cachedMeta.data[index].hidden;
   }
 
   /**

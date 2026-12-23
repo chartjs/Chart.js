@@ -134,6 +134,8 @@ export default class DoughnutController extends DatasetController {
     super(chart, datasetIndex);
 
     this.enableOptionSharing = true;
+    // The circumference of a hidden arc animates to 0, where the arc draws nothing.
+    this._drawHidden = true;
     this.innerRadius = undefined;
     this.outerRadius = undefined;
     this.offsetX = undefined;
@@ -335,14 +337,6 @@ export default class DoughnutController extends DatasetController {
    */
   _isDataVisible(index) {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
-  }
-
-  /**
-   * The circumference of a hidden arc animates to 0, where the arc draws nothing.
-   * @protected
-   */
-  _isDataDrawn(index) { // eslint-disable-line no-unused-vars
-    return true;
   }
 
   getMaxBorderWidth(arcs) {

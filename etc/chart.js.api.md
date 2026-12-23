@@ -1774,6 +1774,8 @@ class DatasetController_2 {
     // (undocumented)
     _drawCount: any;
     // (undocumented)
+    _drawHidden: boolean;
+    // (undocumented)
     _drawStart: any;
     // (undocumented)
     enableOptionSharing: boolean;
@@ -1813,7 +1815,6 @@ class DatasetController_2 {
     index: number;
     // (undocumented)
     initialize(): void;
-    protected _isDataDrawn(index: number): boolean;
     protected _isDataVisible(index: number): boolean;
     // (undocumented)
     linkScales(): void;
@@ -2399,7 +2400,6 @@ class DoughnutController_2 extends DatasetController_2 {
     static id: string;
     // (undocumented)
     innerRadius: number;
-    protected _isDataDrawn(index: any): boolean;
     protected _isDataVisible(index: any): boolean;
     // (undocumented)
     offsetX: number;

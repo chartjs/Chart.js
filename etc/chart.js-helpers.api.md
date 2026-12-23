@@ -1405,6 +1405,8 @@ class DatasetController_2 {
     // (undocumented)
     _drawCount: any;
     // (undocumented)
+    _drawHidden: boolean;
+    // (undocumented)
     _drawStart: any;
     // (undocumented)
     enableOptionSharing: boolean;
@@ -1444,7 +1446,6 @@ class DatasetController_2 {
     index: number;
     // (undocumented)
     initialize(): void;
-    protected _isDataDrawn(index: number): boolean;
     protected _isDataVisible(index: number): boolean;
     // (undocumented)
     linkScales(): void;
