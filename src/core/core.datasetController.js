@@ -1,3 +1,4 @@
+import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
 import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
@@ -138,8 +139,9 @@ function getOrCreateStack(stacks, stackKey, indexValue) {
   return subStack[indexValue] || (subStack[indexValue] = {});
 }
 
-function getLastIndexInStack(stack, vScale, positive, type) {
-  for (const meta of vScale.getMatchingVisibleMetas(type).reverse()) {
+function getLastIndexInStack(stack, metas, positive) {
+  for (let i = metas.length - 1; i >= 0; --i) {
+    const meta = metas[i];
     const value = stack[meta.index];
     if ((positive && value > 0) || (!positive && value < 0)) {
       return meta.index;
@@ -150,12 +152,17 @@ function getLastIndexInStack(stack, vScale, positive, type) {
 }
 
 function updateStacks(controller, parsed) {
+  if (!parsed.length) {
+    return;
+  }
+
   const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
   const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
+  const visibleMetas = vScale.getMatchingVisibleMetas(meta.type);
   const ilen = parsed.length;
   let stack;
 
@@ -166,8 +173,8 @@ function updateStacks(controller, parsed) {
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
 
-    stack._top = getLastIndexInStack(stack, vScale, true, meta.type);
-    stack._bottom = getLastIndexInStack(stack, vScale, false, meta.type);
+    stack._top = getLastIndexInStack(stack, visibleMetas, true);
+    stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
 
     const visualValues = stack._visualValues || (stack._visualValues = {});
     visualValues[datasetIndex] = value;
@@ -243,6 +250,17 @@ const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({},
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};
 
+function cancelAnimations(target) {
+  const animations = target.$animations;
+  if (animations) {
+    Object.keys(animations).forEach((key) => {
+      if (!animations[key]._loop) {
+        animations[key].cancel();
+      }
+    });
+  }
+}
+
 export default class DatasetController {
 
   /**
@@ -279,6 +297,7 @@ export default class DatasetController {
     this._sharedOptions = undefined;
     this._drawStart = undefined;
     this._drawCount = undefined;
+    this._drawHidden = false;
     this.enableOptionSharing = false;
     this.supportsDecimation = false;
     this.$context = undefined;
@@ -716,6 +735,9 @@ export default class DatasetController {
 	 */
   _update(mode) {
     const meta = this._cachedMeta;
+    if (mode === 'none' && animator.has(this.chart)) {
+      meta.data.forEach(cancelAnimations);
+    }
     this.update(mode || 'default');
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
@@ -743,7 +765,7 @@ export default class DatasetController {
 
     for (i = start; i < start + count; ++i) {
       const element = elements[i];
-      if (element.hidden) {
+      if (element.hidden && !this._drawHidden) {
         continue;
       }
       if (element.active && drawActiveElementsOnTop) {
@@ -944,7 +966,13 @@ export default class DatasetController {
 	 * @protected
 	 */
   updateSharedOptions(sharedOptions, mode, newOptions) {
-    if (sharedOptions && !isDirectUpdateMode(mode)) {
+    if (!sharedOptions) {
+      return;
+    }
+    if (mode === 'none') {
+      cancelAnimations(sharedOptions);
+      Object.assign(sharedOptions, newOptions);
+    } else if (mode !== 'reset') {
       this._resolveAnimations(undefined, mode).update(sharedOptions, newOptions);
     }
   }

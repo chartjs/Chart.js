@@ -377,7 +377,7 @@ export default class LineElement<
 	 * @param point - the reference point
 	 * @param property - the property to match on
 	 */
-  interpolate(point: PointElement, property: string): PointElement | undefined {
+  interpolate(point: PointElement, property: string): PointElement | PointElement[] | undefined {
     const options = this.options;
     const value = point[property];
     const points = this.points;

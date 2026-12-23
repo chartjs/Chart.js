@@ -140,7 +140,7 @@ export interface BarControllerDatasetOptions
 
   /**
    * Point style for the legend
-   * @default 'circle;
+   * @default 'circle'
    */
   pointStyle: PointStyle;
 
@@ -612,6 +612,19 @@ export declare type ChartItem =
   | { canvas: HTMLCanvasElement }
   | ArrayLike<CanvasRenderingContext2D | HTMLCanvasElement>;
 
+export interface UpdateModeRegistry {
+  resize: unknown;
+  reset: unknown;
+  none: unknown;
+  hide: unknown;
+  show: unknown;
+  default: unknown;
+  active: unknown;
+}
+
+/**
+ * @deprecated Use {@link UpdateMode} instead.
+ */
 export declare enum UpdateModeEnum {
   resize = 'resize',
   reset = 'reset',
@@ -622,7 +635,7 @@ export declare enum UpdateModeEnum {
   active = 'active'
 }
 
-export type UpdateMode = keyof typeof UpdateModeEnum;
+export type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
 export declare class DatasetController<
   TType extends ChartType = ChartType,
@@ -1228,7 +1241,7 @@ export interface CoreScaleOptions {
   clip: boolean;
   /**
    * The weight used to sort the axis. Higher weights are further away from the chart area.
-   * @default true
+   * @default 0
    */
   weight: number;
   /**
@@ -1888,7 +1901,7 @@ export type ArcSpacingMode = 'proportional' | 'angular' | 'parallel';
 export interface ArcOptions extends CommonElementOptions {
   /**
    * If true, Arc can take up 100% of a circular graph without any visual split or cut. This option doesn't support borderRadius and borderJoinStyle miter
-   * @default true
+   * @default false
    */
   selfJoin: boolean;
 
@@ -2071,7 +2084,7 @@ export interface PointOptions extends CommonElementOptions {
   hitRadius: number;
   /**
    * Point style
-   * @default 'circle;
+   * @default 'circle'
    */
   pointStyle: PointStyle;
   /**
@@ -2579,9 +2592,9 @@ export interface LegendOptions<TType extends ChartType> {
     position: 'center' | 'start' | 'end';
     padding?: number | ChartArea;
     /**
-     * The string title.
+     * The legend title. An array renders one line per element.
      */
-    text: string;
+    text: string | string[];
   };
 }
 
@@ -2839,7 +2852,7 @@ export interface TooltipOptions<TType extends ChartType = ChartType> extends Cor
   backgroundColor: Scriptable<Color, ScriptableTooltipContext<TType>>;
   /**
    * Padding between the color box and the text.
-   * @default 1
+   * @default 0
    */
   boxPadding: number;
   /**
@@ -3107,7 +3120,7 @@ export interface GridLineOptions {
    */
   tickColor: ScriptableAndArray<Color, ScriptableScaleContext>;
   /**
-   * @default 10
+   * @default 8
    */
   tickLength: number;
   /**
@@ -3119,7 +3132,7 @@ export interface GridLineOptions {
    */
   offset: boolean;
   /**
-   * @default 0
+   * @default -1
    */
   z: number;
 }
@@ -3165,7 +3178,7 @@ export interface TickOptions {
   showLabelBackdrop: Scriptable<boolean, ScriptableScaleContext>;
   /**
    * The color of the stroke around the text.
-   * @default undefined
+   * @default ''
    */
   textStrokeColor: Scriptable<Color, ScriptableScaleContext>;
   /**
@@ -3205,8 +3218,8 @@ export type CartesianTickOptions = TickOptions & {
    */
   autoSkip: boolean;
   /**
-   * Padding between the ticks on the horizontal axis when autoSkip is enabled.
-   * @default 0
+   * Padding added to tick-label size when calculating how many ticks fit with auto-skip enabled.
+   * @default 3
    */
   autoSkipPadding: number;
 
@@ -3219,7 +3232,7 @@ export type CartesianTickOptions = TickOptions & {
 
   /**
    * Should the defined `min` and `max` values be presented as ticks even if they are not "nice".
-   * @default: true
+   * @default true
    */
   includeBounds: boolean;
 
@@ -3246,7 +3259,7 @@ export type CartesianTickOptions = TickOptions & {
   mirror: boolean;
   /**
    *   Padding between the tick label and the axis. When set on a vertical axis, this applies in the horizontal (X) direction. When set on a horizontal axis, this applies in the vertical (Y) direction.
-   * @default 0
+   * @default 3
    */
   padding: number;
   /**
@@ -3370,7 +3383,7 @@ export type LinearScaleOptions = CartesianScaleOptions & {
 
   /**
    *  if true, scale will include 0 if it is not already included.
-   * @default true
+   * @default false
    */
   beginAtZero: boolean;
   /**

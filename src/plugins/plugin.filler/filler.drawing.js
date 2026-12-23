@@ -1,4 +1,4 @@
-import {clipArea, unclipArea, getDatasetClipArea, _isRadialScale} from '../../helpers/index.js';
+import {clipArea, unclipArea, getDatasetClipArea, isArray, _isRadialScale} from '../../helpers/index.js';
 import {_findSegmentEnd, _getBounds, _segments} from './filler.segment.js';
 import {_getTarget} from './filler.target.js';
 
@@ -150,7 +150,8 @@ function fill(ctx, cfg) {
         interpolatedLineTo(ctx, target, end, property);
       }
 
-      const targetLoop = !!target.pathSegment(ctx, tgt, {move: lineLoop, reverse: true});
+      // The interpolated points on either side already trace a straight target
+      const targetLoop = !target._straight && !!target.pathSegment(ctx, tgt, {move: lineLoop, reverse: true});
       loop = lineLoop && targetLoop;
       if (!loop) {
         interpolatedLineTo(ctx, target, start, property);
@@ -198,7 +199,8 @@ function clipBounds(ctx, scale, clip, bounds) {
 }
 
 function interpolatedLineTo(ctx, target, point, property) {
-  const interpolatedPoint = target.interpolate(point, property);
+  const interpolated = target.interpolate(point, property);
+  const interpolatedPoint = isArray(interpolated) ? interpolated[0] : interpolated;
   if (interpolatedPoint) {
     ctx.lineTo(interpolatedPoint.x, interpolatedPoint.y);
   }
