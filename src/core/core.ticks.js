@@ -108,7 +108,8 @@ const formatters = {
 function calculateDelta(tickValue, ticks) {
   // Figure out how many digits to show
   // The space between the first two ticks might be smaller than normal spacing
-  let delta = ticks.length > 3 ? difference(ticks[2].value, ticks[1].value) : difference(ticks[1].value, ticks[0].value);
+  const [low, high] = ticks.length > 3 ? [ticks[1], ticks[2]] : [ticks[0], ticks[1]];
+  const delta = difference(high.value, low.value);
 
   // If we have a number like 2.5 as the delta, figure out how many decimal places we need
   if (Math.abs(delta) >= 1 && tickValue !== Math.floor(tickValue)) {
@@ -116,19 +117,22 @@ function calculateDelta(tickValue, ticks) {
     return difference(tickValue, Math.floor(tickValue));
   }
 
-  // A tick off the grid, like an explicit min or max, gets one more digit than the grid ticks so
-  // it stays distinguishable from its neighbor (1.28 next to 1.3, not 1.3 twice)
-  const step = Math.abs(delta);
-  if (step > 0 && step < 1) {
-    const digits = -Math.floor(log10(step));
-    const factor = Math.pow(10, digits);
-    const nearest = Math.round(tickValue * factor) / factor;
-    const tolerance = Math.max(step * 1e-6, Math.abs(tickValue) * Number.EPSILON);
-    if (digits < 20 && Math.abs(tickValue - nearest) > tolerance) {
-      return step / 10;
-    }
-  }
-  return delta;
+  // Only a tick on the grid gets the shorter label. Any other, like an explicit min or max, is
+  // labelled from the plain subtraction, as before
+  return isOnGrid(tickValue, Math.abs(delta)) ? delta : high.value - low.value;
+}
+
+/**
+ * Whether a value is a multiple of the power of ten the step is in: 0.1 for a step of 0.1 or 0.5
+ * @param {number} value
+ * @param {number} step
+ * @return {boolean}
+ */
+function isOnGrid(value, step) {
+  const factor = Math.pow(10, -Math.floor(log10(step)));
+  const tolerance = Math.max(step * 1e-6, Math.abs(value) * Number.EPSILON);
+  // NaN, from a step of zero, counts as on the grid
+  return !(Math.abs(value - Math.round(value * factor) / factor) > tolerance);
 }
 
 /**

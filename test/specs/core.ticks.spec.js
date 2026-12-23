@@ -176,6 +176,32 @@ describe('Test tick generators', function() {
       expect(new Set(labels).size).toBe(labels.length);
     });
 
+    it('should take the spacing from the first two ticks when there are three or fewer', function() {
+      const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
+      const ticks = [1.3, 1.4].map(value => ({value}));
+      expect(ticks.map((t, i) => Chart.Ticks.formatters.numeric.call(scale, t.value, i, ticks)))
+        .toEqual(['1.3', '1.4']);
+    });
+
+    it('should not label two data bounds the same', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [5.345, 8.351]}]},
+        options: {locale: 'en-US', scales: {y: {bounds: 'data'}}}
+      });
+      const labels = getLabels(chart.scales.y);
+      expect(new Set(labels).size).toBe(labels.length);
+    });
+
+    it('should label ticks of a step with more digits than its power of ten alike', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [0, 1]}]},
+        options: {locale: 'en-US', scales: {y: {min: 0, max: 1, ticks: {stepSize: 0.25}}}}
+      });
+      expect(getLabels(chart.scales.y)).toEqual(['0', '0.3', '0.5', '0.8', '1.0']);
+    });
+
     it('should label linear ticks with the decimals of their step', function() {
       const chart = window.acquireChart({
         type: 'line',
