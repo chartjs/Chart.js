@@ -1300,6 +1300,36 @@ describe('Linear Scale', function() {
     }
   });
 
+  it('Should not put a tick above a fractional data max on a small chart', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [-0.1, 0.1, 0.25]}]},
+      options: {scales: {y: {bounds: 'data'}}}
+    }, {canvas: {width: 300, height: 150}});
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([-0.1, 0, 0.1, 0.2]);
+  });
+
+  it('Should keep the top tick when the data max is a float error below it', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a'], datasets: [{data: [0.7]}, {data: [0.1]}]},
+      options: {scales: {x: {stacked: true}, y: {stacked: true, bounds: 'data'}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value).pop()).toEqual(0.8);
+  });
+
+  it('Should keep the ticks ascending with ticks.precision and bounds data', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [0.6, 3, 5.8]}]},
+      options: {scales: {y: {bounds: 'data', beginAtZero: false, ticks: {precision: 0}}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it('Should not produce a duplicate final tick when bounding to a fractional data max', function() {
     var chart = window.acquireChart({
       type: 'line',

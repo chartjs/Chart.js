@@ -142,9 +142,17 @@ function generateTicks(generationOptions, dataRange) {
   }
   niceMin = Math.round(niceMin * factor) / factor;
   niceMax = Math.round(niceMax * factor) / factor;
-  if (bounds === 'data' && niceMax > rmax) {
-    // With bounds 'data' the top tick must not round above the largest data value.
-    niceMax = Math.floor(rmax * factor) / factor;
+  let lastValue = maxDefined ? max : Number.POSITIVE_INFINITY;
+
+  // With bounds 'data' the top tick must not round above the largest data value.
+  // Floating point error does not count, and a precision coarser than the data
+  // range is left as it is.
+  if (bounds === 'data' && !maxDefined && niceMax - rmax > spacing / 1000) {
+    const roundedDown = Math.floor(rmax * factor) / factor;
+    if (roundedDown > niceMin) {
+      niceMax = roundedDown;
+      lastValue = roundedDown;
+    }
   }
 
   let j = 0;
@@ -166,7 +174,7 @@ function generateTicks(generationOptions, dataRange) {
 
   for (; j < numSpaces; ++j) {
     const tickValue = Math.round((niceMin + j * spacing) * factor) / factor;
-    if (maxDefined && tickValue > max) {
+    if (tickValue > lastValue) {
       break;
     }
     ticks.push({value: tickValue});
