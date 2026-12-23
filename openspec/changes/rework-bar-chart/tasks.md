@@ -78,7 +78,7 @@ Built after P5 and before P6; the number was added after the design's pull reque
 ## 14. P14: minBarLength is the visible length
 
 - [ ] 14.1 Wait for rework-legend P18 (the hidden-item hook).
-- [ ] 14.2 Value specs: the three inputs in the pieces table. They fail on master. The 10 `minBarLength/*` fixtures are unchanged.
+- [ ] 14.2 Value specs: the two inputs in the pieces table. They fail on master. The 10 `minBarLength/*` fixtures are unchanged.
 - [ ] 14.3 Implement the rule; hidden items are those for which `_isDataVisibleForValueScale` is false.
 - [ ] 14.4 Update `minBarLength` in `docs/charts/bar.md`: lines and the axis use data values. Release-note line. The pull request says `Closes #10487` and `Closes #7174`, and `Part of #11667`.
 

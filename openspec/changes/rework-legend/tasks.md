@@ -120,8 +120,8 @@
 - [ ] 18.2 At update, when `data.labels` is a different array and something is hidden, move each hidden index to its label's index, or drop it, and discard the mutation shifts recorded since the last update. Copy the old labels only while something is hidden. The comparison lives in a helper, not in `update()`.
 - [ ] 18.3 api.md for `toggleDataVisibility` and `getDataVisibility`. Commit type `feat`, with a release-note line. The pull request says `Closes #10120`.
 
-## 19. P18: Hidden bars leave the value axis
+## 19. P18: Hidden bars leave the value axis and stack totals
 
-- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change. In a stack, the bars and lines above a hidden bar move down.
+- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change. In a stack, the bars and lines stacked on a hidden bar move toward the base.
 - [ ] 19.2 A protected controller hook `_isDataVisibleForValueScale` (true in the base, `_isDataVisible(i)` in the bar controller), checked in `getMinMax()` for the value axis only and in `updateStacks`.
 - [ ] 19.3 api.md. Commit type `feat`, with a release-note line. The pull request says it is part of #11949.

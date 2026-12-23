@@ -24,8 +24,8 @@ The legend works out its layout three times: once when it is fitted, once when i
   - `padding` sets the space around the legend's items and title.
 - Data visibility changes (minor release):
   - when `data.labels` is replaced by a new array, the hidden state follows the labels instead of the indices;
-  - a hidden bar data item (hidden with `toggleDataVisibility` or `hide`) no longer counts towards the value axis or stack totals, so bars and lines stacked above it move down.
-- No change is **BREAKING**. The behaviour changes that users can notice are listed in the release notes of their pieces: the tooltip closing outside the chart area, hidden state following labels, and the value axis shrinking for hidden bars.
+  - a hidden bar data item (hidden with `toggleDataVisibility` or `hide`) no longer counts towards the value axis or stack totals, so bars and lines stacked on it move toward the base.
+- No change is **BREAKING**. The behaviour changes that users can notice are listed in the release notes of their pieces: the tooltip closing outside the chart area, hidden state following labels, and, for hidden bars, the value axis shrinking and stacked bars and lines moving.
 
 ## Capabilities
 
@@ -49,7 +49,7 @@ None. `openspec/specs/` holds no specs yet.
   - `src/plugins/plugin.tooltip.js`;
   - `src/core/core.controller.js`;
   - `src/core/core.datasetController.js`;
-  - `src/controllers/controller.bar.js`;
+  - `src/controllers/controller.bar.ts`;
   - `src/helpers/helpers.core.ts`;
   - `src/types/index.d.ts`.
 - Docs:
