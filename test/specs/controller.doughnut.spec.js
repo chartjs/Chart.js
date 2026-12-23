@@ -328,6 +328,67 @@ describe('Chart.controllers.doughnut', function() {
     expect(controller.innerRadius).toBe(126);
   });
 
+  ['doughnut', 'pie'].forEach((type) => {
+    it(`should draw a ${type} arc hidden by hide(datasetIndex, dataIndex) until its animation ends`, function() {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3]}]
+        },
+        options: {
+          animation: {duration: 1000, easing: 'linear'}
+        }
+      });
+      chart.stop();
+      chart.update('none');
+
+      const arc = chart.getDatasetMeta(0).data[1];
+      const circumference = arc.circumference;
+      const fill = vi.spyOn(chart.ctx, 'fill');
+      const drawAt = (position) => {
+        chart.getDatasetMeta(0).data.forEach((element) => {
+          Object.values(element.$animations).forEach((animation) => {
+            animation.tick(animation._start + animation._duration * position);
+          });
+        });
+        fill.mockClear();
+        chart.getDatasetMeta(0).controller.draw();
+        return fill.mock.calls.length;
+      };
+
+      chart.hide(0, 1);
+      expect(drawAt(0.5)).toBe(3);
+      expect(arc.circumference).toBeCloseTo(circumference / 2);
+
+      expect(drawAt(1)).toBe(2);
+      expect(arc.circumference).toBe(0);
+
+      chart.show(0, 1);
+      expect(drawAt(0.5)).toBe(3);
+      expect(arc.circumference).toBeCloseTo(circumference / 2);
+      chart.stop();
+    });
+  });
+
+  it('should not draw an arc hidden by hide(datasetIndex, dataIndex) when animations are disabled', function() {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      },
+      options: {animation: false}
+    });
+    const fill = vi.spyOn(chart.ctx, 'fill');
+
+    chart.hide(0, 1);
+    fill.mockClear();
+    chart.getDatasetMeta(0).controller.draw();
+
+    expect(fill).toHaveBeenCalledTimes(2);
+  });
+
   describe('Interactions', function() {
     let chart;
 

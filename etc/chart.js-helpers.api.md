@@ -1444,6 +1444,7 @@ class DatasetController_2 {
     index: number;
     // (undocumented)
     initialize(): void;
+    protected _isDataDrawn(index: number): boolean;
     protected _isDataVisible(index: number): boolean;
     // (undocumented)
     linkScales(): void;

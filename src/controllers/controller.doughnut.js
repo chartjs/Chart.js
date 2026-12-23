@@ -337,6 +337,14 @@ export default class DoughnutController extends DatasetController {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
   }
 
+  /**
+   * The circumference of a hidden arc animates to 0, where the arc draws nothing.
+   * @protected
+   */
+  _isDataDrawn(index) { // eslint-disable-line no-unused-vars
+    return true;
+  }
+
   getMaxBorderWidth(arcs) {
     let max = 0;
     const chart = this.chart;

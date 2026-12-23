@@ -764,7 +764,7 @@ export default class DatasetController {
 
     for (i = start; i < start + count; ++i) {
       const element = elements[i];
-      if (element.hidden) {
+      if (!this._isDataDrawn(i)) {
         continue;
       }
       if (element.active && drawActiveElementsOnTop) {
@@ -789,6 +789,17 @@ export default class DatasetController {
   _isDataVisible(index) {
     const element = this._cachedMeta.data[index];
     return !(element && element.hidden);
+  }
+
+  /**
+   * Whether the data element at `index` is drawn. Controllers that animate a hidden
+   * element out draw it until the animation ends.
+   * @param {number} index - data index
+   * @returns {boolean}
+   * @protected
+   */
+  _isDataDrawn(index) {
+    return !this._cachedMeta.data[index].hidden;
   }
 
   /**
