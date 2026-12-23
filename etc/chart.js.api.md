@@ -171,8 +171,6 @@ class Animator_2 {
     add(chart: Chart_5, items: Animation_3[]): void;
     // (undocumented)
     _charts: Map<any, any>;
-    // @internal
-    _finishDatasetUpdate(chart: Chart_5, items: Set<Animation_3>, elapsed: number): void;
     has(chart: Chart_5): boolean;
     // (undocumented)
     _lastDate: number;

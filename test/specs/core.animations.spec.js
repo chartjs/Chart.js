@@ -227,41 +227,6 @@ describe('Chart.animations', function() {
     expect(element.$animations.width._start).toBeGreaterThan(before);
   });
 
-  it('should exclude time spent updating datasets from animation progress', function() {
-    let now = Date.now();
-    let slow = false;
-    let progress;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const chart = window.acquireChart({
-      type: 'bar',
-      data: {labels: ['a'], datasets: [{data: [1]}, {data: [2]}]},
-      options: {
-        animation: false,
-        scales: {y: {min: 0, max: 20}}
-      },
-      plugins: [{id: 'slow-update', beforeDatasetUpdate() {
-        if (slow) {
-          now += 300;
-        }
-      }}]
-    });
-    chart.options.animation = {duration: 400, onProgress: event => (progress = event)};
-    slow = true;
-    chart.data.datasets.forEach(dataset => (dataset.data = [7]));
-    chart.update();
-
-    const first = chart.getDatasetMeta(0).data[0].$animations.y;
-    const second = chart.getDatasetMeta(1).data[0].$animations.y;
-    expect(first._start).toBe(now);
-    expect(second._start).toBe(now);
-    Chart.animator._update(now);
-    expect(first.active()).toBe(true);
-    expect(progress.currentStep).toBe(0);
-    Chart.animator._update(now + 400);
-    expect(progress.currentStep).toBe(progress.numSteps);
-    expect(first.active()).toBe(false);
-  });
-
   it('should preserve a dataset animation delay relative to the shared start', function() {
     const chart = window.acquireChart({
       type: 'bar',
@@ -301,102 +266,74 @@ describe('Chart.animations', function() {
     expect(element.$animations.width._start).toBe(now);
   });
 
-  it('should settle a nested chart update once, after the outer dataset update', function() {
-    let now = Date.now();
-    let nest = false;
-    let progress;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const chart = window.acquireChart({
-      type: 'bar',
-      data: {labels: ['a'], datasets: [{data: [1]}, {data: [2]}]},
-      options: {animation: false, scales: {y: {min: 0, max: 20}}},
-      plugins: [{id: 'nested-update', afterDatasetUpdate(c, {index}) {
-        if (nest && index === 0) {
-          nest = false;
-          now += 100;
-          c.update();
-          now += 100;
-        }
-      }}]
-    });
-    chart.options.animation = {duration: 400, onProgress: event => (progress = event)};
-    chart.data.datasets.forEach(dataset => (dataset.data = [7]));
-    nest = true;
-    chart.update();
-
-    const [first, second] = [0, 1].map(i => chart.getDatasetMeta(i).data[0].$animations.y);
-    expect(first._start).toBe(now);
-    expect(second._start).toBe(now);
-    Chart.animator._update(now);
-    expect(progress.currentStep).toBe(0);
-  });
-
-  it('should not reach full progress before a slow retargeted animation finishes', function() {
+  it('should report full progress when the datasets are slow to update', function() {
     let now = Date.now();
     let cost = 0;
     let progress;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     const chart = window.acquireChart({
       type: 'bar',
-      data: {labels: ['a'], datasets: [{data: [1]}]},
+      data: {labels: ['a'], datasets: [{data: [1]}, {data: [2]}]},
       options: {animation: false, scales: {y: {min: 0, max: 20}}},
-      plugins: [{id: 'slow-retarget', beforeDatasetUpdate() {
+      plugins: [{id: 'slow-update', afterDatasetUpdate() {
         now += cost;
       }}]
     });
     chart.options.animation = {duration: 400, onProgress: event => (progress = event)};
-    chart.data.datasets[0].data = [4];
+    const start = now;
+    cost = 100;
+    chart.data.datasets.forEach(dataset => (dataset.data = [7]));
     chart.update();
-    now += 100;
-    Chart.animator._update(now);
-    expect(progress.currentStep).toBe(100);
-    cost = 600;
-    chart.data.datasets[0].data = [7];
-    chart.update();
-    const y = chart.getDatasetMeta(0).data[0].$animations.y;
-    expect(y._start).toBe(now);
-    Chart.animator._update(now);
-    expect(progress.currentStep).toBe(100);
-    expect(progress.currentStep).toBeLessThan(progress.numSteps);
-    Chart.animator._update(now + 400);
-    expect(y.active()).toBe(false);
+
+    // The animations end 400 ms from the shared start, not from the end of the update.
+    Chart.animator._update(start + 400);
     expect(progress.currentStep).toBe(progress.numSteps);
   });
 
-  it('should not postpone a delayed animation in a dataset that skips the update', function() {
+  it('should keep advancing when updated again while animating', function() {
     let now = Date.now();
-    let updating = false;
-    let progress;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     const chart = window.acquireChart({
       type: 'bar',
-      data: {labels: ['a'], datasets: [{data: [1]}, {data: [2], animation: {delay: 1000}}]},
-      options: {animation: false, scales: {y: {min: 0, max: 20}}},
-      plugins: [{id: 'skip-second', beforeDatasetUpdate(c, {index}) {
-        if (updating) {
-          if (index === 1) {
-            return false;
-          }
-          now += 600;
-        }
+      data: {labels: ['a'], datasets: [{data: [0]}]},
+      options: {animation: {duration: 1000, easing: 'linear'}, scales: {y: {min: 0, max: 20}}},
+      plugins: [{id: 'slow-update', afterDatasetUpdate() {
+        now += 30;
       }}]
     });
-    chart.options.animation = {duration: 400, onProgress: event => (progress = event)};
-    chart.data.datasets.forEach(dataset => (dataset.data = [7]));
-    chart.update();
-    const untouched = chart.getDatasetMeta(1).data[0].$animations.y;
-    const delayedStart = untouched._start;
-    now += 100;
-    Chart.animator._update(now);
-    updating = true;
-    chart.data.datasets[0].data = [4];
-    chart.update();
-    expect(untouched._start).toBe(delayedStart);
-    Chart.animator._update(now + 400);
-    expect(untouched.active()).toBe(true);
-    expect(progress.currentStep).toBeLessThan(progress.numSteps);
-    Chart.animator._update(delayedStart + 400);
-    expect(untouched.active()).toBe(false);
-    expect(progress.currentStep).toBe(progress.numSteps);
+    chart.stop();
+    const bar = chart.getDatasetMeta(0).data[0];
+    const from = bar.y;
+    chart.data.datasets[0].data = [20];
+    for (let i = 0; i < 10; i++) {
+      chart.update();
+      Chart.animator._update(now);
+    }
+    const moved = (from - bar.y) / (from - chart.scales.y.getPixelForValue(20));
+    expect(moved).toBeGreaterThan(0.2);
+  });
+
+  it('should finish the fade before hiding the dataset after a slow update', function() {
+    let now = Date.now();
+    let cost = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a'], datasets: [{data: [1], backgroundColor: 'red'}]},
+      options: {animation: {duration: 400, easing: 'linear'}},
+      plugins: [{id: 'slow-update', afterDatasetUpdate() {
+        now += cost;
+      }}]
+    });
+    chart.stop();
+    const meta = chart.getDatasetMeta(0);
+    const start = now;
+    cost = 200;
+    chart.hide(0);
+    Chart.animator._update(start + 399);
+    expect(meta.visible).toBeTruthy();
+    Chart.animator._update(start + 400);
+    expect(meta.visible).toBe(false);
+    expect(meta.data[0].options.backgroundColor).toBe('transparent');
   });
 });

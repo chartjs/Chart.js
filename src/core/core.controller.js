@@ -173,7 +173,7 @@ class Chart {
     this.$proxies = {};
     this._hiddenIndices = {};
     /** @private */
-    this._animationBatch = undefined;
+    this._animationDate = undefined;
     this.attached = false;
     this._animationsDisabled = undefined;
     this.$context = undefined;
@@ -737,17 +737,13 @@ class Chart {
     }
 
     // The datasets update one after another, but their animations start together.
-    const previousBatch = this._animationBatch;
-    const batch = this._animationBatch = previousBatch || {date: Date.now(), items: new Set()};
+    this._animationDate = Date.now();
     try {
       for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
         this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
       }
     } finally {
-      if (!previousBatch) {
-        this._animationBatch = undefined;
-        animator._finishDatasetUpdate(this, batch.items, Date.now() - batch.date);
-      }
+      this._animationDate = undefined;
     }
 
     this.notifyPlugins('afterDatasetsUpdate', {mode});
@@ -778,7 +774,7 @@ class Chart {
     }
 
     if (animator.has(this)) {
-      if (this.attached && !this._animationBatch && !animator.running(this)) {
+      if (this.attached && !animator.running(this)) {
         animator.start(this);
       }
     } else {

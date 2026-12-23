@@ -150,40 +150,6 @@ export class Animator {
   }
 
   /**
-   * The synchronous dataset update is not part of the tweens it prepared.
-   * @param {Chart} chart
-   * @param {Set<Animation>} items - animations created or retargeted by this update
-   * @param {number} elapsed - time spent updating the datasets
-   * @internal
-   */
-  _finishDatasetUpdate(chart, items, elapsed) {
-    if (!elapsed || !items.size) {
-      return;
-    }
-    for (const item of items) {
-      item._start += elapsed;
-    }
-    if (!this.running(chart)) {
-      return;
-    }
-    const anims = this._charts.get(chart);
-    let allUpdated = true;
-    let end = -Infinity;
-    for (const item of anims.items) {
-      if (item._active && item._from !== item._to) {
-        allUpdated = allUpdated && items.has(item);
-        end = Math.max(end, item._start + item._duration);
-      }
-    }
-    // If an untouched tween is still running, retain its clock. Otherwise
-    // pause the chart-wide clock with its tweens during the dataset update.
-    if (allUpdated) {
-      anims.start += elapsed;
-    }
-    anims.duration = Math.max(anims.duration, end - anims.start);
-  }
-
-  /**
 	 * Counts number of active animations for the chart
 	 * @param {Chart} chart
 	 */
@@ -201,7 +167,8 @@ export class Animator {
       return;
     }
     anims.running = true;
-    anims.start = Date.now();
+    // Dataset animations can already be underway when the chart starts rendering.
+    anims.start = anims.items.reduce((acc, cur) => cur._active ? Math.min(acc, cur._start) : acc, Date.now());
     anims.duration = anims.items.reduce((acc, cur) => Math.max(acc, cur._duration), 0);
     this._refresh();
   }
