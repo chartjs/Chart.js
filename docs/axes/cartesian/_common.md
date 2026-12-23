@@ -5,7 +5,7 @@ Namespace: `options.scales[scaleId]`
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
 | `bounds` | `string` | `'ticks'` | Determines the scale bounds. [more...](./index.md#scale-bounds)
-| `clip` | `boolean` | `true` | If true, clip the dataset drawing against the size of the scale instead of chart area
+| `clip` | `boolean` | `true` | Use the scale bounds for clipping. Set to `false` to use the chart area instead. These bounds can differ when axes are stacked. To disable clipping, set `clip: false` on the [dataset](../../general/data-structures.md#dataset-configuration).
 | `position` | `string` \| `object` | | Position of the axis. [more...](./index.md#axis-position)
 | `stack` | `string` | | Stack group. Axes at the same `position` with same `stack` are stacked.
 | `stackWeight` | `number` | 1 | Weight of the scale in stack group. Used to determine the amount of allocated space for the scale within the group.
