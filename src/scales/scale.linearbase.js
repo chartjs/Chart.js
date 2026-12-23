@@ -145,9 +145,9 @@ function generateTicks(generationOptions, dataRange) {
   let lastValue = maxDefined ? max : Number.POSITIVE_INFINITY;
 
   // With bounds 'data' the top tick must not round above the largest data value.
-  // Floating point error does not count, and a precision coarser than the data
-  // range is left as it is.
-  if (bounds === 'data' && !maxDefined && niceMax - rmax > spacing / 1000) {
+  // Floating point error does not count. The tick stays when a coarse precision
+  // leaves nothing lower above niceMin.
+  if (bounds === 'data' && niceMax - rmax > Math.max(spacing * 1e-9, Math.abs(rmax) * 1e-14)) {
     const roundedDown = Math.floor(rmax * factor) / factor;
     if (roundedDown > niceMin) {
       niceMax = roundedDown;
