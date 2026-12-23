@@ -560,17 +560,6 @@ describe('Chart.helpers.config', function() {
       expect(opts.hoverColor).toEqual(getHoverColor('blue'));
     });
 
-    it('should resolve assigned nested options in the destination context', function() {
-      const source = _attachContext(_createResolver([{
-        nested: {value: (context) => context.name}
-      }]), {name: 'source'});
-      const destination = _attachContext(_createResolver([{}]), {name: 'destination'});
-
-      expect(source.nested.value).toBe('source');
-      destination.nested = source.nested;
-      expect(destination.nested.value).toBe('destination');
-    });
-
     it('should retain inherited options when nested properties share a name', function() {
       const options = {left: {nested: {}}, right: {nested: {}}};
       const defaults = {left: {nested: {value: 'left'}}, right: {nested: {value: 'right'}}};

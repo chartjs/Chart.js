@@ -193,12 +193,11 @@ export function _attachContext<
      * A trap for setting property values.
      */
     set(target, prop, value) {
-      const assignedResolver = value && value._proxy;
-      if (assignedResolver && isFunction(assignedResolver._getTarget)) {
-        const current = proxy._getTarget()[prop as string];
-        value = current === assignedResolver._scopes[0] ? current : assignedResolver;
+      const resolver = value && value._proxy;
+      if (resolver && isFunction(proxy._getTarget) && proxy._getTarget()[prop as string] === resolver._scopes[0]) {
+        return true;
       }
-      proxy[prop] = value;
+      proxy[prop] = value; // set to proxy
       delete target[prop]; // remove from cache
       return true;
     }

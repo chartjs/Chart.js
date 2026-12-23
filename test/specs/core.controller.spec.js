@@ -180,6 +180,32 @@ describe('Chart', function() {
       chart.options.plugins.title = resolved;
 
       expect(chart.config.options.plugins.title).toBe(raw);
+      expect(chart.options.plugins.title.position).toBe('top');
+    });
+
+    it('should reapply the same saved options after updates', function() {
+      const chart = acquireChart({type: 'line', data: {labels: ['a', 'b'], datasets: [{data: [4, 5]}]}});
+      const saved = chart.options;
+
+      expect(() => {
+        for (let i = 0; i < 3; i++) {
+          Object.assign(chart.options, saved);
+          chart.update();
+        }
+      }).not.toThrow();
+    });
+
+    it('should allow assigning a saved font to a replaced title block', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const font = chart.options.plugins.title.font;
+      chart.options.plugins.title = {display: true, text: 'B'};
+
+      expect(() => {
+        chart.options.plugins.title.font = font;
+      }).not.toThrow();
     });
 
     it('should override default options', function() {
