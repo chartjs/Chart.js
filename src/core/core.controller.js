@@ -172,6 +172,8 @@ class Chart {
     this._plugins = new PluginService();
     this.$proxies = {};
     this._hiddenIndices = {};
+    /** @private */
+    this._animationDate = undefined;
     this.attached = false;
     this._animationsDisabled = undefined;
     this.$context = undefined;
@@ -734,8 +736,14 @@ class Chart {
       this.getDatasetMeta(i).controller.configure();
     }
 
-    for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
-      this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+    // The datasets update one after another, but their animations start together.
+    this._animationDate = Date.now();
+    try {
+      for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+        this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+      }
+    } finally {
+      this._animationDate = undefined;
     }
 
     this.notifyPlugins('afterDatasetsUpdate', {mode});
