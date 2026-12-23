@@ -51,7 +51,7 @@ None. `openspec/specs/` holds no specs yet.
   - `src/core/core.datasetController.js`;
   - `src/controllers/controller.bar.ts`;
   - `src/helpers/helpers.core.ts`;
-  - `src/types/index.d.ts`.
+  - `src/types/index.ts`.
 - Docs:
   - `docs/configuration/legend.md`, `interactions.md`, `tooltip.md`;
   - `docs/developers/api.md`;
