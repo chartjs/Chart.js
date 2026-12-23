@@ -41,6 +41,18 @@ chart.canvas.parentNode.style.width = '128px';
 
 Note that in order for the above code to correctly resize the chart height, the [`maintainAspectRatio`](#configuration-options) option must also be set to `false`.
 
+## Size a Chart Relative to Its Container
+
+To size a chart from the space available in its layout rather than from the viewport, set the dedicated container's width to `100%` and use CSS `aspect-ratio` to set its height from that width:
+
+```html
+<div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden">
+    <canvas id="chart"></canvas>
+</div>
+```
+
+The `overflow: hidden` declaration lets the container shrink in height even if the canvas was previously taller. Keep `responsive` enabled and set [`maintainAspectRatio`](#configuration-options) to `false` in the chart options so it uses both dimensions of the container.
+
 ## Flexbox / Grid Layout
 
 To prevent overflow issues when using flexbox / grid layout, you must set the flex / grid child element to have a `min-width` of `0`.
