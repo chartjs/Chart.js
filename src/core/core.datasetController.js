@@ -1,7 +1,7 @@
 import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
+import {_hasOwn, isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {createContext, sign} from '../helpers/index.js';
 
@@ -692,6 +692,29 @@ export default class DatasetController {
       }
     }
     return range;
+  }
+
+  /**
+   * `LogarithmicScale` parses a zero to `undefined`, so `getMinMax` skips it.
+   * @private
+   */
+  _hasParsedZero(scale) {
+    if (this._parsing === false) {
+      return false;
+    }
+    const {_parsed} = this._cachedMeta;
+    const axis = scale.axis;
+    const otherScale = this._getOtherScale(scale);
+    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+
+    for (let i = 0, ilen = _parsed.length; i < ilen; ++i) {
+      const parsed = _parsed[i];
+      const otherValue = parsed[otherScale.axis];
+      if (parsed[axis] === undefined && _hasOwn(parsed, axis) && !(otherMin > otherValue || otherMax < otherValue)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   getAllParsedValues(scale) {
