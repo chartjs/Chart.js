@@ -152,16 +152,11 @@ function containsUserDefaultsColors(chart: Chart) {
   const {type: chartType} = chart.config as {type?: string};
   const chartController = registry.controllers.get(chartType);
 
-  // The answer depends only on the dataset's type
+  // The answer depends only on the dataset's type and the element
   const checked = new Set<string>();
 
   return chart.data.datasets.some((_, i) => {
     const {type, controller} = chart.getDatasetMeta(i);
-    if (checked.has(type)) {
-      return false;
-    }
-    checked.add(type);
-
     const {datasetElementType, dataElementType} = (controller || {}) as ElementTypes;
     const controllerClass = controller && controller.constructor;
     // The palette of an arc chart writes only the background color
@@ -169,9 +164,10 @@ function containsUserDefaultsColors(chart: Chart) {
     const names = isArcChart ? ['backgroundColor'] : ['backgroundColor', 'borderColor'];
 
     return [datasetElementType, dataElementType].some(element => {
-      if (!element) {
+      if (!element || checked.has(`${type}-${element.id}`)) {
         return false;
       }
+      checked.add(`${type}-${element.id}`);
 
       const elementKey = `elements.${element.id}`;
       const [keys] = (chart.config as unknown as Config).datasetElementScopeKeys(type, element.id);

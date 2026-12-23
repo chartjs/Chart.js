@@ -191,6 +191,19 @@ describe('Plugin.colors', () => {
       });
     });
 
+    it('should not use colors plugin when only a later scatter dataset shows a line that has a color', () => {
+      withColor(Chart.defaults.elements.line, 'borderColor', () => {
+        const chart = window.acquireChart({
+          type: 'scatter',
+          data: {datasets: [{data: [1, 2]}, {showLine: true, data: [1, 2]}]},
+          options: {plugins: {colors: {enabled: true}}}
+        });
+
+        expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+        expect(chart.data.datasets[1].borderColor).toBeUndefined();
+      });
+    });
+
     for (const [root, path] of [
       ['defaults', ['elements', 'arc']],
       ['defaults', ['datasets', 'doughnut']],
