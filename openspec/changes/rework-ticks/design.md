@@ -121,11 +121,13 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 
 - **Grid digits come from the step's last significant digit** when the step has at most three significant digits after the float noise is removed: 0.25 gives 2 digits, 2.5 gives 1, and 5e14 gives a resolution of 1e14.
   - Other steps (from `count`, or from a whole-steps `stepSize` such as 476.14) keep today's magnitude rule.
-- **An off-grid tick gets one digit more than the grid, or fewer if its own value needs fewer.** Its own digits are read without noise (`toPrecision(6)`, trailing zeros dropped). Examples with step 0.1:
+- **An off-grid tick gets one fraction digit more than the grid, or fewer if its own value needs fewer.** Its own digits are read to that many places, trailing zeros dropped (`toFixed(grid + 1)`, not a count of significant digits, which a large value uses up in its integer part). A grid of whole numbers counts as 0 fraction digits. Examples with step 0.1:
   - 0.1234567 gives "0.12"
   - 0.97 gives "0.97"
-  - 10.3 with step 2 gives "10.3"
+  - 10.3 with step 2 or 20 gives "10.3"
   - -0.0936 with step 0.02 gives "-0.094"
+  - 1700000000.81 with step 0.2 gives "1,700,000,000.81"
+  A neighbour closer than the grid adds the digits of that distance, so the two labels differ.
 - **On-grid tolerance.** A tick counts as on the grid when it is within `max(step * 1e-6, |tick| * 4ε)` of it. The second term covers the float spacing of large values: zoomed unix seconds around 1.7e9 with step 0.1 stay on the grid.
 - **Trailing zeros.**
   - Steps below 1 show the same digits on every on-grid tick ("0.50", "1.00").
@@ -206,6 +208,12 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - P11: the time scale has no `_startValue`, so its count stays today's. The time-scale example in #9614 (week ticks with empty space at the ends) is not fixed by P11.
 - P11: autoskip reads `_length` before `fit`, the same length master's whole-axis count reads. On a y axis it is longer than the final one, by the label half-heights the layout pads at the ends: y 0..1000 at 300 px with ticks over 0..480 counts over 290 px and draws over 279.6. 9 ticks are kept, 16.8 px apart where 17.4 is needed (master: 17 ticks, 8.4 px apart).
 - P11: with `offset: true` and ticks over part of the axis, `configure` runs again after skipping with the offset of the kept ticks, wider than the one autoskip counted with. The labels end 22–22.5 px apart where 23 is needed (master: 11). The spec scenario has no `offset`.
+- P7: the label rules apply to every scale but the logarithmic one (`this.type !== 'logarithmic'`), so radial axes and `LinearScale` subclasses under their own id label like linear axes. Logarithmic axes keep the spacing digits; only P19's noise-free spacing reaches them.
+- P7: whether a tick is on the grid is decided once, against multiples of the step. Ticks of a `ticks.count` step such as 1/3 are on that grid and keep the magnitude rule ("0", "0.3", "0.7", "1.0"). P19's off-grid guard in `calculateDelta` is replaced by the on-grid check from its review, so the extra digit of an off-grid tick comes only from P7.
+- P7: an off-grid tick also gets the digits of the distance to its nearest neighbour when that is closer than the grid. With `bounds: 'data'` and data [5.345, 8.351] the last two labels are "8.345" and "8.351" (master: "8.3", "8.4"; grid + 1 alone: "8.35" twice).
+- P7: the step is simple once the float spacing of the tick values is removed: at 1.7e9 the two ticks of a 0.05 step are 0.0500001907 apart. A step less than 1000 times that spacing is not simple; the two ticks of `scale.linear/tiny-numbers`, 2 ulps apart, keep their labels.
+- P7: percent labels keep master's digits ("25.0%" on a 0.25 step). The digits are counted on the value, and percent shows it times 100.
+- P7: a sweep of 1,452 linear and radar axes (magnitudes 1e-17 to 1e16, default bounds, `bounds: 'data'`, `min`/`max` and `stepSize`): 126 have repeated labels on master, none with P7.
 
 ## Risks / Trade-offs
 
