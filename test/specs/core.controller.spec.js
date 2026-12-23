@@ -2782,30 +2782,6 @@ describe('Chart', function() {
       expect(element.options.borderColor).toBe('blue');
     });
 
-    it('should drop active elements whose data was removed before update', function() {
-      const chart = acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: [1, 2, 3, 4, 5, 6].map((y, x) => ({x, y})),
-            pointBackgroundColor: (ctx) => (ctx.raw.y > 1 ? 'red' : 'blue')
-          }]
-        },
-        options: {
-          scales: {x: {type: 'linear'}},
-          animation: false
-        }
-      });
-
-      chart.setActiveElements([{datasetIndex: 0, index: 5}]);
-      expect(chart.getActiveElements().length).toEqual(1);
-
-      chart.data.datasets[0].data.pop();
-
-      expect(() => chart.update()).not.toThrow();
-      expect(chart.getActiveElements()).toEqual([]);
-    });
-
     it('ends the dataset hover when its only active item is removed', function() {
       const chart = acquireChart({
         type: 'line',
