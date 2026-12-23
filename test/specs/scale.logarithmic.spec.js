@@ -1246,122 +1246,43 @@ describe('Logarithmic Scale tests', function() {
   });
 
   describe('bounds: data', function() {
-    function acquireLogChart(data, bounds, height, options) {
+    function acquireLogChart(data, options) {
       return window.acquireChart({
         type: 'line',
-        data: {
-          labels: data.map((value, index) => index),
-          datasets: [{data}]
-        },
-        options: {
-          scales: {
-            y: {type: 'logarithmic', bounds, ...options}
-          }
-        }
-      }, {canvas: {width: 300, height}});
+        data: {labels: data.map((value, index) => index), datasets: [{data}]},
+        options: {scales: {y: {type: 'logarithmic', bounds: 'data', ...options}}}
+      }, {canvas: {width: 300, height: 400}});
     }
 
-    it('should only remove the ticks outside the data', function() {
-      var scale = acquireLogChart([12, 60, 980], 'data', 200).scales.y;
-      var full = acquireLogChart([12, 60, 980], 'ticks', 200).scales.y;
-      var values = scale.ticks.map((tick) => tick.value);
+    it('should not have ticks outside the data', function() {
+      var values = acquireLogChart([12, 60, 980]).scales.y.ticks.map((tick) => tick.value);
 
       expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
       expect(Math.max(...values)).toBeLessThanOrEqual(980);
-      expect(getLabels(scale)).toEqual(full.ticks.filter((tick) => tick.value >= 12 && tick.value <= 980).map((tick) => tick.label));
-    });
-
-    it('should keep the ticks that afterBuildTicks moves to the data bounds', function() {
-      var inPlace = (axis) => {
-        axis.ticks[0].value = axis.min;
-        axis.ticks[axis.ticks.length - 1].value = axis.max;
-      };
-      var copies = (axis) => {
-        axis.ticks = axis.ticks.map((tick) => ({...tick, value: Math.min(Math.max(tick.value, axis.min), axis.max)}));
-      };
-
-      for (const afterBuildTicks of [inPlace, copies]) {
-        const {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {afterBuildTicks}).scales.y;
-
-        expect(ticks[0].value).toEqual(12);
-        expect(ticks[ticks.length - 1].value).toEqual(980);
-      }
-    });
-
-    it('should keep the ticks that afterBuildTicks includes by changing min and max', function() {
-      var afterBuildTicks = (axis) => {
-        axis.min = axis.ticks[0].value;
-        axis.max = axis.ticks[axis.ticks.length - 1].value;
-      };
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {datasets: [{data: [{x: 12, y: 0}, {x: 60, y: 1}, {x: 980, y: 2}]}]},
-        options: {
-          scales: {
-            x: {type: 'logarithmic', bounds: 'data', afterBuildTicks}
-          }
-        }
-      }, {canvas: {width: 400, height: 300}});
-      var {ticks} = chart.scales.x;
-
-      expect(ticks[0].value).toEqual(10);
-      expect(ticks[ticks.length - 1].value).toEqual(1000);
-    });
-
-    it('should keep a tick that differs from the data bound by floating point error', function() {
-      var scale = acquireLogChart([0.1 + 0.2, 0.9], 'data', 500).scales.y;
-
-      expect(scale.ticks[0].value).toEqual(0.3);
-    });
-
-    it('should not remove all the ticks', function() {
-      var scale = acquireLogChart([101, 999], 'data', 60).scales.y;
-
-      expect(scale.ticks.map((tick) => tick.value)).toEqual([100]);
-    });
-
-    it('should give an index based callback the ticks that are drawn', function() {
-      var callback = (value, index, ticks) => index === 0 || index === ticks.length - 1 ? value + ' ms' : '' + value;
-      var {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {ticks: {callback}}).scales.y;
-
-      expect(ticks[0].label).toEqual('20 ms');
-      expect(ticks[ticks.length - 1].label).toEqual('900 ms');
-    });
-
-    it('should keep a tick that afterBuildTicks moved to another value outside the data', function() {
-      var afterBuildTicks = (axis) => {
-        axis.ticks[0].value = 5;
-      };
-      var {ticks} = acquireLogChart([12, 60, 980], 'data', 400, {afterBuildTicks}).scales.y;
-
-      expect(ticks[0].value).toEqual(5);
-    });
-
-    it('should call beforeFit with the ticks inside the data', function() {
-      var values;
-      var beforeFit = (axis) => {
-        values = axis.ticks.map((tick) => tick.value);
-      };
-      acquireLogChart([12, 60, 980], 'data', 400, {beforeFit});
-
-      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
-    });
-
-    it('should size the axis from the ticks that are left', function() {
-      var chart = window.acquireChart({
-        type: 'scatter',
-        data: {datasets: [{data: [{x: 12, y: 0}, {x: 980, y: 1}]}]},
-        options: {scales: {x: {type: 'logarithmic', bounds: 'data', ticks: {autoSkip: false}}}}
-      }, {canvas: {width: 500, height: 300}});
-      var scale = chart.scales.x;
-
-      expect(scale._getLabelSizes().widths.length).toEqual(scale.ticks.length);
     });
 
     it('should remove a tick just outside the data', function() {
-      var {ticks} = acquireLogChart([10.05, 980], 'data', 500).scales.y;
+      var {ticks} = acquireLogChart([10.05, 980]).scales.y;
 
       expect(ticks[0].value).toBeGreaterThan(10);
+    });
+
+    it('should keep a tick that differs from the data bound by floating point error', function() {
+      var {ticks} = acquireLogChart([0.1 + 0.2, 0.9]).scales.y;
+
+      expect(ticks[0].value).toEqual(0.3);
+    });
+
+    it('should not call the tick callback for values outside the data', function() {
+      var values = [];
+      var callback = (value) => {
+        values.push(value);
+        return '' + value;
+      };
+      acquireLogChart([12, 60, 980], {ticks: {callback}});
+
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
+      expect(Math.max(...values)).toBeLessThanOrEqual(980);
     });
   });
 

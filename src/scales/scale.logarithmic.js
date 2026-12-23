@@ -165,22 +165,19 @@ export default class LogarithmicScale extends Scale {
       min: this._userMin,
       max: this._userMax
     };
-    const ticks = generateTicks(generationOptions, this);
+    let ticks = generateTicks(generationOptions, this);
 
     // At this point, we need to update our max and min given the tick values,
     // since we probably have expanded the range of the scale
     if (opts.bounds === 'ticks') {
       _setMinAndMaxByKey(ticks, this, 'value');
-    } else if (opts.bounds === 'data') {
-      // Mark the ticks outside the data, allowing for floating point error at the bounds. The mark
-      // is the value, so that beforeFit can tell whether afterBuildTicks changed the tick.
+    }
+
+    if (opts.bounds === 'data') {
+      // Drop the ticks outside the data, allowing for floating point error at the bounds
       const min = this.min * (1 - 1e-12);
       const max = this.max * (1 + 1e-12);
-      for (const tick of ticks) {
-        if (tick.value < min || tick.value > max) {
-          tick._outside = tick.value;
-        }
-      }
+      ticks = ticks.filter(tick => tick.value >= min && tick.value <= max);
     }
 
     if (opts.reverse) {
@@ -194,23 +191,6 @@ export default class LogarithmicScale extends Scale {
     }
 
     return ticks;
-  }
-
-  beforeFit() {
-    // Drop the marked ticks only after auto skipping, so that the ticks inside the data and their
-    // labels stay the same. Keep those that afterBuildTicks moved, or included by changing min or
-    // max. Keep them all if none is inside, to not leave the axis empty.
-    const ticks = /** @type {any[]} */ (this.ticks);
-    const inside = ticks.filter(tick => tick._outside !== tick.value || (tick.value >= this.min && tick.value <= this.max));
-    if (inside.length && inside.length < ticks.length) {
-      ticks.splice(0, ticks.length, ...inside);
-      this._labelSizes = null;
-      // Callbacks that depend on the index see the ticks that are drawn
-      if (this.options.ticks.callback !== Ticks.formatters.logarithmic) {
-        this.generateTickLabels(ticks);
-      }
-    }
-    super.beforeFit();
   }
 
   /**
