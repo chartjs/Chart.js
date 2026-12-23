@@ -2732,6 +2732,26 @@ describe('Chart', function() {
       chart.destroy();
       expect(chart._metasets).toEqual([undefined, undefined, undefined, undefined]);
     });
+
+    it('destroys controllers of datasets removed before destroy without an update', function() {
+      const dataA = [1, 2, 3];
+      const dataB = [3, 2, 1];
+      const removedChart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['x', 'y', 'z'],
+          datasets: [{data: dataA}, {data: dataB}]
+        }
+      });
+      const destroySpy = vi.spyOn(removedChart.getDatasetMeta(1).controller, '_destroy');
+
+      removedChart.data.datasets.pop();
+      removedChart.destroy();
+
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(dataB._chartjs).toBeUndefined();
+      expect(removedChart._metasets).toEqual([undefined, undefined]);
+    });
   });
 
   describe('data visibility', function() {
@@ -3029,6 +3049,20 @@ describe('Chart', function() {
 
       expect(chart.getActiveElements()).toEqual([{datasetIndex: 0, index: 0, element}]);
       expect(element.options.borderColor).toBe('blue');
+    });
+
+    it('ends the dataset hover when its only active item is removed', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2, 3, 4, 5, 6].map((y, x) => ({x, y})), borderWidth: 1, hoverBorderWidth: 9}]},
+        options: {scales: {x: {type: 'linear'}}, animation: false, hover: {mode: 'dataset'}}
+      });
+      chart.setActiveElements([{datasetIndex: 0, index: 5}]);
+      chart.data.datasets[0].data.pop();
+      chart.update();
+      const meta = chart.getDatasetMeta(0);
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.dataset.options.borderWidth).toBe(1);
     });
   });
 

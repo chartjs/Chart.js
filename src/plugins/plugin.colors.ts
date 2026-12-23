@@ -39,14 +39,15 @@ function colorizeDefaultDataset(dataset: ChartDataset, i: number) {
   return ++i;
 }
 
+// Use the array map for arc colors. A typed array's own map coerces color strings to numbers.
 function colorizeDoughnutDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = dataset.data.map(() => getBorderColor(i++));
+  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBorderColor(i++));
 
   return i;
 }
 
 function colorizePolarAreaDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = dataset.data.map(() => getBackgroundColor(i++));
+  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBackgroundColor(i++));
 
   return i;
 }

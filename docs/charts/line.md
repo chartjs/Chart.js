@@ -79,7 +79,7 @@ The line chart allows a number of properties to be specified for each dataset. T
 | [`pointStyle`](#point-styling) | [`pointStyle`](../configuration/elements.md#types) | Yes | Yes | `'circle'`
 | [`segment`](#segment) | `object` | - | - | `undefined`
 | [`showLine`](#line-styling) | `boolean` | - | - | `true`
-| [`spanGaps`](#line-styling) | `boolean`\|`number` | - | - | `undefined`
+| [`spanGaps`](#line-styling) | `boolean`\|`number` | - | - | `false`
 | [`stack`](#general) | `string` | - | - | `'line'` |
 | [`stepped`](#stepped) | `boolean`\|`string` | - | - | `false`
 | [`tension`](#line-styling) | `number` | - | - | `0`

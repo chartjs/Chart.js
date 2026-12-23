@@ -1935,10 +1935,10 @@ interface GridLineOptions {
     // (undocumented)
     tickBorderDashOffset: Scriptable<number, ScriptableScaleContext>;
     tickColor: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    // (undocumented)
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;
-    // (undocumented)
     z: number;
 }
 
@@ -2147,7 +2147,7 @@ interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 
@@ -3991,9 +3991,9 @@ export function unlistenArrayEvents<T>(array: T[], listener: ArrayListener<T>): 
 export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y'): void;
 
 // @public (undocumented)
-type UpdateMode = keyof typeof UpdateModeEnum;
+type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 enum UpdateModeEnum {
     // (undocumented)
     active = "active",
@@ -4009,6 +4009,24 @@ enum UpdateModeEnum {
     resize = "resize",
     // (undocumented)
     show = "show"
+}
+
+// @public (undocumented)
+interface UpdateModeRegistry {
+    // (undocumented)
+    active: unknown;
+    // (undocumented)
+    default: unknown;
+    // (undocumented)
+    hide: unknown;
+    // (undocumented)
+    none: unknown;
+    // (undocumented)
+    reset: unknown;
+    // (undocumented)
+    resize: unknown;
+    // (undocumented)
+    show: unknown;
 }
 
 // @public
