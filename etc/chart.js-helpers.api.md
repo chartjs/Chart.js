@@ -1405,6 +1405,8 @@ class DatasetController_2 {
     // (undocumented)
     _drawCount: any;
     // (undocumented)
+    _drawHidden: boolean;
+    // (undocumented)
     _drawStart: any;
     // (undocumented)
     enableOptionSharing: boolean;

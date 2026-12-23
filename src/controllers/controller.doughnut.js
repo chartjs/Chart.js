@@ -134,6 +134,8 @@ export default class DoughnutController extends DatasetController {
     super(chart, datasetIndex);
 
     this.enableOptionSharing = true;
+    // The circumference of a hidden arc animates to 0, where the arc draws nothing.
+    this._drawHidden = true;
     this.innerRadius = undefined;
     this.outerRadius = undefined;
     this.offsetX = undefined;
