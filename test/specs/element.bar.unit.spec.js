@@ -1,6 +1,31 @@
 // Test the bar element
 
 describe('Bar element tests', function() {
+  it('should skip zero-length bars but draw half-pixel bars', function() {
+    for (const horizontal of [false, true]) {
+      const ctx = createMockContext();
+      const bar = new Chart.elements.BarElement({
+        horizontal,
+        x: horizontal ? 20 : 10,
+        y: horizontal ? 10 : 20,
+        base: 20,
+        width: horizontal ? 0 : 8,
+        height: horizontal ? 8 : 0,
+        inflateAmount: 0.33,
+        borderSkipped: {},
+        options: {borderWidth: 0, borderRadius: 0, backgroundColor: 'red'}
+      });
+
+      bar.draw(ctx);
+      expect(ctx.getCalls()).toEqual([]);
+
+      bar[horizontal ? 'x' : 'y'] += 0.5;
+      bar[horizontal ? 'width' : 'height'] = 0.5;
+      bar.draw(ctx);
+      expect(ctx.getCalls().some(call => call.name === 'fill')).toBe(true);
+    }
+  });
+
   it('Should correctly identify as in range', function() {
     var bar = new Chart.elements.BarElement({
       base: 0,

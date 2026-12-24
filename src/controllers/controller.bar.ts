@@ -736,16 +736,11 @@ export default class BarController extends DatasetController {
     const startValue = !isNullOrUndef(baseValue) && !floating ? baseValue : start;
     let base = vScale.getPixelForValue(startValue);
 
-    if (this.chart.getDataVisibility(index)) {
-      head = vScale.getPixelForValue(start + length);
-    } else {
-      // When not visible, no height
-      head = base;
-    }
-
+    const visible = this._isDataVisible(index);
+    head = visible ? vScale.getPixelForValue(start + length) : base;
     size = head - base;
 
-    if (Math.abs(size) < minBarLength) {
+    if (visible && Math.abs(size) < minBarLength) {
       size = barSign(size, vScale, actualBase) * minBarLength;
       if (value === actualBase) {
         base -= size / 2;
@@ -764,9 +759,15 @@ export default class BarController extends DatasetController {
     }
 
     if (base === vScale.getPixelForValue(actualBase)) {
-      const halfGrid = sign(size) * vScale.getLineWidthForValue(actualBase) / 2;
-      base += halfGrid;
-      size -= halfGrid;
+      const halfGrid = vScale.getLineWidthForValue(actualBase) / 2;
+      let offset = halfGrid;
+      // When the grid would consume the minimum length, only trim the excess.
+      if (minBarLength && halfGrid >= minBarLength) {
+        offset = Math.min(halfGrid, Math.abs(size) - minBarLength);
+      }
+      offset *= sign(size);
+      base += offset;
+      size -= offset;
     }
 
     return {
