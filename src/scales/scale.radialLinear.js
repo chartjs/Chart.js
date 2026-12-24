@@ -1,5 +1,5 @@
 import defaults from '../core/core.defaults.js';
-import {_longestText, addRoundedRectPath, renderText, _isPointInArea} from '../helpers/helpers.canvas.js';
+import {_longestText, addRoundedRectPath, renderText} from '../helpers/helpers.canvas.js';
 import {HALF_PI, TAU, toDegrees, toRadians, _normalizeAngle, PI} from '../helpers/helpers.math.js';
 import LinearScaleBase from './scale.linearbase.js';
 import Ticks from '../core/core.ticks.js';
@@ -163,14 +163,30 @@ function createPointLabelItem(scale, index, itemOpts) {
   };
 }
 
-function isNotOverlapped(item, area) {
-  if (!area) {
-    return true;
+function hideOverlappingLabels(items) {
+  // Match the half-pixel margin used by _isPointInArea.
+  const margin = 0.5;
+  // Labels can only overlap if their tops are in the same or adjacent rows.
+  const rowHeight = items.reduce((max, item) => Math.max(max, item.bottom - item.top), 0) + margin;
+  const rows = new Map();
+  for (const item of items) {
+    const row = Math.floor(item.top / rowHeight);
+    const overlaps = other => item.left - other.right < margin && other.left - item.right < margin &&
+      item.top - other.bottom < margin && other.top - item.bottom < margin;
+    for (let i = -1; i <= 1; ++i) {
+      const labels = rows.get(row + i);
+      if (labels && labels.some(overlaps)) {
+        item.visible = false;
+        break;
+      }
+    }
+    if (item.visible) {
+      if (!rows.has(row)) {
+        rows.set(row, []);
+      }
+      rows.get(row).push(item);
+    }
   }
-  const {left, top, right, bottom} = item;
-  const apexesInArea = _isPointInArea({x: left, y: top}, area) || _isPointInArea({x: left, y: bottom}, area) ||
-    _isPointInArea({x: right, y: top}, area) || _isPointInArea({x: right, y: bottom}, area);
-  return !apexesInArea;
 }
 
 function buildPointLabelItems(scale, labelSizes, padding) {
@@ -182,7 +198,6 @@ function buildPointLabelItems(scale, labelSizes, padding) {
     extra: getTickBackdropHeight(opts) / 2,
     additionalAngle: centerPointLabels ? PI / valueCount : 0
   };
-  let area;
 
   for (let i = 0; i < valueCount; i++) {
     itemOpts.padding = padding[i];
@@ -190,12 +205,9 @@ function buildPointLabelItems(scale, labelSizes, padding) {
 
     const item = createPointLabelItem(scale, i, itemOpts);
     items.push(item);
-    if (display === 'auto') {
-      item.visible = isNotOverlapped(item, area);
-      if (item.visible) {
-        area = item;
-      }
-    }
+  }
+  if (display === 'auto') {
+    hideOverlappingLabels(items);
   }
   return items;
 }
