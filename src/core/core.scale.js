@@ -36,23 +36,24 @@ function sample(arr, numItems) {
  * @param {Scale} scale
  * @param {number} index
  * @param {boolean} offsetGridLines
+ * @param {number} length
+ * @param {(index: number) => number} getTickPixel
  */
-function getPixelForGridLine(scale, index, offsetGridLines) {
-  const length = scale.ticks.length;
+function getPixelForGridLine(scale, index, offsetGridLines, length, getTickPixel) {
   const validIndex = Math.min(index, length - 1);
   const start = scale._startPixel;
   const end = scale._endPixel;
   const epsilon = 1e-6; // 1e-6 is margin in pixels for accumulated error.
-  let lineValue = scale.getPixelForTick(validIndex);
+  let lineValue = getTickPixel(validIndex);
   let offset;
 
   if (offsetGridLines) {
     if (length === 1) {
       offset = Math.max(lineValue - start, end - lineValue);
     } else if (index === 0) {
-      offset = (scale.getPixelForTick(1) - lineValue) / 2;
+      offset = (getTickPixel(1) - lineValue) / 2;
     } else {
-      offset = (lineValue - scale.getPixelForTick(validIndex - 1)) / 2;
+      offset = (lineValue - getTickPixel(validIndex - 1)) / 2;
     }
     lineValue += validIndex < index ? offset : -offset;
 
@@ -220,6 +221,8 @@ export default class Scale extends Element {
     this._range = undefined;
     /** @type {Tick[]} */
     this.ticks = [];
+    /** @type {Tick[]|null} @private */
+    this._generatedTicks = null;
     /** @type {object[]|null} */
     this._gridLineItems = null;
     /** @type {object[]|null} */
@@ -437,6 +440,7 @@ export default class Scale extends Element {
 
     // Allow modification of ticks in callback.
     this.afterBuildTicks();
+    this._generatedTicks = this.options.grid.offset ? this.ticks.slice() : null;
 
     // Compute tick rotation and fit using a sampled subset of labels
     // We generally don't need to compute the size of every single label for determining scale size
@@ -1023,6 +1027,15 @@ export default class Scale extends Element {
     const isHorizontal = this.isHorizontal();
     const ticks = this.ticks;
     const ticksLength = ticks.length + (offset ? 1 : 0);
+    const generatedTicks = this._generatedTicks || ticks;
+    const generatedIndices = offset && ticks.length && generatedTicks.length > ticks.length
+      ? new Map(generatedTicks.map((tick, index) => [tick, index]))
+      : null;
+    const useGeneratedTicks = generatedIndices && ticks.every(tick => generatedIndices.has(tick));
+    const gridTickCount = useGeneratedTicks ? generatedTicks.length : ticks.length;
+    const getTickPixel = useGeneratedTicks
+      ? index => this.getPixelForValue(generatedTicks[index].value)
+      : index => this.getPixelForTick(index);
     const tl = getTickMarkLength(grid);
     const items = [];
 
@@ -1104,7 +1117,8 @@ export default class Scale extends Element {
       const tickBorderDash = optsAtIndex.tickBorderDash || [];
       const tickBorderDashOffset = optsAtIndex.tickBorderDashOffset;
 
-      lineValue = getPixelForGridLine(this, i, offset);
+      const gridIndex = useGeneratedTicks ? valueOrDefault(generatedIndices.get(ticks[i]), gridTickCount) : i;
+      lineValue = getPixelForGridLine(this, gridIndex, offset, gridTickCount, getTickPixel);
 
       // Skip if the pixel is out of the range
       if (lineValue === undefined) {
