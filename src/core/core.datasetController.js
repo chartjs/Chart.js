@@ -287,6 +287,8 @@ export default class DatasetController {
     this._ctx = chart.ctx;
     this.index = datasetIndex;
     this._cachedDataOpts = {};
+    /** @private */
+    this._stackKeys = undefined;
     this._cachedMeta = this.getMeta();
     this._type = this._cachedMeta.type;
     this.options = undefined;
@@ -626,11 +628,14 @@ export default class DatasetController {
 	 * @protected
 	 */
   applyStack(scale, parsed, mode) {
-    const chart = this.chart;
     const meta = this._cachedMeta;
     const value = parsed[scale.axis];
+    const keys = this._stackKeys || getSortedDatasetIndices(this.chart, true);
+    if (this._stackKeys === null) {
+      this._stackKeys = keys;
+    }
     const stack = {
-      keys: getSortedDatasetIndices(chart, true),
+      keys,
       values: parsed._stacks[scale.axis]._visualValues
     };
     return applyStack(stack, value, meta.index, {mode});
@@ -738,7 +743,15 @@ export default class DatasetController {
     if (mode === 'none' && animator.has(this.chart)) {
       meta.data.forEach(cancelAnimations);
     }
-    this.update(mode || 'default');
+    // undefined outside _update, null until the first applyStack call.
+    // Restore the outer update's keys if a controller is updated recursively.
+    const previousKeys = this._stackKeys;
+    this._stackKeys = null;
+    try {
+      this.update(mode || 'default');
+    } finally {
+      this._stackKeys = previousKeys;
+    }
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
 
