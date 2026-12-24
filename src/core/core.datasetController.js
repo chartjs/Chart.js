@@ -241,6 +241,21 @@ function clearItemStack(stacks, axis, datasetIndex) {
   }
 }
 
+/**
+ * Clears the stacked values of the items that are parsed again with another index value,
+ * for example after the first item was removed from an array of numbers.
+ */
+function clearMovedStacks(meta, start, parsed) {
+  const iAxis = meta.iScale.axis;
+  const vAxis = meta.vScale.axis;
+  for (let i = 0, ilen = parsed.length; i < ilen; ++i) {
+    const old = meta._parsed[start + i];
+    if (old && old[iAxis] !== parsed[i][iAxis]) {
+      clearItemStack(old._stacks, vAxis, meta.controller.index);
+    }
+  }
+}
+
 function isNotInOrder(cur, prev, iAxis) {
   return cur[iAxis] === null || (prev && cur[iAxis] < prev[iAxis]);
 }
@@ -499,6 +514,10 @@ export default class DatasetController {
         parsed = this.parseObjectData(meta, data, start, count);
       } else {
         parsed = this.parsePrimitiveData(meta, data, start, count);
+      }
+
+      if (_stacked) {
+        clearMovedStacks(meta, start, parsed);
       }
 
       const _parsed = meta._parsed;
