@@ -301,7 +301,9 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
   }
-  return (vScale.isHorizontal() ? 1 : -1) * (vScale.min >= actualBase ? 1 : -1);
+  // The direction in which values increase, in pixels: it depends on `reverse`
+  const direction = sign(vScale.getPixelForDecimal(1) - vScale.getPixelForDecimal(0));
+  return direction * (vScale.min >= actualBase ? 1 : -1);
 }
 
 function borderProps(properties: BarProperties) {
