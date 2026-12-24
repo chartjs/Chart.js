@@ -1974,6 +1974,7 @@ const _default_3: {
             color: (ctx: any) => any;
             boxWidth: number;
             padding: number;
+            decorationWidth: number;
             generateLabels(chart: any): any;
         };
         title: {
@@ -2864,6 +2865,7 @@ export interface LegendItem {
     strokeStyle?: Color;
     text: string;
     textAlign?: TextAlign;
+    textDecoration?: 'line-through' | 'underline' | 'none';
 }
 
 // @public
@@ -2892,6 +2894,7 @@ export interface LegendOptions<TType extends ChartType> {
         color: Color;
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         padding: number;
+        decorationWidth: number;
         pointStyleWidth: number;
         generateLabels(chart: Chart): LegendItem[];
         filter(item: LegendItem, data: ChartData): boolean;

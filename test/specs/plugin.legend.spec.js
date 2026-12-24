@@ -192,6 +192,7 @@ describe('Legend block tests', function() {
         color: expect.any(Function),
         boxWidth: 40,
         padding: 10,
+        decorationWidth: 2,
         generateLabels: expect.any(Function)
       },
 
@@ -1824,6 +1825,65 @@ describe('Legend block tests', function() {
       chart.draw();
 
       expect(measureText).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('text decoration', function() {
+    // The lines drawn on the item texts. The boxes have no border, so nothing else is stroked.
+    function drawDecorations(labels) {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['A'],
+          datasets: [{label: 'visible', data: [1]}, {label: 'hidden', data: [2], hidden: true}]
+        },
+        options: {animation: false, plugins: {legend: {labels}}}
+      });
+      const ctx = chart.ctx;
+      const fillText = vi.spyOn(ctx, 'fillText');
+      const measureText = vi.spyOn(ctx, 'measureText');
+      const lineTo = vi.spyOn(ctx, 'lineTo');
+      const lines = [];
+      vi.spyOn(ctx, 'stroke').mockImplementation(function() {
+        const [text, , y] = fillText.mock.lastCall;
+        const metrics = measureText.mock.results.at(-1).value;
+        const bottom = y + metrics.actualBoundingBoxDescent;
+        const middle = (y - metrics.actualBoundingBoxAscent + bottom) / 2;
+        const lineY = lineTo.mock.lastCall[1];
+        lines.push({text, width: ctx.lineWidth, at: lineY === bottom ? 'bottom' : lineY === middle ? 'middle' : lineY});
+      });
+      chart.legend.draw();
+      expect(fillText).toHaveBeenCalledTimes(2);
+      return lines;
+    }
+
+    const items = (textDecoration) => () => [
+      {text: 'visible', lineWidth: 0, textDecoration},
+      {text: 'hidden', lineWidth: 0, hidden: true, textDecoration}
+    ];
+
+    it('should strike through only a hidden item by default', function() {
+      expect(drawDecorations({})).toEqual([{text: 'hidden', width: 2, at: 'middle'}]);
+    });
+
+    it('should draw the textDecoration of an item, hidden or not', function() {
+      expect(drawDecorations({generateLabels: items('underline')})).toEqual([
+        {text: 'visible', width: 2, at: 'bottom'},
+        {text: 'hidden', width: 2, at: 'bottom'}
+      ]);
+      expect(drawDecorations({generateLabels: items('line-through')})).toEqual([
+        {text: 'visible', width: 2, at: 'middle'},
+        {text: 'hidden', width: 2, at: 'middle'}
+      ]);
+    });
+
+    it('should not strike through a hidden item whose textDecoration is none', function() {
+      expect(drawDecorations({generateLabels: items('none')})).toEqual([]);
+    });
+
+    it('should draw the line as wide as decorationWidth', function() {
+      expect(drawDecorations({decorationWidth: 1})).toEqual([{text: 'hidden', width: 1, at: 'middle'}]);
+      expect(drawDecorations({decorationWidth: 0})).toEqual([]);
     });
   });
 

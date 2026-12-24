@@ -77,9 +77,10 @@ Namespace: `options.plugins.legend.labels`
 | ---- | ---- | ------- | -----------
 | `boxWidth` | `number` | `40` | Width of coloured box.
 | `boxHeight` | `number` | `font.size` | Height of the coloured box.
-| `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of label and the strikethrough.
+| `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of label and its strikethrough or underline.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | `number` | `10` | Padding between rows of colored boxes.
+| `decorationWidth` | `number` | `2` | Width of the strikethrough or underline of the label, in pixels. `0` draws no line. See `textDecoration` in the [Legend Item](#legend-item-interface).
 | `generateLabels` | `function` | | Generates legend items for each thing in the legend. Default implementation returns the text + styling for the color box. See [Legend Item](#legend-item-interface) for details.
 | `filter` | `function` | `null` | Filters legend items out of the legend. Receives 2 parameters, a [Legend Item](#legend-item-interface) and the chart data.
 | `sort` | `function` | `null` | Sorts legend items. Type is : `sort(a: LegendItem, b: LegendItem, data: ChartData): number;`. Receives 3 parameters, two [Legend Items](#legend-item-interface) and the chart data. The return value of the function is a number that indicates the order of the two legend item parameters. The ordering matches the [return value](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort#description) of `Array.prototype.sort()`
@@ -127,7 +128,8 @@ Items passed to the legend `onClick` function are the ones returned from `labels
     // Text color
     fontColor: Color,
 
-    // If true, this item represents a hidden dataset. Label will be rendered with a strike-through effect
+    // If true, this item represents a hidden dataset. Label will be rendered with a strike-through effect,
+    // unless textDecoration is set
     hidden: boolean,
 
     // For box border. See https://developer.mozilla.org/en/docs/Web/API/CanvasRenderingContext2D/lineCap
@@ -152,7 +154,10 @@ Items passed to the legend `onClick` function are the ones returned from `labels
     pointStyle: string | Image | HTMLCanvasElement,
 
     // Rotation of the point in degrees (only used if usePointStyle is true)
-    rotation: number
+    rotation: number,
+
+    // Line drawn on the text. When not set, a hidden item is struck through and a visible item has no line
+    textDecoration?: 'line-through' | 'underline' | 'none'
 }
 ```
 

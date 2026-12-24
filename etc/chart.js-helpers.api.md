@@ -2109,6 +2109,7 @@ interface LegendItem {
     strokeStyle?: Color_2;
     text: string;
     textAlign?: TextAlign;
+    textDecoration?: 'line-through' | 'underline' | 'none';
 }
 
 // @public (undocumented)
@@ -2123,6 +2124,7 @@ interface LegendOptions<TType extends ChartType> {
         color: Color_2;
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         padding: number;
+        decorationWidth: number;
         pointStyleWidth: number;
         generateLabels(chart: Chart): LegendItem[];
         filter(item: LegendItem, data: ChartData): boolean;
