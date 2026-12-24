@@ -13,6 +13,7 @@ export default class Element<T = AnyObject, O = AnyObject> {
   active = false;
   options: O;
   $animations: Record<keyof T, Animation>;
+  $context?: AnyObject;
 
   tooltipPosition(useFinalPosition: boolean): Point {
     const {x, y} = this.getProps(['x', 'y'], useFinalPosition);
