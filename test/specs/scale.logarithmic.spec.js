@@ -309,6 +309,135 @@ describe('Logarithmic Scale tests', function() {
     expect(chart.scales.y.max).toBe(1000);
   });
 
+  it('should not keep the min lowered for a 0 value that was replaced', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [0, 100]}]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'logarithmic'
+          }
+        }
+      }
+    });
+    expect(chart.scales.y.min).toBe(10);
+
+    chart.data.datasets[0].data = [20, 100];
+    chart.update();
+    expect(chart.scales.y.min).toBe(20);
+  });
+
+  it('should not lower the min for a 0 value of a hidden dataset', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [0, 100]}, {data: [10, 100]}]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'logarithmic'
+          }
+        }
+      }
+    });
+    expect(chart.scales.y.min).toBe(1);
+
+    chart.hide(0);
+    expect(chart.scales.y.min).toBe(10);
+  });
+
+  it('should not lower the min for a 0 value outside the range of the other axis', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{data: [{x: 0, y: 0}, {x: 5, y: 20}, {x: 10, y: 100}]}]
+      },
+      options: {
+        scales: {
+          x: {
+            type: 'linear',
+            min: 5
+          },
+          y: {
+            type: 'logarithmic'
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.min).toBe(20);
+  });
+
+  it('should not lower the min for a dataset without values on the axis', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [20, 100]}, {type: 'radar', data: [1, 2]}]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'logarithmic'
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.min).toBe(20);
+  });
+
+  it('should not lower the min for an undefined value when parsing is disabled', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{data: [{x: 1, y: undefined}, {x: 2, y: 20}, {x: 3, y: 100}]}]
+      },
+      options: {
+        parsing: false,
+        scales: {
+          x: {
+            type: 'linear'
+          },
+          y: {
+            type: 'logarithmic'
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.min).toBe(20);
+  });
+
+  it('should lower the min only while suggestedMin is 0', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [10, 100]}]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'logarithmic',
+            suggestedMin: 0
+          }
+        }
+      }
+    });
+    expect(chart.scales.y.min).toBe(1);
+
+    delete chart.options.scales.y.suggestedMin;
+    chart.update();
+    expect(chart.scales.y.min).toBe(10);
+  });
+
   it('should correctly determine the min and max data values when stacked mode is turned on', function() {
     var chart = window.acquireChart({
       type: 'bar',
