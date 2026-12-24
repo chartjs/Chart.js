@@ -46,12 +46,24 @@ Note that in order for the above code to correctly resize the chart height, the 
 To size a chart from the space available in its layout rather than from the viewport, set the dedicated container's width to `100%` and use CSS `aspect-ratio` to set its height from that width:
 
 ```html
-<div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden">
+<div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; min-width: 0; min-height: 0">
     <canvas id="chart"></canvas>
 </div>
 ```
 
-The `overflow: hidden` declaration lets the container shrink in height even if the canvas was previously taller. Keep `responsive` enabled and set [`maintainAspectRatio`](#configuration-options) to `false` in the chart options so it uses both dimensions of the container.
+The `min-width: 0` and `min-height: 0` declarations let the container shrink even if the canvas was previously larger. Keep `responsive` enabled and set [`maintainAspectRatio`](#configuration-options) to `false` in the chart options so it uses both dimensions of the container.
+
+In a flexbox or grid layout, place this container inside the flex / grid item instead of using it as the item itself, and set `min-width: 0` on the item:
+
+```html
+<div style="display: flex">
+    <div style="flex: 1; min-width: 0">
+        <div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; min-width: 0; min-height: 0">
+            <canvas id="chart"></canvas>
+        </div>
+    </div>
+</div>
+```
 
 ## Flexbox / Grid Layout
 
