@@ -2455,6 +2455,11 @@ export interface LegendOptions<TType extends ChartType> {
    */
   align: Align;
   /**
+   * Padding around the legend, including its title and labels.
+   * @default 0
+   */
+  padding: Padding;
+  /**
    * For a left or right legend, the height its columns of items wrap within; for a top or
    * bottom legend, the maximum height of the legend. The title counts in it either way.
    * In pixels; 0 means no limit.

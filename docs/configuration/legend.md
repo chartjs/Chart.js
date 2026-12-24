@@ -11,6 +11,7 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `display` | `boolean` | `true` | Is the legend shown?
 | `position` | `string` | `'top'` | Position of the legend. [more...](#position)
 | `align` | `string` | `'center'` | Alignment of the legend. [more...](#align)
+| `padding` | [`Padding`](../general/padding.md) | `0` | Additional space around the legend, including its title and labels. Use `labels.padding` for spacing between items. |
 | `maxHeight` | `number` | | For a left or right legend, the height its columns of items wrap within; for a top or bottom legend, the maximum height of the legend. Either way the title counts in it. In pixels. [more...](#wrapping)
 | `maxWidth` | `number` | | For a top or bottom legend, the width its rows of items wrap within; for a left or right legend, the maximum width of the legend. In pixels. [more...](#wrapping)
 | `fullSize` | `boolean` | `true` | Marks that this box should take the full width/height of the canvas (moving other boxes). This is unlikely to need to be changed in day-to-day use.

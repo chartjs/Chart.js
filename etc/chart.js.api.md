@@ -1964,6 +1964,7 @@ const _default_3: {
         display: boolean;
         position: string;
         align: string;
+        padding: number;
         fullSize: boolean;
         reverse: boolean;
         weight: number;
@@ -2725,13 +2726,22 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     buildLabels(): void;
     // (undocumented)
     chart: Chart;
-    _columnRight(x: number, col: number): number;
+    _columnRight(x: number, col: number, right: number): number;
     // (undocumented)
     columnSizes: LegendColumnSize[];
     // (undocumented)
     _computeTitleHeight(): number;
     // (undocumented)
     _computeTitleWidth(): number;
+    // (undocumented)
+    _contentBounds(): {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+        right: number;
+        bottom: number;
+    };
     // (undocumented)
     ctx: CanvasRenderingContext2D;
     // (undocumented)
@@ -2907,6 +2917,7 @@ export interface LegendOptions<TType extends ChartType> {
     onClick(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onHover(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
     onLeave(this: LegendElement<NoInferType<TType>>, e: ChartEvent, legendItem: LegendItem, legend: LegendElement<NoInferType<TType>>): void;
+    padding: Padding;
     position: LayoutPosition;
     reverse: boolean;
     rtl: boolean;
