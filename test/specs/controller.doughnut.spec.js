@@ -473,6 +473,104 @@ describe('Chart.controllers.doughnut', function() {
     });
   });
 
+  describe('hover offset', function() {
+    function createChart(...datasets) {
+      return window.acquireChart({
+        type: 'doughnut',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: datasets.map((dataset) => ({data: [30, 5, 10], ...dataset}))
+        },
+        options: {animation: false}
+      });
+    }
+
+    function getRadii(chart) {
+      return chart.data.datasets.map((_, i) => {
+        const {innerRadius, outerRadius} = chart.getDatasetMeta(i).controller;
+        return {innerRadius, outerRadius};
+      });
+    }
+
+    const none = {};
+    const offset = {offset: 30};
+    const hoverOffset = {hoverOffset: 30};
+
+    it.each([
+      ['a number', [hoverOffset], [offset]],
+      ['an array', [{hoverOffset: [0, 30, 0]}], [offset]],
+      ['a function', [{hoverOffset: () => 30}], [offset]],
+      ['a hover offset smaller than the offset', [{offset: 30, hoverOffset: 10}], [offset]],
+      ['the outer dataset only', [hoverOffset, none], [offset, offset]],
+      ['the inner dataset only', [none, hoverOffset], [offset, offset]],
+      ['a hidden dataset', [none, {...hoverOffset, hidden: true}], [none, {hidden: true}]],
+    ])('should reserve the same space as offset for %s', function(_, datasets, expected) {
+      expect(getRadii(createChart(...datasets))).toEqual(getRadii(createChart(...expected)));
+    });
+
+    it('should not change the radius when hovered', function() {
+      const chart = createChart(hoverOffset, none);
+      const radii = getRadii(chart);
+
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data[0].options.offset).toBe(30);
+      expect(getRadii(chart)).toEqual(radii);
+    });
+
+    it.each([
+      ['a changed option', [none, offset], (chart) => {
+        chart.data.datasets[1].offset = 10;
+        chart.update();
+      }, [none, {offset: 10}]],
+      ['an added option', [none, none], (chart) => {
+        chart.data.datasets[1].hoverOffset = 30;
+        chart.update();
+      }, [none, hoverOffset]],
+      ['removed data', [none, {hoverOffset: [0, 0, 30]}], (chart) => {
+        chart.data.datasets[1].data.pop();
+        chart.update();
+      }, [none, none]],
+      ['a dataset hidden and shown again', [none, hoverOffset], (chart) => {
+        chart.hide(1);
+        chart.data.datasets[1].hoverOffset = 10;
+        chart.show(1);
+      }, [none, {hoverOffset: 10}]],
+    ])('should reserve the current space after %s', function(_, datasets, change, expected) {
+      const chart = createChart(...datasets);
+      change(chart);
+      expect(getRadii(chart)).toEqual(getRadii(createChart(...expected)));
+    });
+
+    it('should reserve the current space after a resize', function() {
+      const chart = createChart(none, {hoverOffset: (ctx) => ctx.chart.width / 10});
+      const expected = createChart(none, {hoverOffset: 20});
+
+      chart.resize(200, 200);
+      expected.resize(200, 200);
+
+      expect(getRadii(chart)).toEqual(getRadii(expected));
+    });
+
+    it('should reserve the current space when only one controller is updated', function() {
+      let size = 0;
+      const chart = createChart(none, {hoverOffset: () => size});
+
+      size = 30;
+      chart.getDatasetMeta(1).controller.update();
+
+      expect(getRadii(chart)[1]).toEqual(getRadii(createChart(none, hoverOffset))[1]);
+    });
+
+    it('should not resolve the other hover options before the hover', function() {
+      const hoverBackgroundColor = vi.fn(() => 'red');
+      createChart({...hoverOffset, hoverBackgroundColor});
+
+      expect(hoverBackgroundColor).not.toHaveBeenCalled();
+    });
+  });
+
   it('should not override tooltip title and label callbacks', async() => {
     const chart = window.acquireChart({
       type: 'doughnut',

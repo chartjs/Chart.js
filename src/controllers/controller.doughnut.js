@@ -208,6 +208,29 @@ export default class DoughnutController extends DatasetController {
   }
 
   /**
+	 * Get the maximal offset across all visible datasets, so that their rings stay adjacent.
+	 * Each dataset keeps its own maximum until its options are configured again or it is updated.
+	 * @private
+	 */
+  _getMaxVisibleOffset() {
+    let max = 0;
+
+    for (let i = 0; i < this.chart.data.datasets.length; ++i) {
+      if (this.chart.isDatasetVisible(i) && this.chart.getDatasetMeta(i).type === this._type) {
+        const {controller, data} = this.chart.getDatasetMeta(i);
+        const cache = controller._cachedDataOpts;
+
+        if (i === this.index || cache.$maxOffset === undefined) {
+          cache.$maxOffset = controller.getMaxOffset(data);
+        }
+        max = Math.max(max, cache.$maxOffset);
+      }
+    }
+
+    return max;
+  }
+
+  /**
 	 * @param {string} mode
 	 */
   update(mode) {
@@ -215,7 +238,7 @@ export default class DoughnutController extends DatasetController {
     const {chartArea} = chart;
     const meta = this._cachedMeta;
     const arcs = meta.data;
-    const spacing = this.getMaxBorderWidth() + this.getMaxOffset(arcs) + this.options.spacing;
+    const spacing = this.getMaxBorderWidth() + this._getMaxVisibleOffset() + this.options.spacing;
     const maxSize = Math.max((Math.min(chartArea.width, chartArea.height) - spacing) / 2, 0);
     const cutout = Math.min(toPercentage(this.options.cutout, maxSize), 1);
     const chartWeight = this._getRingWeight(this.index);

@@ -222,6 +222,7 @@ export class ArcElement extends Element_2<ArcProps, ArcOptions> {
         borderJoinStyle: any;
         borderRadius: number;
         borderWidth: number;
+        hoverOffset: any;
         offset: number;
         spacing: number;
         spacingMode: string;
