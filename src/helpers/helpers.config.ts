@@ -302,17 +302,9 @@ function _resolveArray(
 function resolveFallback(
   fallback: ResolverObjectKey | ((prop: ResolverObjectKey, value: unknown) => ResolverObjectKey),
   prop: ResolverObjectKey,
-  value: unknown,
-  staticPath?: Set<ResolverObjectKey>
+  value: unknown
 ) {
-  if (isFunction(fallback)) {
-    // A callback can change the route on a later visit, even if it yields no new key now.
-    if (staticPath) {
-      staticPath.clear();
-    }
-    return fallback(prop, value);
-  }
-  return fallback;
+  return isFunction(fallback) ? fallback(prop, value) : fallback;
 }
 
 const getScope = (key: ResolverObjectKey, parent: AnyObject) => key === true ? parent
@@ -323,8 +315,7 @@ function addScopes(
   parentScopes: AnyObject[],
   key: ResolverObjectKey,
   parentFallback: ResolverObjectKey,
-  value: unknown,
-  staticPath: Set<ResolverObjectKey>
+  value: unknown
 ) {
   for (const parent of parentScopes) {
     const scope = getScope(key, parent);
@@ -334,7 +325,7 @@ function addScopes(
     }
     if (scope) {
       set.add(scope);
-      const fallback = resolveFallback(scope._fallback, key, value, staticPath);
+      const fallback = resolveFallback(scope._fallback, key, value);
       if (typeof fallback !== 'undefined' && fallback !== key && fallback !== parentFallback) {
         // When we reach the descriptor that defines a new _fallback, return that.
         // The fallback will resume to that new scope.
@@ -374,6 +365,9 @@ function createSubResolver(
     () => subGetTarget(resolver, prop as string, value));
 }
 
+// Bound fallback traversal without assuming that a callback always returns the same key.
+const MAX_FALLBACK_STEPS = 100;
+
 function addScopesFromKey(
   set: Set<AnyObject>,
   allScopes: AnyObject[],
@@ -381,13 +375,11 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
-  const staticPath = new Set<ResolverObjectKey>();
-  while (key) {
-    if (staticPath.has(key)) {
-      throw new Error('Circular _fallback detected: ' + Array.from(staticPath).join(' -> ') + ' -> ' + String(key));
+  for (let step = 0; key; step++) {
+    if (step === MAX_FALLBACK_STEPS) {
+      throw new Error('Circular _fallback detected: ' + String(key));
     }
-    staticPath.add(key);
-    key = addScopes(set, allScopes, key, fallback, item, staticPath);
+    key = addScopes(set, allScopes, key, fallback, item);
   }
   return key;
 }
