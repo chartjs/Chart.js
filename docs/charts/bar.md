@@ -211,7 +211,7 @@ Percent (0-1) of the available width each category should be within the sample w
 
 If this value is a number, it is applied to the width of each bar, in pixels. When this is enforced, `barPercentage` and `categoryPercentage` are ignored.
 
-If set to `'flex'`, the base sample widths are calculated automatically based on the previous and following samples so that they take the full available widths without overlap. Then, bars are sized using `barPercentage` and `categoryPercentage`. There is no gap when the percentage options are 1. This mode generates bars with different widths when data are not evenly spaced. With [`grouped`](#general) set to `false`, each bar takes the whole sample width, so a bar whose neighbors are at different distances is not centered on its value.
+If set to `'flex'`, the base sample widths are calculated automatically based on the closest samples of the same dataset on both sides, whatever the order of the data, so that the bars of that dataset take the full available widths without overlap. Then, bars are sized using `barPercentage` and `categoryPercentage`. There is no gap when the percentage options are 1. This mode generates bars with different widths when data are not evenly spaced. With [`grouped`](#general) set to `false`, each bar takes the whole sample width, so a bar whose neighbors are at different distances is not centered on its value.
 
 If not set (default), the base sample widths are calculated using the smallest interval that prevents bar overlapping, and bars are sized using `barPercentage` and `categoryPercentage`. This mode always generates bars equally sized.
 

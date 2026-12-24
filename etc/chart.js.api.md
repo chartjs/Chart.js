@@ -554,6 +554,7 @@ interface BarRuler {
     min: number;
     // (undocumented)
     pixels: number[];
+    positions?: number[];
     // (undocumented)
     ratio: number;
     // (undocumented)

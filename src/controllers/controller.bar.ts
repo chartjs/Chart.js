@@ -1,6 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {
-  _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
+  _arrayUnique, _lookup, _lookupByKey, isArray, isFinite, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
@@ -58,6 +58,8 @@ export interface BarRuler {
   scale: BarScale;
   grouped: boolean;
   ratio: number;
+  /** With flex thickness, the distinct pixels in ascending order. */
+  positions?: number[];
 }
 
 interface BarTraitOptions {
@@ -206,26 +208,53 @@ function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTr
 }
 
 /**
+ * Returns the distinct finite pixels in ascending order.
+ * @private
+ */
+function getPositions(pixels: number[]): number[] {
+  // ascending data, the usual case, needs no copy
+  if (pixels.every((pixel, i) => isFinite(pixel) && (i === 0 || pixel > pixels[i - 1]))) {
+    return pixels;
+  }
+  return _arrayUnique(pixels.filter(isFinite)).sort((a, b) => a - b);
+}
+
+/**
+ * Returns the closest positions before and after `pixel`, or null where there is none.
+ * @private
+ */
+function getNeighbors(positions: number[], pixel: number): {prev: number | null; next: number | null} {
+  if (!isFinite(pixel)) {
+    return {prev: null, next: null};
+  }
+  const {lo, hi} = _lookup(positions, pixel);
+  const index = positions[lo] === pixel ? lo : hi;
+  return {
+    prev: index > 0 ? positions[index - 1] : null,
+    next: index < positions.length - 1 ? positions[index + 1] : null
+  };
+}
+
+/**
  * Computes an "optimal" category that globally arranges bars side by side (no gap when
- * percentage options are 1), based on the previous and following categories. This mode
- * generates bars with different widths when data are not evenly spaced.
+ * percentage options are 1), based on the closest categories on both sides, whatever the
+ * order of the data. This mode generates bars with different widths when data are not
+ * evenly spaced.
  * @private
  */
 function computeFlexCategoryTraits(index: number, ruler: BarRuler, options: BarTraitOptions, stackCount: number) {
-  const pixels = ruler.pixels;
-  const curr = pixels[index];
-  let prev = index > 0 ? pixels[index - 1] : null;
-  let next = index < pixels.length - 1 ? pixels[index + 1] : null;
+  const curr = ruler.pixels[index];
+  let {prev, next} = getNeighbors(ruler.positions, curr);
   const percent = options.categoryPercentage;
 
   if (prev === null) {
-    // first data: its size is double based on the next point or,
-    // if it's also the last data, we use the scale size.
+    // first position: its size is double based on the next one or,
+    // if it's also the last position, we use the scale size.
     prev = curr - (next === null ? ruler.end - ruler.start : next - curr);
   }
 
   if (next === null) {
-    // last data: its size is also double based on the previous point.
+    // last position: its size is also double based on the previous one.
     next = curr + curr - prev;
   }
 
@@ -678,7 +707,8 @@ export default class BarController extends DatasetController {
       scale: iScale,
       grouped: opts.grouped,
       // bar thickness ratio used for non-grouped bars
-      ratio: barThickness ? 1 : opts.categoryPercentage * opts.barPercentage
+      ratio: barThickness ? 1 : opts.categoryPercentage * opts.barPercentage,
+      positions: barThickness === 'flex' ? getPositions(pixels) : undefined
     };
   }
 
