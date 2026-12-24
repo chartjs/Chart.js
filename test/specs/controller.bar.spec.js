@@ -2086,6 +2086,26 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  it('should keep a lengthened bar inside the chart area on a vertical category value scale', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: ['lo', 'hi'], minBarLength: 10}]
+      },
+      options: {
+        scales: {
+          y: {type: 'category', labels: ['lo', 'mid', 'hi'], grid: {lineWidth: 0}}
+        }
+      }
+    });
+    const zero = chart.scales.y.getPixelForValue(0);
+    const bar = chart.getDatasetMeta(0).data[0];
+
+    expect(bar.base).toBeCloseTo(zero);
+    expect(bar.y).toBeCloseTo(zero + 10);
+  });
+
   it('should respect the data visibility settings', function() {
     var chart = window.acquireChart({
       type: 'bar',
