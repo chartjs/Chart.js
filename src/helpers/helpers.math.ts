@@ -153,7 +153,7 @@ export function distanceBetweenPoints(pt1: Point, pt2: Point) {
  * @private
  */
 export function _angleDiff(a: number, b: number) {
-  return (a - b + PITAU) % TAU - PI;
+  return _normalizeAngle(a - b + PI) - PI;
 }
 
 /**
