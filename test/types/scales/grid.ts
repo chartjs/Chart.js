@@ -23,3 +23,22 @@ const chart = new Chart('test', {
     }
   }
 });
+
+const dashedChart = new Chart('test', {
+  type: 'line',
+  data: { datasets: [] },
+  options: {
+    scales: {
+      x: {
+        grid: {
+          dash: (context) => context.index % 2 === 0 ? [6, 3] : [],
+          dashOffset: (context) => context.index
+        }
+      },
+      y: { grid: { dash: [4, 2], dashOffset: 2 } },
+      y2: { grid: { dash: [4, 2], dashOffset: [5, 6, 7, 8] } },
+      // @ts-expect-error grid.dash is not indexable: one dash pattern, not one per line
+      y1: { grid: { dash: [[4, 2], [2, 2]] } }
+    }
+  }
+});

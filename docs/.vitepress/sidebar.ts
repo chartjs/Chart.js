@@ -222,6 +222,7 @@ const guide = tree('', [
     'developers/updates',
   ]],
   ['Migration', [
+    'migration/v5-migration',
     'migration/v4-migration',
     'migration/v3-migration',
   ]],
