@@ -169,17 +169,23 @@ export function listenArrayEvents(array, listener) {
     return;
   }
 
+  const descriptors = Object.create(null);
   Object.defineProperty(array, '_chartjs', {
     configurable: true,
     enumerable: false,
     value: {
-      listeners: [listener]
+      listeners: [listener],
+      descriptors
     }
   });
 
   arrayEvents.forEach((key) => {
     const method = '_onData' + _capitalize(key);
     const base = array[key];
+    const descriptor = Object.getOwnPropertyDescriptor(array, key);
+    if (descriptor) {
+      descriptors[key] = descriptor;
+    }
 
     Object.defineProperty(array, key, {
       configurable: true,
@@ -222,7 +228,12 @@ export function unlistenArrayEvents(array, listener) {
   }
 
   arrayEvents.forEach((key) => {
-    delete array[key];
+    const descriptor = stub.descriptors && stub.descriptors[key];
+    if (descriptor) {
+      Object.defineProperty(array, key, descriptor);
+    } else {
+      delete array[key];
+    }
   });
 
   delete array._chartjs;

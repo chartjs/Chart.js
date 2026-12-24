@@ -1,6 +1,24 @@
 import {listenArrayEvents, unlistenArrayEvents} from '../../src/helpers/helpers.collection.js';
 
 describe('splice array notifications', function() {
+  it('restores an own splice method when the last listener detaches', function() {
+    const data = [1, 2, 3];
+    data.splice = vi.fn(Array.prototype.splice);
+    const original = Object.getOwnPropertyDescriptor(data, 'splice');
+    const first = {};
+    const second = {_onDataSplice: vi.fn()};
+    listenArrayEvents(data, first);
+    listenArrayEvents(data, second);
+
+    unlistenArrayEvents(data, first);
+    data.splice(0, 1);
+    expect(second._onDataSplice).toHaveBeenCalledWith(0, 1);
+
+    unlistenArrayEvents(data, second);
+    expect(Object.getOwnPropertyDescriptor(data, 'splice')).toEqual(original);
+    expect(Object.getOwnPropertyDescriptor(data, 'push')).toBeUndefined();
+  });
+
   it('keeps an argument-free splice a no-op', function() {
     const data = [1, 2, 3];
     const listener = {_onDataSplice: vi.fn()};
