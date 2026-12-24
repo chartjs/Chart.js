@@ -1860,6 +1860,37 @@ describe('Plugin.Tooltip', function() {
         {name: 'restore', args: []}
       ]));
     });
+
+    it.each([
+      {bodyAlign: 'center', boxPadding: 24},
+      {bodyAlign: 'center', boxPadding: 24, rtl: true},
+      {bodyAlign: 'center', boxPadding: 24, displayColors: false},
+      {bodyAlign: 'left', boxPadding: 24},
+      {bodyAlign: 'center'},
+      {bodyAlign: 'center', boxPadding: 24, padding: {left: 18, right: 2}},
+      {bodyAlign: 'center', boxPadding: 24, rtl: true, padding: {left: 18, right: 2}}
+    ])('should keep the outer padding opposite the color box with %j', function(options) {
+      const label = 'Revenue';
+      const {ctx, tooltip: tip} = window.acquireChart({
+        type: 'line',
+        data: {labels: [''], datasets: [{data: [1]}]},
+        options: {plugins: {tooltip: {...options, callbacks: {label: () => label}}}}
+      });
+
+      tip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      let margin;
+      const fillText = vi.spyOn(ctx, 'fillText').mockImplementation(function(text, x) {
+        expect(text).toBe(label);
+        expect(ctx.textAlign).toBe(options.bodyAlign);
+        const width = ctx.measureText(text).width;
+        const left = ctx.textAlign === 'center' ? x - width / 2 : x;
+        margin = options.rtl ? left - tip.x : tip.x + tip.width - (left + width);
+      });
+
+      tip.draw(ctx);
+      expect(fillText).toHaveBeenCalledTimes(1);
+      expect(margin).toBeCloseTo(options.padding ? options.padding.right : 6);
+    });
   });
 
   describe('active elements', function() {
