@@ -141,6 +141,67 @@ describe('Legend block tests', function() {
     });
   });
 
+  describe('right-to-left title', function() {
+    // The left and right edge of the drawn title, and of the items below it.
+    function getEdges(legendOptions, titleOptions) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: [], datasets: [{label: 'first', data: []}, {label: 'second', data: []}]},
+        options: {plugins: {legend: {
+          rtl: true,
+          ...legendOptions,
+          title: {display: true, text: 'Title', ...titleOptions}
+        }}}
+      });
+      const {ctx, legend} = chart;
+      let title;
+      vi.spyOn(ctx, 'fillText').mockImplementation((text, x) => {
+        const width = ctx.measureText(text).width;
+        const left = ctx.textAlign === 'center' ? x - width / 2 : ctx.textAlign === 'right' ? x - width : x;
+        title = {left, right: left + width};
+      });
+      legend.drawTitle();
+
+      const boxes = legend.legendHitBoxes;
+      const items = {
+        left: Math.min(...boxes.map(box => box.left)),
+        right: Math.max(...boxes.map(box => box.left + box.width))
+      };
+      return {title, items, legend};
+    }
+
+    for (const align of ['start', 'end']) {
+      it(`should be above the items with align: ${align}`, function() {
+        const {title, items} = getEdges({position: 'top', align}, {});
+
+        expect(title.left).toBeGreaterThan(items.left);
+        expect(title.right).toBeLessThan(items.right);
+      });
+    }
+
+    it('should stay inside a vertical legend', function() {
+      const start = getEdges({position: 'left'}, {position: 'start'});
+      expect(start.title.right).toBeCloseTo(start.legend.right, 3);
+
+      const end = getEdges({position: 'left'}, {position: 'end'});
+      expect(end.title.left).toBeCloseTo(end.legend.left, 3);
+    });
+
+    it('should keep the left and right padding on their sides', function() {
+      const padding = {left: 5, right: 20};
+
+      const start = getEdges({position: 'left'}, {position: 'start', padding});
+      expect(start.title.right).toBeCloseTo(start.legend.right - 20, 3);
+
+      const end = getEdges({position: 'left'}, {position: 'end', padding});
+      expect(end.title.left).toBeCloseTo(end.legend.left + 5, 3);
+
+      const center = getEdges({position: 'left'}, {position: 'center', padding});
+      const middle = (center.legend.left + center.legend.right) / 2;
+      expect((center.title.left + center.title.right) / 2).toBeCloseTo(middle + (5 - 20) / 2, 3);
+    });
+  });
+
   describe('title padding', function() {
     function titleX(position, legendPosition) {
       const chart = window.acquireChart({

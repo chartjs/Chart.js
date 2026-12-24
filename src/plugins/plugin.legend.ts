@@ -647,8 +647,10 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     }
 
     // Now that we know the left edge of the inner legend box, compute the correct
-    // X coordinate from the title alignment, accounting for horizontal padding
-    const x = _alignStartEnd(position, left + titlePadding.left, left + maxWidth - titlePadding.right);
+    // X coordinate from the title alignment, accounting for horizontal padding.
+    // Right-to-left mirrors it, like the items, so swap the paddings to keep their sides.
+    const [startPadding, endPadding] = opts.rtl ? [titlePadding.right, titlePadding.left] : [titlePadding.left, titlePadding.right];
+    const x = rtlHelper.x(_alignStartEnd(position, left + startPadding, left + maxWidth - endPadding));
 
     // Canvas setup
     ctx.textAlign = rtlHelper.textAlign(_toLeftRightCenter(position));
