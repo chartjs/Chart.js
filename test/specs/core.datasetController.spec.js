@@ -1257,6 +1257,88 @@ describe('Chart.DatasetController', function() {
     expect(draw).not.toHaveBeenCalled();
   });
 
+  describe('options changed before an update', function() {
+    const rows = [{x: 'a', cost: 1, sales: 10}, {x: 'b', cost: 2, sales: 20}, {x: 'c', cost: 3, sales: 30}];
+    const parsedValues = (chart) => chart.getDatasetMeta(0)._parsed.map(({y}) => y);
+
+    it('should parse the data with the new parsing keys of the dataset', function() {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [{data: rows, parsing: {yAxisKey: 'cost'}}]
+        }
+      });
+      expect(parsedValues(chart)).toEqual([1, 2, 3]);
+
+      chart.data.datasets[0].parsing = {yAxisKey: 'sales'};
+      chart.update();
+
+      expect(parsedValues(chart)).toEqual([10, 20, 30]);
+      expect(chart.scales.y.max).toBe(30);
+    });
+
+    it('should parse the data with the new parsing keys of the chart', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: rows}]
+        },
+        options: {
+          parsing: {yAxisKey: 'cost'}
+        }
+      });
+      expect(parsedValues(chart)).toEqual([1, 2, 3]);
+
+      chart.options.parsing = {yAxisKey: 'sales'};
+      chart.update();
+
+      expect(parsedValues(chart)).toEqual([10, 20, 30]);
+      expect(chart.scales.y.max).toBe(30);
+    });
+
+    it('should read new data as is when parsing is turned off', function() {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [{data: rows, parsing: {yAxisKey: 'cost'}}]
+        }
+      });
+
+      chart.data.datasets[0].parsing = false;
+      chart.data.datasets[0].data = [{x: 0, y: 7}, {x: 1, y: 8}];
+      chart.update();
+
+      expect(parsedValues(chart)).toEqual([7, 8]);
+    });
+
+    it.each(['line', 'scatter'])('should make room for larger points in a %s chart', function(type) {
+      const config = (options) => ({
+        type,
+        data: {
+          datasets: [{data: [{x: 1, y: 1}, {x: 2, y: 3}, {x: 3, y: 2}], ...options}]
+        },
+        options: {
+          scales: {
+            x: {type: 'linear', display: false},
+            y: {display: false}
+          },
+          plugins: {
+            legend: false
+          }
+        }
+      });
+      const chart = acquireChart(config({radius: 3}));
+      const expected = acquireChart(config({radius: 30}));
+      const {left, top, right, bottom} = expected.chartArea;
+      expect(right).toBeLessThan(chart.chartArea.right);
+
+      chart.data.datasets[0].radius = 30;
+      chart.update();
+
+      expect(chart.chartArea).toEqual(expect.objectContaining({left, top, right, bottom}));
+    });
+  });
+
   describe('resolveDataElementOptions', function() {
     it('should cache options when possible', function() {
       const chart = acquireChart({
