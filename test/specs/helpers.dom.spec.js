@@ -391,6 +391,37 @@ describe('DOM helpers tests', function() {
       expect(Math.abs(pos3.y - Math.round((event.clientY - rect3.y - 10) / 360 * 400))).toBeLessThanOrEqual(1);
     });
 
+    it('should account for a CSS scale in the clientX/Y fallback', function() {
+      for (const style of ['', 'padding: 10px; border: 5px solid black']) {
+        const chart = window.acquireChart({}, {
+          canvas: {
+            height: 200,
+            width: 200,
+            style
+          }
+        });
+        const {canvas} = chart;
+        const unscaled = canvas.getBoundingClientRect();
+        const expected = helpers.getRelativePosition({
+          clientX: unscaled.left + 50,
+          clientY: unscaled.top + 100
+        }, chart);
+
+        for (const [scaleX, scaleY] of [[0.5, 0.5], [1.5, 1.5], [2, 0.5]]) {
+          canvas.parentNode.style.transform = `scale(${scaleX}, ${scaleY})`;
+          const rect = canvas.getBoundingClientRect();
+          const touch = {
+            clientX: rect.left + 50 * scaleX,
+            clientY: rect.top + 100 * scaleY
+          };
+          const pos = helpers.getRelativePosition({touches: [touch]}, chart);
+
+          expect(Math.abs(pos.x - expected.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(pos.y - expected.y)).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+
     it ('should get the correct relative position for a node in a ShadowRoot', function() {
       const event = {
         offsetX: 50,
