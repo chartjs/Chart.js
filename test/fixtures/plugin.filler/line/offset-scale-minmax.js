@@ -26,7 +26,7 @@ module.exports = {
         x: {
           display: false,
           offset: true,
-          min: 'a',
+          min: 'b',
           max: 'd'
         },
         y: {

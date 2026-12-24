@@ -1,4 +1,4 @@
-import type {ChartMeta, PointElement} from '../types/index.js';
+import type {CartesianScaleOptions, ChartMeta, PointElement} from '../types/index.js';
 
 import {_limitValue} from './helpers.math.js';
 import {_lookupByKey} from './helpers.collection.js';
@@ -99,6 +99,11 @@ export function _getStartAndCountOfVisiblePoints(meta: ChartMeta<'line' | 'scatt
     const spanGaps = meta.dataset ? meta.dataset.options ? meta.dataset.options.spanGaps : null : null;
     const axis = iScale.axis;
     const {min, max, minDefined, maxDefined} = iScale.getUserBounds();
+    // With `offset`, points beyond min and max can still be inside the chart area.
+    const inOffset = (index: number) => {
+      const decimal = iScale.getDecimalForPixel(iScale.getPixelForValue(_parsed[index][axis], index));
+      return (iScale.options as CartesianScaleOptions).offset && decimal >= 0 && decimal <= 1;
+    };
 
     if (minDefined) {
       start = Math.min(
@@ -106,6 +111,9 @@ export function _getStartAndCountOfVisiblePoints(meta: ChartMeta<'line' | 'scatt
         _lookupByKey(_parsed, axis, min).lo,
         // @ts-expect-error Need to fix types on _lookupByKey
         animationsDisabled ? pointCount : _lookupByKey(points, axis, iScale.getPixelForValue(min)).lo);
+      while (start > 0 && inOffset(start)) {
+        start--;
+      }
       if (spanGaps) {
         const distanceToDefinedLo = (_parsed
           .slice(0, start + 1)
@@ -122,6 +130,9 @@ export function _getStartAndCountOfVisiblePoints(meta: ChartMeta<'line' | 'scatt
         _lookupByKey(_parsed, iScale.axis, max, true).hi + 1,
         // @ts-expect-error Need to fix types on _lookupByKey
         animationsDisabled ? 0 : _lookupByKey(points, axis, iScale.getPixelForValue(max), true).hi + 1);
+      while (end < pointCount && inOffset(end - 1)) {
+        end++;
+      }
       if (spanGaps) {
         const distanceToDefinedHi = (_parsed
           .slice(end - 1)

@@ -1156,6 +1156,96 @@ describe('Chart.controllers.line', function() {
     expect(controller._drawCount).toBe(4);
   }, 500);
 
+  it.each([
+    {name: 'a category scale', scale: {min: 'c', max: 'f'}, first: 1, last: 6},
+    {name: 'a reversed scale', scale: {min: 'c', max: 'f', reverse: true}, first: 1, last: 6},
+    {name: 'a single label', scale: {min: 'c', max: 'c'}, first: 1, last: 3},
+    {name: 'only min', scale: {min: 'c'}, first: 1, last: 7},
+    {name: 'only max', scale: {max: 'f'}, first: 0, last: 6}
+  ])('should draw the line to the edges of the chart area with offset: true and $name', ({scale, first, last}) => {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        datasets: [{data: [3, 8, 2, 9, 4, 7, 1, 6]}]
+      },
+      options: {
+        scales: {
+          x: {offset: true, ...scale}
+        }
+      }
+    });
+    const {_drawStart, _drawCount} = chart.getDatasetMeta(0).controller;
+
+    expect(_drawStart).toBe(first);
+    expect(_drawStart + _drawCount - 1).toBe(last);
+  });
+
+  it.each([
+    {name: 'the dataset', dataset: {spanGaps: true}, options: {}},
+    {name: 'elements.line', dataset: {}, options: {elements: {line: {spanGaps: true}}}}
+  ])('should draw the same points on the first render as after an update with spanGaps from $name', ({dataset, options}) => {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        datasets: [{data: [3, null, 2, 9, 4, 7, 1, 6], ...dataset}]
+      },
+      options: {
+        ...options,
+        scales: {
+          x: {min: 'c', max: 'f'}
+        }
+      }
+    });
+    const {controller} = chart.getDatasetMeta(0);
+    const first = [controller._drawStart, controller._drawCount];
+
+    chart.update();
+
+    expect(first).toEqual([controller._drawStart, controller._drawCount]);
+    expect(first).toEqual([0, 6]);
+  });
+
+  it('should span a null just past max on the first render with offset: true', () => {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        datasets: [{data: [3, 8, 2, 9, 4, 7, null, 6], spanGaps: true}]
+      },
+      options: {
+        scales: {
+          x: {offset: true, min: 'c', max: 'f'}
+        }
+      }
+    });
+    const {_drawStart, _drawCount} = chart.getDatasetMeta(0).controller;
+
+    expect(_drawStart + _drawCount - 1).toBe(7);
+  });
+
+  it('should draw every point inside the chart area with offset: true and min and max', () => {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{data: Array.from({length: 81}, (_, i) => ({x: i / 10, y: i % 7}))}]
+      },
+      options: {
+        scales: {
+          x: {type: 'linear', offset: true, min: 2, max: 6, ticks: {stepSize: 1}}
+        }
+      }
+    });
+    const {left, right} = chart.chartArea;
+    const {_drawStart, _drawCount} = chart.getDatasetMeta(0).controller;
+    const pixels = chart.data.datasets[0].data.map(({x}) => chart.scales.x.getPixelForValue(x));
+
+    // One point past each edge, so that the line reaches it.
+    expect(_drawStart).toBe(pixels.findIndex((x) => x >= left) - 1);
+    expect(_drawStart + _drawCount - 1).toBe(pixels.findIndex((x) => x > right));
+  });
+
   it('should not override tooltip title and label callbacks', async() => {
     const chart = window.acquireChart({
       type: 'line',
