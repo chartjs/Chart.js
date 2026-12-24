@@ -325,7 +325,12 @@ function borderProps(properties: BarProperties) {
   return {start, end, reverse, top, bottom};
 }
 
-function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number) {
+function isSingleBarInStack(stack: BarStack, index: number, isAtStackBase: boolean) {
+  return isAtStackBase && ((stack._top === index && stack._bottom === null)
+    || (stack._bottom === index && stack._top === null));
+}
+
+function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number, isAtStackBase: boolean) {
   let edge: string | boolean = options.borderSkipped;
   const res: {[edge: string]: boolean} = {};
 
@@ -343,6 +348,10 @@ function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, st
 
   if (edge === 'middle' && stack) {
     properties.enableBorderRadius = true;
+    if (isSingleBarInStack(stack, index, isAtStackBase)) {
+      properties.borderSkipped = res;
+      return;
+    }
     if ((stack._top || 0) === index) {
       edge = top;
     } else if ((stack._bottom || 0) === index) {
@@ -515,7 +524,7 @@ export default class BarController extends DatasetController {
 
     for (let i = start; i < start + count; i++) {
       const parsed: BarParsed = this.getParsed(i);
-      const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
+      const vpixels: {base: number; head: number; size?: number; isAtStackBase?: boolean} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
       const stack = (parsed._stacks || {})[vScale.axis];
 
@@ -533,7 +542,7 @@ export default class BarController extends DatasetController {
         properties.options = sharedOptions || this.resolveDataElementOptions(i, bars[i].active ? 'active' : mode);
       }
       const options = properties.options || bars[i].options;
-      setBorderSkipped(properties, options, stack, index);
+      setBorderSkipped(properties, options, stack, index, !!vpixels.isAtStackBase);
       setInflateAmount(properties, options, ruler.ratio);
       this.updateElement(bars[i], i, properties, mode);
     }
@@ -706,7 +715,7 @@ export default class BarController extends DatasetController {
 	 * Note: pixel values are not clamped to the scale area.
 	 * @internal
 	 */
-  _calculateBarValuePixels(index: number): {size: number; base: number; head: number} {
+  _calculateBarValuePixels(index: number): {size: number; base: number; head: number; isAtStackBase: boolean} {
     const {_cachedMeta: {vScale, _stacked, index: datasetIndex}, options: {minBarLength}} = this;
     const baseValue = this._resolveBase(index);
     const actualBase = baseValue || 0;
@@ -772,7 +781,8 @@ export default class BarController extends DatasetController {
     return {
       size,
       base,
-      head
+      head,
+      isAtStackBase: start === 0
     };
   }
 
