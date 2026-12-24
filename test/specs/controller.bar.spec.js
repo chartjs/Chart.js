@@ -1144,6 +1144,8 @@ describe('Chart.controllers.bar', function() {
         labels: ['label1', 'label2']
       },
       options: {
+        // Hidden datasets are only kept updated for the show/hide animations.
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false
@@ -2111,6 +2113,8 @@ describe('Chart.controllers.bar', function() {
         labels: ['A', 'B', 'C', 'D']
       },
       options: {
+        // This is the animation path: hidden datasets are not updated without it.
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false

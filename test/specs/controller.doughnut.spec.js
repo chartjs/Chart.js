@@ -301,6 +301,9 @@ describe('Chart.controllers.doughnut', function() {
         labels: ['label0', 'label1']
       },
       options: {
+        // The radiuses of the hidden dataset are only computed with animations on,
+        // where they are the starting point of its show animation.
+        animation: {duration: 0},
         plugins: {
           legend: false,
           title: false

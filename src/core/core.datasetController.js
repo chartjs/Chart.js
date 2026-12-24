@@ -738,7 +738,12 @@ export default class DatasetController {
     if (mode === 'none' && animator.has(this.chart)) {
       meta.data.forEach(cancelAnimations);
     }
-    this.update(mode || 'default');
+    // A hidden dataset is not drawn, so updating its elements is wasted work
+    // when there is no animation to run: skipping it keeps charts with many
+    // hidden datasets responsive (#12179).
+    if (!this.chart._animationsDisabled || this.chart.isDatasetVisible(this.index)) {
+      this.update(mode || 'default');
+    }
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
 
