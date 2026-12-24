@@ -15,6 +15,50 @@ describe('Core.scale', function() {
     });
   });
 
+  it.each([false, true])('can give titles on opposite sides the same reading direction (reverse: %s)', function(reverse) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+      options: {
+        scales: {
+          y: {
+            position: 'left',
+            reverse,
+            title: {display: true, direction: 'clockwise', align: 'start', text: ['Left', 'axis']}
+          },
+          right: {
+            axis: 'y',
+            position: 'right',
+            reverse,
+            title: {display: true, direction: 'clockwise', align: 'start', text: 'Right'}
+          }
+        }
+      }
+    });
+    const rotations = [];
+    const textAlignments = [];
+    const ctx = chart.ctx;
+    const rotate = ctx.rotate;
+    const fillText = ctx.fillText;
+    try {
+      ctx.rotate = function(angle) {
+        rotations.push(angle);
+        rotate.call(this, angle);
+      };
+      ctx.fillText = function(text, ...args) {
+        textAlignments.push(this.textAlign);
+        fillText.call(this, text, ...args);
+      };
+      chart.scales.y.drawTitle();
+      chart.scales.right.drawTitle();
+    } finally {
+      ctx.rotate = rotate;
+      ctx.fillText = fillText;
+    }
+    expect(rotations).toEqual([Math.PI / 2, Math.PI / 2]);
+    expect(textAlignments).toEqual(['right', 'right', 'right']);
+  });
+
   describe('displaying xAxis ticks with autoSkip=true', function() {
     function getChart(data) {
       return window.acquireChart({

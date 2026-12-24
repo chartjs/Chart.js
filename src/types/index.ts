@@ -3337,6 +3337,8 @@ export interface CartesianScaleOptions extends CoreScaleOptions {
     display: boolean;
     /** Alignment of the axis title. */
     align: Align;
+    /** Direction of a vertical axis title. Defaults to automatic direction based on the axis position. */
+    direction?: 'auto' | 'clockwise' | 'counterclockwise';
     /** The text for the title, e.g. "# of People" or "Response Choices". */
     text: string | string[];
     /** Color of the axis label. */
