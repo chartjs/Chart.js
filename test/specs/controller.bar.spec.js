@@ -391,6 +391,62 @@ describe('Chart.controllers.bar', function() {
     expect(meta.controller._getStackCount()).toBe(4);
   });
 
+  [undefined, false].forEach(function(parsing) {
+    describe('when the bars are no longer stacked and parsing is ' + parsing, function() {
+      function createChart(stack, stacked) {
+        return acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [1, 2, 3].map(value => ({
+              data: parsing === false ? [{x: 0, y: value}, {x: 1, y: value}] : [value, value],
+              borderRadius: 10,
+              stack
+            }))
+          },
+          options: {
+            parsing,
+            scales: {x: {stacked}, y: {stacked}}
+          }
+        });
+      }
+
+      function roundedBars(chart) {
+        return chart.data.datasets.map((_, i) => chart.getDatasetMeta(i).data.map(bar => bar.enableBorderRadius));
+      }
+
+      const onlyTop = [[false, false], [false, false], [true, true]];
+      const all = [[true, true], [true, true], [true, true]];
+
+      it('should round all the bars after the stacked option is turned off', function() {
+        const chart = createChart(undefined, true);
+        expect(roundedBars(chart)).toEqual(onlyTop);
+
+        chart.options.scales.x.stacked = false;
+        chart.options.scales.y.stacked = false;
+        chart.update();
+        expect(roundedBars(chart)).toEqual(all);
+
+        chart.update();
+        expect(roundedBars(chart)).toEqual(all);
+
+        chart.options.scales.x.stacked = true;
+        chart.options.scales.y.stacked = true;
+        chart.update();
+        expect(roundedBars(chart)).toEqual(onlyTop);
+      });
+
+      it('should round all the bars after the stack is removed from the datasets', function() {
+        const chart = createChart('s', undefined);
+        expect(roundedBars(chart)).toEqual(onlyTop);
+
+        chart.data.datasets.forEach(dataset => delete dataset.stack);
+        chart.update();
+        expect(roundedBars(chart)).toEqual(all);
+      });
+    });
+  });
+
   it('should correctly count the number of stacks when a group is not specified and the scale is stacked', function() {
     var chart = window.acquireChart({
       type: 'bar',
