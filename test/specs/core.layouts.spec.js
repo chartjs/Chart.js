@@ -329,6 +329,62 @@ describe('Chart.layouts', function() {
       expect(chart.chartArea.top).toBeCloseToPixel(8);
     });
 
+    it('should apply the {x, y} shorthand like left/right/top/bottom', function() {
+      function getChartArea(padding) {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            datasets: [{data: [10, 5, 0, 25]}],
+            labels: ['tick1', 'tick2', 'tick3', 'tick4']
+          },
+          options: {
+            scales: {
+              x: {type: 'category', display: false},
+              y: {type: 'linear', display: false}
+            },
+            plugins: {legend: false, title: false},
+            layout: {padding}
+          }
+        }, {
+          canvas: {height: 150, width: 250}
+        });
+        return Object.assign({}, chart.chartArea);
+      }
+
+      const area = getChartArea({x: 5, y: 8});
+      expect(area.left).toBeCloseToPixel(5);
+      expect(area.right).toBeCloseToPixel(245);
+      expect(area.top).toBeCloseToPixel(8);
+      expect(area.bottom).toBeCloseToPixel(142);
+      expect(area).toEqual(getChartArea({left: 5, right: 5, top: 8, bottom: 8}));
+    });
+
+    it('should apply a side set on the default padding', function() {
+      try {
+        Chart.defaults.layout.padding.top = 7;
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            datasets: [{data: [10, 5, 0, 25]}],
+            labels: ['tick1', 'tick2', 'tick3', 'tick4']
+          },
+          options: {
+            scales: {
+              x: {type: 'category', display: false},
+              y: {type: 'linear', display: false}
+            },
+            plugins: {legend: false, title: false}
+          }
+        }, {
+          canvas: {height: 150, width: 250}
+        });
+        expect(chart.chartArea.top).toBeCloseToPixel(7);
+        expect(chart.chartArea.left).toBeCloseToPixel(0);
+      } finally {
+        delete Chart.defaults.layout.padding.top;
+      }
+    });
+
     it('should default to 0 padding if no dimensions specified', function() {
       var chart = window.acquireChart({
         type: 'bar',

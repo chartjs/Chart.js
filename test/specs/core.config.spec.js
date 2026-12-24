@@ -881,13 +881,13 @@ describe('Chart.Config', function() {
       expect(derived.y.ticks).not.toBe(chart.config.options.scales.y.ticks);
 
       chart.options.scales.y.grid.color = 'red';
-      chart.options.scales.y.title.padding.top = 20;
+      chart.options.scales.y.title.padding.y = 20;
       chart.options.scales.x.grid.offset = false;
       chart.options.scales.y.ticks.callback = () => '';
 
       expect(chart.config.options.scales.y.grid.color).toBe('red');
       expect(Chart.defaults.scale.grid.color).toBe(defaultColor);
-      expect(Chart.defaults.scale.title.padding.top).toBe(4);
+      expect(Chart.defaults.scale.title.padding.y).toBe(4);
       expect(Chart.overrides.bar.scales._index_.grid.offset).toBe(true);
       expect(derived.x.grid.offset).toBe(true);
       expect(linearTicks.callback).toBe(callback);
