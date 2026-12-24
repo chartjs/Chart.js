@@ -1254,7 +1254,7 @@ class Chart {
   /**
    * Returns a test of whether an active item may stay active: its dataset is visible, and
    * its data item still exists and is not hidden. The dataset is checked once for each run of its items.
-   * @returns {(item: {datasetIndex: number, index: number}) => boolean}
+   * @returns {(item: import('../types/index.js').ActiveElement) => boolean}
    * @private
    */
   _activeFilter() {
@@ -1264,8 +1264,8 @@ class Chart {
         datasetIndex = item.datasetIndex;
         controller = this.isDatasetVisible(datasetIndex) && this.getDatasetMeta(datasetIndex).controller;
       }
-      // An index past the data has no element left: its data item was removed.
-      return !!controller && !!controller._cachedMeta.data[item.index] && controller._isDataVisible(item.index);
+      // A shift or splice can leave the index in range but put a different element there.
+      return !!controller && controller._cachedMeta.data[item.index] === item.element && controller._isDataVisible(item.index);
     };
   }
 
