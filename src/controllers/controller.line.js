@@ -1,7 +1,21 @@
 import DatasetController from '../core/core.datasetController.js';
 import {isNullOrUndef} from '../helpers/index.js';
+import {_lookupByKey} from '../helpers/helpers.collection.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
+
+function canInterpolate(controller) {
+  const {iScale, vScale} = controller._cachedMeta;
+  if (!controller.options.showLine || vScale.type !== 'linear' || (iScale.type !== 'linear' && iScale.type !== 'time')) {
+    return false;
+  }
+
+  // Avoid evaluating scriptable styles before the chart area is available.
+  const {config} = controller.chart;
+  const scopes = config.getOptionScopes(controller.getDataset(), config.datasetElementScopeKeys('line', 'line'));
+  const {stepped, tension, cubicInterpolationMode} = config.createResolver(scopes, undefined, ['line', '']);
+  return !stepped && !tension && cubicInterpolationMode === 'default';
+}
 
 export default class LineController extends DatasetController {
 
@@ -36,6 +50,48 @@ export default class LineController extends DatasetController {
     this.enableOptionSharing = true;
     this.supportsDecimation = true;
     super.initialize();
+  }
+
+  getMinMax(scale, canStack) {
+    const range = super.getMinMax(scale, canStack);
+    const {iScale, vScale, _parsed, _sorted, _stacked} = this._cachedMeta;
+    if (scale !== vScale || !_sorted || _stacked || _parsed.length < 2) {
+      return range;
+    }
+
+    const {min, max, minDefined, maxDefined} = iScale.getUserBounds();
+    if ((!minDefined && !maxDefined) || !canInterpolate(this)) {
+      return range;
+    }
+
+    // Before layout there are no point pixels yet. Interpolate straight segments
+    // in data space so an offscreen endpoint cannot stretch the value scale.
+    const {spanGaps} = this.options;
+    const axis = iScale.axis;
+    function includeEdge(bound) {
+      const {lo, hi} = _lookupByKey(_parsed, axis, bound);
+      const a = _parsed[lo];
+      const b = _parsed[hi];
+      const gap = b[axis] - a[axis];
+      if (!(a[axis] < bound && bound < b[axis]) || (isNumber(spanGaps) && gap > spanGaps)) {
+        return;
+      }
+      const start = a[vScale.axis];
+      const end = b[vScale.axis];
+      if (Number.isFinite(start) && Number.isFinite(end)) {
+        const value = start + (end - start) * ((bound - a[axis]) / gap);
+        range.min = Math.min(range.min, value);
+        range.max = Math.max(range.max, value);
+      }
+    }
+
+    if (minDefined) {
+      includeEdge(min);
+    }
+    if (maxDefined) {
+      includeEdge(max);
+    }
+    return range;
   }
 
   update(mode) {
