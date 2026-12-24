@@ -571,7 +571,7 @@ export default class DatasetController {
 
     for (i = 0, ilen = count; i < ilen; ++i) {
       index = i + start;
-      item = data[index];
+      item = data[index] || [];
       parsed[i] = {
         x: xScale.parse(item[0], index),
         y: yScale.parse(item[1], index)
@@ -599,7 +599,7 @@ export default class DatasetController {
 
     for (i = 0, ilen = count; i < ilen; ++i) {
       index = i + start;
-      item = data[index];
+      item = data[index] || {};
       parsed[i] = {
         x: xScale.parse(resolveObjectKey(item, xAxisKey), index),
         y: yScale.parse(resolveObjectKey(item, yAxisKey), index)
