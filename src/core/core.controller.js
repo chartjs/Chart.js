@@ -989,7 +989,16 @@ class Chart {
       this.setDatasetVisibility(datasetIndex, visible);
       // Animate visible state, so hide animation can be seen. This could be handled better if update / updateDataset returned a Promise.
       anims.update(meta, {visible});
-      this.update((ctx) => ctx.datasetIndex === datasetIndex ? mode : undefined);
+      this.update(({datasetIndex: index}) => {
+        if (index === datasetIndex) {
+          return mode;
+        }
+        // Another dataset may still be fading out. The default mode would
+        // animate its colours back to their original values.
+        const other = this.getDatasetMeta(index);
+        const animation = other.$animations && other.$animations.visible;
+        return !other.visible && animation && animation.active() ? 'hide' : undefined;
+      });
     }
   }
 

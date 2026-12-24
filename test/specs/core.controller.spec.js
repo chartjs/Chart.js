@@ -2772,6 +2772,39 @@ describe('Chart', function() {
       expect(meta.hidden).toBe(true);
     });
 
+    // https://github.com/chartjs/Chart.js/issues/11705
+    it.each(['hide', 'show'])('should keep fading a dataset out when calling %s on another', function(method) {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [1, 2], borderColor: 'red'},
+            {data: [2, 1], borderColor: 'green', hidden: method === 'show'},
+            {data: [2, 2], borderColor: 'blue'}
+          ]
+        },
+        options: {animation: {duration: 1000, easing: 'linear'}}
+      });
+      chart.stop();
+
+      chart.hide(0);
+      chart[method](1);
+      Chart.animator._update(Date.now() + 500);
+
+      const alpha = index => Chart.helpers.color(chart.getDatasetMeta(index).dataset.options.borderColor).rgb.a;
+      expect(chart.getDatasetMeta(0).visible).toBeTruthy();
+      expect(alpha(0)).toBeGreaterThan(0);
+      expect(alpha(0)).toBeLessThan(1);
+      expect(alpha(1)).toBeGreaterThan(0);
+      expect(alpha(1)).toBeLessThan(1);
+      expect(alpha(2)).toBe(1);
+
+      Chart.animator._update(Date.now() + 1000);
+      expect(chart.getDatasetMeta(0).visible).toBe(false);
+      expect(chart.getDatasetMeta(1).visible).toBe(method === 'show');
+    });
+
     it('should toggle data visibility by index', function() {
       var chart = acquireChart({
         type: 'pie',
