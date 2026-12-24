@@ -231,6 +231,19 @@ function clearStacks(meta, items) {
   }
 }
 
+/**
+ * Clears the stacks and detaches them from the parsed items. With `parsing: false` the
+ * items are the user's data, so they would keep their stacks after the dataset is unstacked.
+ */
+function removeStacks(meta) {
+  clearStacks(meta);
+  for (const parsed of meta._parsed) {
+    if (parsed) {
+      delete parsed._stacks;
+    }
+  }
+}
+
 function clearItemStack(stacks, axis, datasetIndex) {
   if (!stacks || stacks[axis] === undefined || stacks[axis][datasetIndex] === undefined) {
     return;
@@ -435,20 +448,22 @@ export default class DatasetController {
   buildOrUpdateElements(resetNewElements) {
     const meta = this._cachedMeta;
     const dataset = this.getDataset();
-    let stackChanged = false;
 
     this._dataCheck();
+
+    // detect change in stack option
+    const stackChanged = meta.stack !== dataset.stack;
+    if (stackChanged) {
+      // remove values from old stack
+      clearStacks(meta);
+      meta.stack = dataset.stack;
+    }
 
     // make sure cached _stacked status is current
     const oldStacked = meta._stacked;
     meta._stacked = isStacked(meta.vScale, meta);
-
-    // detect change in stack option
-    if (meta.stack !== dataset.stack) {
-      stackChanged = true;
-      // remove values from old stack
-      clearStacks(meta);
-      meta.stack = dataset.stack;
+    if (oldStacked && !meta._stacked) {
+      removeStacks(meta);
     }
 
     // Re-sync meta data in case the user replaced the data array or if we missed
@@ -456,9 +471,8 @@ export default class DatasetController {
     this._resyncElements(resetNewElements);
 
     // if stack changed, update stack values for the whole dataset
-    if (stackChanged || oldStacked !== meta._stacked) {
+    if (meta._stacked && (stackChanged || oldStacked !== meta._stacked)) {
       updateStacks(this, meta._parsed);
-      meta._stacked = isStacked(meta.vScale, meta);
     }
   }
 
