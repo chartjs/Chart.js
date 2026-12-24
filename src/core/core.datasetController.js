@@ -1169,14 +1169,16 @@ export default class DatasetController {
   }
 
   _onDataPush() {
+    // Use the array that was changed: until the next update, `this.index` can point
+    // to another dataset or to none, when datasets were added, removed or moved.
     const count = arguments.length;
-    this._sync(['_insertElements', this.getDataset().data.length - count, count]);
+    this._sync(['_insertElements', this._data.length - count, count]);
   }
 
   _onDataPop() {
     // The listener runs after the pop, so the length is the index of the removed item.
     // The elements may not be synced yet, when earlier changes are still queued.
-    this._sync(['_removeElements', this.getDataset().data.length, 1]);
+    this._sync(['_removeElements', this._data.length, 1]);
   }
 
   _onDataShift() {
