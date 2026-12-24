@@ -31,6 +31,15 @@ const EVENT_TYPES = {
 };
 
 const isNullOrEmpty = value => value === null || value === '';
+
+// Even writing the current dimension resets the canvas and can invalidate layout
+// just before the controller measures the container.
+function setRenderSize(canvas, dimension, size) {
+  if (size !== undefined && canvas[dimension] !== size) {
+    canvas[dimension] = size;
+  }
+}
+
 /**
  * Initializes the canvas style and render size without modifying the canvas display size,
  * since responsiveness is handled by the controller.resize() method. The config is used
@@ -67,24 +76,15 @@ function initCanvas(canvas, aspectRatio) {
   style.boxSizing = style.boxSizing || 'border-box';
 
   if (isNullOrEmpty(renderWidth)) {
-    const displayWidth = readUsedSize(canvas, 'width');
-    if (displayWidth !== undefined) {
-      canvas.width = displayWidth;
-    }
+    setRenderSize(canvas, 'width', readUsedSize(canvas, 'width'));
   }
 
   if (isNullOrEmpty(renderHeight)) {
-    if (canvas.style.height === '') {
-      // If no explicit render height and style height, let's apply the aspect ratio,
-      // which one can be specified by the user but also by charts as default option
-      // (i.e. options.aspectRatio). If not specified, use canvas aspect ratio of 2.
-      canvas.height = canvas.width / (aspectRatio || 2);
-    } else {
-      const displayHeight = readUsedSize(canvas, 'height');
-      if (displayHeight !== undefined) {
-        canvas.height = displayHeight;
-      }
-    }
+    // With no explicit height, use the configured aspect ratio or the canvas default.
+    const height = style.height === ''
+      ? canvas.width / (aspectRatio || 2)
+      : readUsedSize(canvas, 'height');
+    setRenderSize(canvas, 'height', height);
   }
 
   return canvas;
