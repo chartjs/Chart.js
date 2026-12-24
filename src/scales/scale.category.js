@@ -19,6 +19,62 @@ function findLabel(labels, raw, fromEnd) {
   return i;
 }
 
+// Building an index costs about as much as this many scans, so the first lookups scan.
+const SCANS_BEFORE_INDEX = 16;
+
+/**
+ * Finds labels like `indexOf` and `lastIndexOf` do, without scanning all labels every time.
+ */
+class LabelIndex {
+  constructor() {
+    this._scans = 0;
+    this._labels = undefined;
+  }
+
+  _reset(labels) {
+    this._labels = labels;
+    this._size = 0;
+    this._first = new Map();
+    // Only the labels that are there more than once.
+    this._last = new Map();
+  }
+
+  /**
+   * Whether `first` and `last` can be used for `raw`. If so, brings the index up to date.
+   */
+  prepare(labels, raw) {
+    // A Map finds NaN, `indexOf` does not. Multi-line labels are compared by their lines.
+    if (Number.isNaN(raw) || isArray(raw) || this._scans++ < SCANS_BEFORE_INDEX) {
+      return false;
+    }
+    if (labels !== this._labels || labels.length < this._size || this._isStale(raw)) {
+      this._reset(labels);
+    }
+    for (let i = this._size; i < labels.length; i++) {
+      (this._first.has(labels[i]) ? this._last : this._first).set(labels[i], i);
+    }
+    this._size = labels.length;
+    return true;
+  }
+
+  // The labels are not private: user code can change them through getLabels().
+  _isStale(raw) {
+    const first = this.first(raw);
+    return first !== -1 && (this._labels[first] !== raw || this._labels[this.last(raw)] !== raw);
+  }
+
+  first(raw) {
+    return valueOrDefault(this._first.get(raw), -1);
+  }
+
+  last(raw) {
+    return valueOrDefault(this._last.get(raw), this.first(raw));
+  }
+}
+
+// The index of each scale whose datasets are being parsed.
+const labelIndexes = new WeakMap();
+
 const addIfLabel = (labels, raw, index) => {
   if (typeof raw === 'string' || isArray(raw)) {
     index = labels.push(raw) - 1;
@@ -28,12 +84,13 @@ const addIfLabel = (labels, raw, index) => {
   return index;
 };
 
-function findOrAddLabel(labels, raw, index) {
-  const first = findLabel(labels, raw);
+function findOrAddLabel(labels, raw, index, labelIndex) {
+  const indexed = labelIndex && labelIndex.prepare(labels, raw);
+  const first = indexed ? labelIndex.first(raw) : findLabel(labels, raw);
   if (first === -1) {
     return addIfLabel(labels, raw, index);
   }
-  const last = findLabel(labels, raw, true);
+  const last = indexed ? labelIndex.last(raw) : findLabel(labels, raw, true);
   return first !== last ? index : first;
 }
 
@@ -79,6 +136,7 @@ export default class CategoryScale extends Scale {
     // Parsing the bounds in init() may have taken a copy before the data labels are known and
     // before the beforeUpdate hook. Drop it; beforeLayout() parses the bounds again.
     this._labels = undefined;
+    labelIndexes.set(this, new LabelIndex());
   }
 
   getLabels() {
@@ -88,6 +146,7 @@ export default class CategoryScale extends Scale {
   beforeLayout() {
     super.beforeLayout();
     // Dataset parsing has now finished adding the inferred labels.
+    labelIndexes.delete(this);
     const options = this.options;
     this._userMin = this.parse(options.min);
     this._userMax = this.parse(options.max);
@@ -100,8 +159,9 @@ export default class CategoryScale extends Scale {
       return null;
     }
     const labels = this.getLabels();
+    // An overridden getLabels() can return a new array every time: do not index that.
     index = isFinite(index) && sameLabel(labels[index], raw) ? index
-      : findOrAddLabel(labels, raw, valueOrDefault(index, raw));
+      : findOrAddLabel(labels, raw, valueOrDefault(index, raw), labels === this._labels && labelIndexes.get(this));
     return validIndex(index, labels.length - 1);
   }
 

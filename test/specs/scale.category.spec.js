@@ -1250,6 +1250,97 @@ describe('Category scale tests', function() {
     });
   });
 
+  describe('many labels', function() {
+    function range(count, fn) {
+      return Array.from({length: count}, (_, i) => fn(i));
+    }
+
+    function createChart(labels, xs, plugin) {
+      return window.acquireChart({
+        type: 'line',
+        data: {
+          labels,
+          datasets: xs.map((values) => ({data: values.map((x) => ({x, y: 1}))}))
+        },
+        options: {
+          scales: {
+            x: {type: 'category'}
+          }
+        },
+        plugins: plugin ? [plugin] : []
+      });
+    }
+
+    function parsedX(chart, datasetIndex = 0) {
+      return chart.getDatasetMeta(datasetIndex)._parsed.map((item) => item.x);
+    }
+
+    it('should not scan all labels for every value', function() {
+      const names = range(500, (i) => 'label' + i);
+      let scans = 0;
+      const chart = createChart(undefined, [names, names.slice().reverse()], {
+        beforeElementsUpdate({scales: {x}}) {
+          const labels = x.getLabels();
+          ['indexOf', 'lastIndexOf'].forEach((method) => {
+            labels[method] = function(value) {
+              scans++;
+              return Array.prototype[method].call(this, value);
+            };
+          });
+        }
+      });
+
+      expect(chart.scales.x.getLabels().slice()).toEqual(names);
+      expect(parsedX(chart, 1)).toEqual(range(500, (i) => 499 - i));
+      expect(scans).toBeLessThan(100);
+
+      scans = 0;
+      chart.update();
+
+      expect(parsedX(chart, 1)).toEqual(range(500, (i) => 499 - i));
+      expect(scans).toBeLessThan(100);
+    });
+
+    it('should match labels by strict equality', function() {
+      const date = new Date(2020, 0, 1);
+      const names = range(40, (i) => 'label' + i);
+      const labels = names.concat([7, '7', NaN, date, 'twice', 'twice', null, ['a', 'b']]);
+      const chart = createChart(labels, [
+        names.slice().reverse().concat(['7', 7, NaN, date, new Date(2020, 0, 1), 'twice', null, ['a', 'b'], 'new', 'new'])
+      ]);
+
+      expect(parsedX(chart)).toEqual(range(40, (i) => 39 - i).concat([
+        41, 40, null, 43,
+        // another date is not that label: the index is used
+        44,
+        // a repeated label does not tell which one: the index is used
+        45,
+        null, 47, 48, 48
+      ]));
+      expect(chart.scales.x.getLabels()).toEqual(labels.concat(['new']));
+    });
+
+    it('should see labels changed through getLabels()', function() {
+      const names = range(40, (i) => 'label' + i);
+      const scale = createChart(names, [names.slice().reverse()]).scales.x;
+
+      const labels = scale.getLabels();
+      labels[3] = 'replaced';
+      expect(scale.parse('replaced')).toBe(3);
+
+      // while datasets are parsed
+      scale.init(scale.options);
+      names.slice().reverse().forEach((name, i) => scale.parse(name, i));
+      scale.getLabels().push('pushed');
+      expect(scale.parse('pushed', 0)).toBe(40);
+      scale.getLabels().reverse();
+      expect(scale.parse('label0', 0)).toBe(40);
+      scale.getLabels().length = 10;
+      expect(scale.parse('label0', 0)).toBe(10);
+      expect(scale.getLabels().length).toBe(11);
+    });
+  });
+
   // With `offset`, the ticks cover all but half a category at each end. The
   // labels that fit over them are never fewer than over the whole axis.
   it('should keep the same labels with offset when it skips labels', function() {
