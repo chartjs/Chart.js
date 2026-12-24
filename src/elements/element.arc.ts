@@ -1,6 +1,6 @@
 import Element from '../core/core.element.js';
 import {_angleBetween, getAngleFromPoint, TAU, HALF_PI, valueOrDefault} from '../helpers/index.js';
-import {PI, _normalizeAngle, _isBetween, _limitValue} from '../helpers/helpers.math.js';
+import {PI, _normalizeAngle, _isBetween, _limitValue, distanceBetweenPoints} from '../helpers/helpers.math.js';
 import {_readValueToProps} from '../helpers/helpers.options.js';
 import type {ArcOptions, Point} from '../types/index.js';
 
@@ -455,11 +455,14 @@ export default class ArcElement extends Element<ArcProps, ArcOptions> {
     const _circumference = valueOrDefault(circumference, endAngle - startAngle);
     const nonZeroBetween = _angleBetween(angle, startAngle, endAngle) && startAngle !== endAngle;
     const betweenAngles = _circumference >= TAU || nonZeroBetween;
-    const offset = getArcOffset(startAngle, endAngle, circumference, this.options);
-    const offsetCenter = {x: point.x + offset.x, y: point.y + offset.y};
-    const offsetDistance = getAngleFromPoint(offsetCenter, {x: chartX, y: chartY}).distance;
-    // Only the outer edge follows the offset: an arc that moves away from the pointer on hover has to stay hovered.
-    const outerOffset = Math.max(0, offset.radius + distance - offsetDistance);
+    let outerOffset = 0;
+    if (this.options.offset) {
+      const offset = getArcOffset(startAngle, endAngle, circumference, this.options);
+      const offsetCenter = {x: point.x + offset.x, y: point.y + offset.y};
+      const offsetDistance = distanceBetweenPoints(offsetCenter, {x: chartX, y: chartY});
+      // Only the outer edge follows the offset: an arc that moves away from the pointer on hover has to stay hovered.
+      outerOffset = Math.max(0, offset.radius + distance - offsetDistance);
+    }
     const withinRadius = _isBetween(distance, innerRadius + rAdjust, outerRadius + rAdjust + outerOffset);
 
     return (betweenAngles && withinRadius);
