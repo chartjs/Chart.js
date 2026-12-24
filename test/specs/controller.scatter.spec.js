@@ -250,4 +250,49 @@ describe('Chart.controllers.scatter', function() {
       expect(labelOf(1, data, {x: {type: 'category'}})).toBe('');
     });
   });
+
+  describe('visible points with offset: true, min, max and spanGaps', function() {
+    function createChart(showLine) {
+      return window.acquireChart({
+        type: 'scatter',
+        data: {
+          datasets: [{
+            data: [3, 8, 2, 9, 4, 7, null, 6].map((y, x) => ({x, y})),
+            showLine,
+            spanGaps: true
+          }]
+        },
+        options: {
+          scales: {
+            x: {offset: true, min: 2, max: 5, ticks: {stepSize: 1}}
+          }
+        }
+      });
+    }
+
+    function visibleRange(chart) {
+      const {_drawStart, _drawCount} = chart.getDatasetMeta(0).controller;
+      return [_drawStart, _drawStart + _drawCount - 1];
+    }
+
+    it('should span a null just past max on the first render with showLine: true', function() {
+      const chart = createChart(true);
+      const first = visibleRange(chart);
+
+      chart.update();
+
+      expect(first).toEqual(visibleRange(chart));
+      expect(first).toEqual([1, 7]);
+    });
+
+    it('should ignore spanGaps with showLine: false', function() {
+      const chart = createChart(false);
+      const first = visibleRange(chart);
+
+      chart.update();
+
+      expect(first).toEqual(visibleRange(chart));
+      expect(first).toEqual([1, 6]);
+    });
+  });
 });

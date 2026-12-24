@@ -68,15 +68,6 @@ export default class ScatterController extends DatasetController {
     const {data: points = []} = meta;
     // @ts-ignore
     const animationsDisabled = this.chart._animationsDisabled;
-    let {start, count} = _getStartAndCountOfVisiblePoints(meta, points, animationsDisabled);
-
-    this._drawStart = start;
-    this._drawCount = count;
-
-    if (_scaleRangesChanged(meta)) {
-      start = 0;
-      count = points.length;
-    }
 
     if (this.options.showLine) {
 
@@ -102,6 +93,17 @@ export default class ScatterController extends DatasetController {
       // https://github.com/chartjs/Chart.js/issues/11333
       delete meta.dataset;
       this.datasetElementType = false;
+    }
+
+    // The visible range depends on the `spanGaps` option of the line updated above
+    let {start, count} = _getStartAndCountOfVisiblePoints(meta, points, animationsDisabled);
+
+    this._drawStart = start;
+    this._drawCount = count;
+
+    if (_scaleRangesChanged(meta)) {
+      start = 0;
+      count = points.length;
     }
 
     // Update Points
