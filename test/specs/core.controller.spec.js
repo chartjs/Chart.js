@@ -134,6 +134,82 @@ describe('Chart', function() {
       delete overrides.line.hover;
     });
 
+    it('should retain inherited hover options when assigned to another chart', function() {
+      const source = acquireChart({type: 'bar', options: {interaction: {mode: 'index'}}});
+      const destination = acquireChart({type: 'bar'});
+
+      expect(source.options.hover.mode).toBe('index');
+      expect(destination.options.hover.mode).toBe('nearest');
+      destination.options.hover = source.options.hover;
+      destination.update();
+      expect(destination.options.hover.mode).toBe('index');
+    });
+
+    it('should restore a saved options block after replacing it', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const saved = chart.options.plugins.title;
+
+      chart.options.plugins.title = {display: true, text: 'B'};
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('B');
+
+      chart.options.plugins.title = saved;
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('A');
+    });
+
+    it('should keep the raw options block when assigning it to itself', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const raw = chart.config.options.plugins.title;
+      const resolved = chart.options.plugins.title;
+
+      chart.options.plugins.title = resolved;
+
+      expect(chart.config.options.plugins.title).toBe(raw);
+      expect(chart.options.plugins.title.position).toBe('top');
+    });
+
+    it('should reapply the same saved options after updates', function() {
+      const chart = acquireChart({type: 'line', data: {labels: ['a', 'b'], datasets: [{data: [4, 5]}]}});
+      const saved = chart.options;
+
+      expect(() => {
+        for (let i = 0; i < 3; i++) {
+          Object.assign(chart.options, saved);
+          chart.update();
+        }
+      }).not.toThrow();
+    });
+
+    it('should allow assigning a saved font to a replaced title block', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const font = chart.options.plugins.title.font;
+      chart.options.plugins.title = {display: true, text: 'B'};
+
+      expect(() => {
+        chart.options.plugins.title.font = font;
+      }).not.toThrow();
+    });
+
+    it('should allow assigning a replaced block to itself', function() {
+      const chart = acquireChart({type: 'line', options: {plugins: {title: {display: true, text: 'A'}}}});
+      chart.options.plugins.title = {display: true, text: 'B'};
+      const title = chart.options.plugins.title;
+
+      chart.options.plugins.title = title;
+
+      expect(chart.options.plugins.title.text).toBe('B');
+    });
+
     it('should override default options', function() {
       var callback = function() {};
       var defaults = Chart.defaults;
