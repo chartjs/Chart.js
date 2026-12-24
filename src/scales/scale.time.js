@@ -690,7 +690,11 @@ export default class TimeScale extends Scale {
 
     const labels = this.getLabels();
     for (i = 0, ilen = labels.length; i < ilen; ++i) {
-      timestamps.push(parse(this, labels[i]));
+      const timestamp = parse(this, labels[i]);
+      // A label without a valid time would otherwise count as 1970
+      if (isFinite(timestamp)) {
+        timestamps.push(timestamp);
+      }
     }
 
     return (this._cache.labels = this._normalized ? timestamps : this.normalize(timestamps));
