@@ -2034,6 +2034,80 @@ describe('Chart', function() {
     });
   });
 
+  // https://github.com/chartjs/Chart.js/issues/11550
+  // https://github.com/chartjs/Chart.js/issues/11555
+  describe('initial animation in a container that is hidden at first', function() {
+    function createHidden(type) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 5, 2]}]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {duration: 1000},
+          plugins: {legend: false}
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'display: none; width: 300px; height: 200px; position: relative'
+        }
+      });
+
+      expect(chart.width).toBe(0);
+      return chart;
+    }
+
+    // Resolves after the update with the new size, before the next animation frame
+    function show(chart) {
+      return new Promise((resolve) => {
+        const update = chart.update;
+        chart.update = function(mode) {
+          update.call(this, mode);
+          resolve();
+        };
+        chart.canvas.parentNode.style.display = 'block';
+      });
+    }
+
+    it('should start the bars from the base', async function() {
+      const chart = createHidden('bar');
+      chart.stop();
+      await show(chart);
+
+      const bar = chart.getDatasetMeta(0).data[1];
+      expect(bar.y).toBeCloseToPixel(chart.scales.y.getBasePixel());
+      expect(bar.x).toBeCloseToPixel(chart.scales.x.getPixelForValue(1));
+      expect(bar.width).toBeCloseToPixel(bar.getProps(['width'], true).width);
+    });
+
+    it('should not scale the arcs of a pie', async function() {
+      const chart = createHidden('pie');
+      chart.stop();
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
+      expect(arc.x).toBeCloseToPixel(150);
+      expect(arc.y).toBeCloseToPixel(100);
+      expect(arc.circumference).toBe(0);
+    });
+
+    it('should start over when shown while the hidden chart still animates', async function() {
+      const chart = createHidden('doughnut');
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.circumference).toBe(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
+    });
+  });
+
   describe('controller.reset', function() {
     it('should reset the chart elements', function() {
       var chart = acquireChart({
