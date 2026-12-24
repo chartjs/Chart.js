@@ -241,6 +241,33 @@ describe('Arc element tests', function() {
     });
   }
 
+  it('should follow the offset of an arc without circumference, as in polarArea', function() {
+    const options = {offset: 40, spacing: 0, borderWidth: 0, borderRadius: 0, circular: true};
+    const arc = new Chart.elements.ArcElement({x: 200, y: 200, startAngle: 0, endAngle: Math.PI / 2, innerRadius: 0, outerRadius: 100, options});
+    const inRange = (radius) => arc.inRange(200 + Math.SQRT1_2 * radius, 200 + Math.SQRT1_2 * radius);
+
+    // Drawn 10px along the bisector, with a radius of 110.
+    expect(inRange(119.5)).toBe(true);
+    expect(inRange(120.5)).toBe(false);
+  });
+
+  it('should use the final position of an offset arc when asked to', function() {
+    const options = {offset: 40, spacing: 0, borderWidth: 0};
+    const arc = new Chart.elements.ArcElement({x: 100, y: 100, startAngle: 0, endAngle: Math.PI / 2, circumference: Math.PI / 2, innerRadius: 50, outerRadius: 100, options});
+    const to = (value) => ({active: () => true, _to: value});
+    arc.$animations = {
+      x: to(200),
+      y: to(200),
+      startAngle: to(Math.PI),
+      endAngle: to(Math.PI * 2),
+      circumference: to(Math.PI)
+    };
+
+    // The final arc is the upper half around (200, 200).
+    expect(arc.inRange(200, 80.5, true)).toBe(true);
+    expect(arc.inRange(200, 79.5, true)).toBe(false);
+  });
+
   it('should not draw when radius < 0', function() {
     var ctx = window.createMockContext();
 
