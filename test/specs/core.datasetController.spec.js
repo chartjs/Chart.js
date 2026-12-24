@@ -1082,6 +1082,60 @@ describe('Chart.DatasetController', function() {
     });
   });
 
+  describe('when the points of a stacked dataset move to other index values', function() {
+    function createChart(data) {
+      return acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}, {data: [1, 1, 1]}]
+        },
+        options: {
+          scales: {y: {stacked: true}}
+        }
+      });
+    }
+
+    function stackedValues(chart) {
+      const {controller, vScale, _parsed} = chart.getDatasetMeta(1);
+      return _parsed.map(parsed => controller.applyStack(vScale, parsed));
+    }
+
+    it('should not stack on the value of a shifted point', function() {
+      const chart = createChart([10, 20, 30]);
+      expect(stackedValues(chart)).toEqual([11, 21, 31]);
+
+      chart.data.datasets[0].data.shift();
+      chart.update();
+      expect(stackedValues(chart)).toEqual([21, 31, 1]);
+    });
+
+    it('should not stack on the value of a spliced point', function() {
+      const chart = createChart([10, 20, 30]);
+
+      chart.data.datasets[0].data.splice(0, 2);
+      chart.update();
+      expect(stackedValues(chart)).toEqual([31, 1, 1]);
+    });
+
+    it('should not stack on the old position of a point moved in place', function() {
+      const chart = createChart([{x: 'a', y: 10}, {x: 'b', y: 20}]);
+      expect(stackedValues(chart)).toEqual([11, 21, 1]);
+
+      chart.data.datasets[0].data[1].x = 'c';
+      chart.update();
+      expect(stackedValues(chart)).toEqual([11, 1, 21]);
+    });
+
+    it('should keep the values when points are unshifted', function() {
+      const chart = createChart([10, 20]);
+
+      chart.data.datasets[0].data.unshift(5);
+      chart.update();
+      expect(stackedValues(chart)).toEqual([6, 11, 21]);
+    });
+  });
+
   it('should re-synchronize stacks when data is removed', function() {
     var chart = acquireChart({
       type: 'bar',
