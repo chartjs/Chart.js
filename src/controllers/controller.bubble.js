@@ -50,26 +50,14 @@ export default class BubbleController extends DatasetController {
   }
 
   /**
-	 * Parse array of primitive values
-	 * @protected
-	 */
-  parsePrimitiveData(meta, data, start, count) {
-    const parsed = super.parsePrimitiveData(meta, data, start, count);
-    for (let i = 0; i < parsed.length; i++) {
-      parsed[i]._custom = this.resolveDataElementOptions(i + start).radius;
-    }
-    return parsed;
-  }
-
-  /**
 	 * Parse array of arrays
 	 * @protected
 	 */
   parseArrayData(meta, data, start, count) {
     const parsed = super.parseArrayData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
-      const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item[2], this.resolveDataElementOptions(i + start).radius);
+      const radius = data[start + i][2];
+      parsed[i]._custom = radius === null ? 0 : radius;
     }
     return parsed;
   }
@@ -82,7 +70,8 @@ export default class BubbleController extends DatasetController {
     const parsed = super.parseObjectData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
       const item = data[start + i];
-      parsed[i]._custom = valueOrDefault(item && item.r && +item.r, this.resolveDataElementOptions(i + start).radius);
+      const radius = item && item.r;
+      parsed[i]._custom = typeof radius === 'undefined' ? undefined : +radius;
     }
     return parsed;
   }
@@ -110,7 +99,7 @@ export default class BubbleController extends DatasetController {
     const parsed = this.getParsed(index);
     const x = xScale.getLabelForValue(parsed.x);
     const y = yScale.getLabelForValue(parsed.y);
-    const r = parsed._custom;
+    const r = this.resolveDataElementOptions(index).radius;
 
     return {
       label: labels[index] || categoryLabel(meta, parsed),
@@ -160,6 +149,7 @@ export default class BubbleController extends DatasetController {
 	 */
   resolveDataElementOptions(index, mode) {
     const parsed = this.getParsed(index);
+    const custom = parsed ? parsed._custom : undefined;
     let values = super.resolveDataElementOptions(index, mode);
 
     // In case values were cached (and thus frozen), we need to clone the values
@@ -167,12 +157,12 @@ export default class BubbleController extends DatasetController {
       values = Object.assign({}, values, {$shared: false});
     }
 
-    // Custom radius resolution
-    const radius = values.radius;
-    if (mode !== 'active') {
-      values.radius = 0;
+    if (mode === 'active') {
+      const radius = typeof custom === 'undefined' ? this.resolveDataElementOptions(index).radius : custom;
+      values.radius += radius;
+    } else {
+      values.radius = valueOrDefault(custom, values.radius);
     }
-    values.radius += valueOrDefault(parsed && parsed._custom, radius);
 
     return values;
   }
