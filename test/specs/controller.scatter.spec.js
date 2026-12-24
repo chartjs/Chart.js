@@ -141,6 +141,25 @@ describe('Chart.controllers.scatter', function() {
     expect(meta.dataset instanceof Chart.elements.LineElement).toBe(true);
   });
 
+  it('should add and remove the line element when showLine changes', function() {
+    var chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{
+          data: [{x: 10, y: 15}, {x: 12, y: 10}]
+        }]
+      }
+    });
+
+    chart.data.datasets[0].showLine = true;
+    chart.update();
+    expect(chart.getDatasetMeta(0).dataset instanceof Chart.elements.LineElement).toBe(true);
+
+    chart.data.datasets[0].showLine = false;
+    chart.update();
+    expect(chart.getDatasetMeta(0).dataset).toBeUndefined();
+  });
+
   it('should not override tooltip title and label callbacks', async() => {
     const chart = window.acquireChart({
       type: 'scatter',

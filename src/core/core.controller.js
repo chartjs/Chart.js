@@ -451,6 +451,8 @@ class Chart {
       if (meta.controller) {
         meta.controller.updateIndex(i);
         meta.controller.linkScales();
+        // Parsing and the layout read the dataset options, before `_updateDatasets` resolves them with the new scales
+        meta.controller.configure();
       } else {
         const ControllerClass = registry.getController(type);
         const {datasetElementType, dataElementType} = defaults.datasets[type];
