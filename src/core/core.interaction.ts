@@ -34,6 +34,16 @@ function getAreaCenter(element: InteractionElement, area: ChartArea, useFinalPos
 /** The data elements, read by the lookup helpers through their axis keys. */
 type LookupTable = Record<string, number>[];
 
+/** Steps from `start` to the closest defined value in the direction of `step`, 0 when there is none. */
+function distanceToDefined(parsed: Record<string, unknown>[], axis: string, start: number, step: 1 | -1): number {
+  for (let i = start; i >= 0 && i < parsed.length; i += step) {
+    if (!isNullOrUndef(parsed[i][axis])) {
+      return Math.abs(i - start);
+    }
+  }
+  return 0;
+}
+
 /**
  * Helper function to do binary search when possible
  * @param metaset - the dataset meta
@@ -55,18 +65,9 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
         const {vScale} = controller._cachedMeta;
         const {_parsed} = metaset as {_parsed: Record<string, unknown>[]};
 
-        const distanceToDefinedLo = (_parsed
-          .slice(0, result.lo + 1)
-          .reverse()
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.lo -= Math.max(0, distanceToDefinedLo);
-
-        const distanceToDefinedHi = (_parsed
-          .slice(result.hi)
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.hi += Math.max(0, distanceToDefinedHi);
+        // With `parsing: false`, `_parsed` is the user's array and can be shorter than `data` until the next update
+        result.lo -= distanceToDefined(_parsed, vScale.axis, Math.min(result.lo, _parsed.length - 1), -1);
+        result.hi += distanceToDefined(_parsed, vScale.axis, result.hi, 1);
       }
       return result;
     } else if ((controller as {_sharedOptions?: unknown})._sharedOptions) {

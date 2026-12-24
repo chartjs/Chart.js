@@ -1321,3 +1321,58 @@ describe('Core.Interaction', function() {
     });
   });
 });
+
+describe('Core.Interaction lookup over gaps with spanGaps', function() {
+  function createChart(data) {
+    return window.acquireChart({
+      type: 'line',
+      data: {
+        labels: data.map((_, i) => i),
+        datasets: [{data, spanGaps: true}]
+      }
+    });
+  }
+
+  function getIndices(chart, mode, pointIndex) {
+    const {x, y} = chart.getDatasetMeta(0).data[pointIndex];
+    const evt = {type: 'click', chart, native: true, x, y};
+    return Chart.Interaction.modes[mode](chart, evt, {axis: 'x', intersect: false}).map(item => item.index);
+  }
+
+  it('should only read the parsed values around the position', function() {
+    const data = Array.from({length: 1000}, (_, i) => i % 10);
+    data.fill(null, 498, 503);
+    const chart = createChart(data);
+    const meta = chart.getDatasetMeta(0);
+    let reads = 0;
+    meta._parsed = new Proxy(meta._parsed, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && (/^\d+$/).test(key)) {
+          reads++;
+        }
+        return Reflect.get(target, key, receiver);
+      }
+    });
+
+    expect(getIndices(chart, 'nearest', 499)).toEqual([497]);
+    expect(getIndices(chart, 'nearest', 501)).toEqual([503]);
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThan(50);
+  });
+
+  it('should find the points on both sides of a gap at the same distance', function() {
+    expect(getIndices(createChart([1, 1, null, null, null, 1, 1]), 'nearest', 3)).toEqual([1, 5]);
+  });
+
+  it('should find the last point before a gap that reaches the end of the data', function() {
+    expect(getIndices(createChart([1, 2, null, null, null, null]), 'index', 4)).toEqual([1]);
+  });
+
+  it('should find the first point after a gap that starts at the beginning of the data', function() {
+    expect(getIndices(createChart([null, null, null, null, 1, 2]), 'index', 1)).toEqual([4]);
+  });
+
+  it('should find nothing when all values are null', function() {
+    expect(getIndices(createChart([null, null, null, null]), 'index', 1)).toEqual([]);
+  });
+});
