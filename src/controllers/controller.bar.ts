@@ -1,6 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {
-  _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
+  _arrayUnique, _limitValue, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
@@ -491,6 +491,10 @@ export default class BarController extends DatasetController {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
   }
 
+  protected override _isDataVisibleForValueScale(index: number): boolean {
+    return this._isDataVisible(index);
+  }
+
   override initialize(): void {
     this.enableOptionSharing = true;
 
@@ -736,16 +740,20 @@ export default class BarController extends DatasetController {
     const startValue = !isNullOrUndef(baseValue) && !floating ? baseValue : start;
     let base = vScale.getPixelForValue(startValue);
 
-    if (this.chart.getDataVisibility(index)) {
+    const visible = this._isDataVisible(index);
+    if (visible) {
       head = vScale.getPixelForValue(start + length);
     } else {
-      // When not visible, no height
+      // When not visible, collapse at the nearest end of the scale.
+      const startPixel = vScale.getPixelForDecimal(0);
+      const endPixel = vScale.getPixelForDecimal(1);
+      base = _limitValue(base, Math.min(startPixel, endPixel), Math.max(startPixel, endPixel));
       head = base;
     }
 
     size = head - base;
 
-    if (Math.abs(size) < minBarLength) {
+    if (visible && Math.abs(size) < minBarLength) {
       size = barSign(size, vScale, actualBase) * minBarLength;
       if (value === actualBase) {
         base -= size / 2;

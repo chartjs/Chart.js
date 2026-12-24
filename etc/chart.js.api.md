@@ -372,6 +372,8 @@ class BarController_2 extends DatasetController_2 {
     initialize(): void;
     protected _isDataVisible(index: number): boolean;
     // (undocumented)
+    protected _isDataVisibleForValueScale(index: number): boolean;
+    // (undocumented)
     static overrides: any;
     protected parseArrayData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
     protected parseObjectData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
@@ -1816,6 +1818,7 @@ class DatasetController_2 {
     // (undocumented)
     initialize(): void;
     protected _isDataVisible(index: number): boolean;
+    protected _isDataVisibleForValueScale(index: number): boolean;
     // (undocumented)
     linkScales(): void;
     // (undocumented)

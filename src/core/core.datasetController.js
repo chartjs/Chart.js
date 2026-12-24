@@ -151,7 +151,7 @@ function getLastIndexInStack(stack, metas, positive) {
   return null;
 }
 
-function updateStacks(controller, parsed) {
+function updateStacks(controller, parsed, start = 0) {
   if (!parsed.length) {
     return;
   }
@@ -168,7 +168,8 @@ function updateStacks(controller, parsed) {
 
   for (let i = 0; i < ilen; ++i) {
     const item = parsed[i];
-    const {[iAxis]: index, [vAxis]: value} = item;
+    const index = item[iAxis];
+    const value = controller._isDataVisibleForValueScale(start + i) ? item[vAxis] : null;
     const itemStacks = item._stacks || (item._stacks = {});
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
@@ -519,7 +520,7 @@ export default class DatasetController {
     }
 
     if (_stacked) {
-      updateStacks(this, parsed);
+      updateStacks(this, parsed, this._parsing === false ? 0 : start);
     }
   }
 
@@ -652,12 +653,23 @@ export default class DatasetController {
   }
 
   /**
+   * Whether the item contributes to value scale bounds and stack totals.
+   * @param {number} index - data index
+   * @returns {boolean}
+   * @protected
+   */
+  _isDataVisibleForValueScale(index) { // eslint-disable-line no-unused-vars
+    return true;
+  }
+
+  /**
 	 * @protected
 	 */
   getMinMax(scale, canStack) {
     const meta = this._cachedMeta;
     const _parsed = meta._parsed;
     const sorted = meta._sorted && scale === meta.iScale;
+    const valueScale = scale === meta.vScale;
     const ilen = _parsed.length;
     const otherScale = this._getOtherScale(scale);
     const stack = createStack(canStack, meta, this.chart);
@@ -665,11 +677,12 @@ export default class DatasetController {
     const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
     let i, parsed;
 
-    function _skip() {
+    const _skip = () => {
       parsed = _parsed[i];
       const otherValue = parsed[otherScale.axis];
-      return !isFinite(parsed[scale.axis]) || otherMin > otherValue || otherMax < otherValue;
-    }
+      return !isFinite(parsed[scale.axis]) || otherMin > otherValue || otherMax < otherValue
+        || (valueScale && !this._isDataVisibleForValueScale(i));
+    };
 
     for (i = 0; i < ilen; ++i) {
       if (_skip()) {
