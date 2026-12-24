@@ -1,5 +1,7 @@
 # Loop
 
+Move the pointer across the chart to see the active points pulse. The `loop` callback returns `context.active`, so each point repeats its radius animation only while it is active.
+
 ```js chart-editor
 // <block:actions:2>
 const actions = [
@@ -123,19 +125,8 @@ module.exports = {
   config: config,
 };
 ```
+
 ## Docs
-* [Animations](../../configuration/animations.md)
-  * [animation](../../configuration/animations.md#animation)
-    * `duration`
-    * `easing`
-    * **`loop`**
-  * [Default animations (`radius`)](../../configuration/animations.md#default-animations)
-* [Data structures (`labels`)](../../general/data-structures.md)
-* [Elements](../../configuration/elements.md)
-  * [Point Configuration](../../configuration/elements.md#point-configuration)
-    * `hoverRadius`
-    * `hoverBackgroundColor`
-* [Line](../../charts/line.md)
-* [Options](../../general/options.md)
-  * [Scriptable Options](../../general/options.md#scriptable-options)
-* [Tooltip (`enabled`)](../../configuration/tooltip.md)
+
+* [Animation options (`loop`)](../../configuration/animations.md#animation)
+* [Data context (`active`)](../../general/options.md#data)
