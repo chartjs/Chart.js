@@ -657,7 +657,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     ctx.fillStyle = titleOpts.color;
     ctx.font = titleFont.string;
 
+    overrideTextDirection(ctx, opts.textDirection);
     renderText(ctx, titleOpts.text, x, y, titleFont);
+    restoreTextDirection(ctx);
   }
 
   /**
