@@ -3198,6 +3198,33 @@ describe('Chart', function() {
       });
     }
 
+    it('moves hover to the new point under a stationary pointer after a shift', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 1, 1], pointRadius: () => 0, pointHoverRadius: 8}]
+        },
+        options: {
+          interaction: {mode: 'nearest', intersect: false}
+        }
+      });
+      const points = chart.getDatasetMeta(0).data;
+      await triggerMouseEvent(chart, 'mousemove', points[2]);
+      expect(points[2].options.radius).toBe(8);
+
+      chart.data.labels.shift();
+      chart.data.labels.push('d');
+      const data = chart.data.datasets[0].data;
+      data.shift();
+      data.push(1);
+      chart.update();
+
+      expect(points.map(point => point.options.radius)).toEqual([0, 0, 8]);
+      expect(points.map(point => point.active)).toEqual([false, false, true]);
+      expect(chart.getActiveElements()[0].element).toBe(points[2]);
+    });
+
     it('should not leave the hover options on a hovered point of a hidden dataset', async function() {
       const chart = acquirePointChart();
       const point = chart.getDatasetMeta(0).data[1];
