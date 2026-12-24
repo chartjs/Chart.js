@@ -139,6 +139,56 @@ describe('Test tick generators', function() {
       }
     });
 
+    it('should keep compact notation labels distinct', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['Q1', 'Q2', 'Q3'],
+          datasets: [{label: 'Revenue', data: [1000000, 1200000, 1500000]}]
+        },
+        options: {
+          animation: false,
+          responsive: false,
+          plugins: {legend: {display: false}},
+          scales: {
+            y: {
+              min: 1000000,
+              max: 1500000,
+              ticks: {
+                stepSize: 100000,
+                format: {notation: 'compact'}
+              }
+            }
+          }
+        }
+      });
+
+      expect(chart.scales.y.ticks.map(t => t.value))
+        .toEqual([1000000, 1100000, 1200000, 1300000, 1400000, 1500000]);
+      expect(getLabels(chart.scales.y))
+        .toEqual(['1M', '1.1M', '1.2M', '1.3M', '1.4M', '1.5M']);
+    });
+
+    it('should choose compact fraction digits from the compact unit', function() {
+      function labels(values, locale, format) {
+        const scale = {chart: {options: {locale}}, options: {ticks: {format}}};
+        const ticks = values.map(value => ({value}));
+        return values.map((value, index) => Chart.Ticks.formatters.numeric.call(scale, value, index, ticks));
+      }
+
+      const values = [1000000, 1050000, 1100000, 1150000, 1200000, 1250000, 1300000, 1350000, 1400000, 1450000, 1500000];
+      expect(labels(values, 'en-US', {notation: 'compact'})).toEqual([
+        '1M', '1.05M', '1.1M', '1.15M', '1.2M', '1.25M',
+        '1.3M', '1.35M', '1.4M', '1.45M', '1.5M'
+      ]);
+
+      expect(labels([1000000, 1005000, 1010000], 'zh-CN', {notation: 'compact'}))
+        .toEqual(['100万', '100.5万', '101万']);
+
+      expect(labels([1000000, 1100000, 1200000], 'en-US', {notation: 'compact', minimumFractionDigits: 2}))
+        .toEqual(['1.00M', '1.10M', '1.20M']);
+    });
+
     it('should not fail on empty or 1 item array', function() {
       const scale = {chart: {options: {locale: 'en'}}, options: {ticks: {format: {}}}};
       expect(Chart.Ticks.formatters.numeric.apply(scale, [1, 0, []])).toEqual('1');

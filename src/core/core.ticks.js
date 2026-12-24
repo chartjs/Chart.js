@@ -68,16 +68,7 @@ const formatters = {
       delta = calculateDelta(tickValue, ticks);
     }
 
-    const logDelta = log10(Math.abs(delta));
-
-    // When datasets have values approaching Number.MAX_VALUE, the tick calculations might result in
-    // infinity and eventually NaN. Passing NaN for minimumFractionDigits or maximumFractionDigits
-    // will make the number formatter throw. So instead we check for isNaN and use a fallback value.
-    //
-    // toFixed has a max of 20 decimal places
-    const numDecimal = isNaN(logDelta) ? 1 : Math.max(Math.min(-1 * Math.floor(logDelta), 20), 0);
-
-    const options = {notation, minimumFractionDigits: numDecimal, maximumFractionDigits: numDecimal};
+    const options = numericFormatOptions(locale, tickValue, delta, notation, this.options.ticks.format);
 
     return formatNumber(tickValue, locale, applyNumberFormat(options, this.options.ticks.format));
   },
@@ -103,6 +94,57 @@ const formatters = {
   }
 
 };
+
+function numericFormatOptions(locale, tickValue, delta, notation, format) {
+  if (format && format.notation === 'compact') {
+    const styleScale = format.style === 'percent' ? 100 : 1;
+    const unit = getCompactUnit(locale, tickValue * styleScale);
+    const logDelta = log10(Math.abs(delta) * styleScale / unit);
+    return {
+      notation,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: getDecimalPlaces(logDelta)
+    };
+  }
+
+  const numDecimal = getDecimalPlaces(log10(Math.abs(delta)));
+  return {
+    notation,
+    minimumFractionDigits: numDecimal,
+    maximumFractionDigits: numDecimal
+  };
+}
+
+function getDecimalPlaces(logDelta) {
+  // When datasets have values approaching Number.MAX_VALUE, the tick calculations might result in
+  // infinity and eventually NaN. Passing NaN for minimumFractionDigits or maximumFractionDigits
+  // will make the number formatter throw. So instead we check for isNaN and use a fallback value.
+  //
+  // toFixed has a max of 20 decimal places
+  return isNaN(logDelta) ? 1 : Math.max(Math.min(-1 * Math.floor(logDelta), 20), 0);
+}
+
+const compactUnits = new Map();
+
+function getCompactUnit(locale, value) {
+  const exponent = Math.floor(log10(Math.abs(value)));
+  const key = locale + ':' + exponent;
+  let unit = compactUnits.get(key);
+  if (unit === undefined) {
+    const formatter = new Intl.NumberFormat(locale, {
+      notation: 'compact',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    });
+    const parts = formatter.formatToParts(Math.pow(10, exponent));
+    const integerDigits = parts.filter(part => part.type === 'integer').map(part => part.value).join('');
+    unit = parts.some(part => part.type === 'compact') ?
+      Math.pow(10, exponent - Array.from(integerDigits).length + 1) :
+      1;
+    compactUnits.set(key, unit);
+  }
+  return unit;
+}
 
 
 function calculateDelta(tickValue, ticks) {
