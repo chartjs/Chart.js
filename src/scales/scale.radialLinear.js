@@ -579,8 +579,9 @@ export default class RadialLinearScale extends LinearScaleBase {
 
     if (grid.display) {
       this.ticks.forEach((tick, index) => {
-        if (index !== 0 || (index === 0 && this.min < 0)) {
-          offset = this.getDistanceFromCenterForValue(tick.value);
+        offset = this.getDistanceFromCenterForValue(tick.value);
+        // No ring for a tick in the center. The first tick is further out when that one was removed.
+        if (offset >= 1) {
           const context = this.getContext(index);
           const optsAtIndex = grid.setContext(context);
           const optsAtIndexBorder = border.setContext(context);
@@ -646,13 +647,13 @@ export default class RadialLinearScale extends LinearScaleBase {
     ctx.textBaseline = 'middle';
 
     this.ticks.forEach((tick, index) => {
-      if ((index === 0 && this.min >= 0) && !opts.reverse) {
+      offset = this.getDistanceFromCenterForValue(tick.value);
+      if (offset < 1 && this.min >= 0 && !opts.reverse) {
         return;
       }
 
       const optsAtIndex = tickOpts.setContext(this.getContext(index));
       const tickFont = toFont(optsAtIndex.font);
-      offset = this.getDistanceFromCenterForValue(this.ticks[index].value);
 
       if (optsAtIndex.showLabelBackdrop) {
         ctx.font = tickFont.string;
