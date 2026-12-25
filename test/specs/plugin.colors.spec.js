@@ -15,6 +15,87 @@ describe('Plugin.colors', () => {
     });
   }
 
+  describe('colors set in the options', () => {
+    function createChart(options) {
+      return window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {...options, plugins: {colors: {enabled: true}}}
+      });
+    }
+
+    for (const key of ['datasets', 'elements']) {
+      it(`should not use colors plugin when options.${key} has a color`, () => {
+        const chart = createChart({[key]: {bar: {backgroundColor: 'rgb(255, 0, 0)'}}});
+
+        expect(chart.getDatasetMeta(0).data[0].options.backgroundColor).toBe('rgb(255, 0, 0)');
+        expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+        expect(chart.data.datasets[0].borderColor).toBeUndefined();
+      });
+    }
+
+    it('should not use colors plugin when options.datasets has a border color for a later dataset', () => {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}, {type: 'line', data: [2, 1]}]},
+        options: {datasets: {line: {borderColor: 'rgb(255, 0, 0)'}}, plugins: {colors: {enabled: true}}}
+      });
+
+      expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+    });
+
+    it('should use colors plugin when options.datasets has a color for an unused type', () => {
+      const chart = createChart({datasets: {line: {borderColor: 'rgb(255, 0, 0)'}}});
+
+      expect(chart.data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
+    });
+
+    it('should fill a doughnut from the palette when options.datasets only has a border color', () => {
+      const chart = window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {datasets: {doughnut: {borderColor: '#fff'}}, plugins: {colors: {enabled: true}}}
+      });
+
+      expect(chart.getDatasetMeta(0).data[0].options.backgroundColor).toBe('rgb(54, 162, 235)');
+    });
+
+    it('should not use colors plugin when options.datasets has a color for a point element', () => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {datasets: {line: {elements: {point: {borderColor: 'rgb(255, 0, 0)'}}}}, plugins: {colors: {enabled: true}}}
+      });
+
+      expect(chart.data.datasets[0].borderColor).toBeUndefined();
+    });
+
+    it('should use colors plugin when options.elements has an undefined entry', () => {
+      const chart = createChart({elements: {bar: undefined}});
+
+      expect(chart.data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
+    });
+
+    it('should not use colors plugin when options.datasets has a color for an element', () => {
+      const chart = createChart({datasets: {bar: {elements: {bar: {backgroundColor: 'rgb(255, 0, 0)'}}}}});
+
+      expect(chart.getDatasetMeta(0).data[0].options.backgroundColor).toBe('rgb(255, 0, 0)');
+      expect(chart.data.datasets[0].backgroundColor).toBeUndefined();
+    });
+
+    for (const [name, bar] of [
+      ['has no color', {barPercentage: 0.5}],
+      ['has an undefined entry', undefined],
+      ['has undefined elements', {elements: undefined}]
+    ]) {
+      it(`should use colors plugin when options.datasets ${name}`, () => {
+        const chart = createChart({datasets: {bar}});
+
+        expect(chart.data.datasets[0].backgroundColor).toBe('rgba(54, 162, 235, 0.5)');
+      });
+    }
+  });
+
   describe('Plugin.colors.chartDefaults', () => {
     beforeAll(() => {
       Chart.defaults.backgroundColor = ['green', 'yellow'];
