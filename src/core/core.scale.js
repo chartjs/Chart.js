@@ -1192,7 +1192,7 @@ export default class Scale extends Element {
       } else if (isObject(position)) {
         const positionAxisID = Object.keys(position)[0];
         const value = position[positionAxisID];
-        x = this.chart.scales[positionAxisID].getPixelForValue(value);
+        x = this.chart.scales[positionAxisID].getPixelForValue(value) - tickAndPadding;
       }
       textAlign = this._getYAxisLabelAlignment(tl).textAlign;
     }
