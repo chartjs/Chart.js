@@ -296,6 +296,10 @@ export default class DomPlatform extends BasePlatform {
       return false;
     }
 
+    // Reset the context before restoring the attributes: setting canvas.width
+    // afterwards would recreate a missing width attribute.
+    canvas.width = 0;
+
     const initial = canvas[EXPANDO_KEY].initial;
     ['height', 'width'].forEach((prop) => {
       const value = initial[prop];
@@ -310,13 +314,6 @@ export default class DomPlatform extends BasePlatform {
     Object.keys(style).forEach((key) => {
       canvas.style[key] = style[key];
     });
-
-    // The canvas render size might have been changed (and thus the state stack discarded),
-    // we can't use save() and restore() to restore the initial state. So make sure that at
-    // least the canvas context is reset to the default state by setting the canvas width.
-    // https://www.w3.org/TR/2011/WD-html5-20110525/the-canvas-element.html
-    // eslint-disable-next-line no-self-assign
-    canvas.width = canvas.width;
 
     delete canvas[EXPANDO_KEY];
     return true;
