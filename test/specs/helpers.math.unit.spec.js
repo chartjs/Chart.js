@@ -110,6 +110,21 @@ describe('Chart.helpers.math', function() {
     expect(math.isNumber(Object.create(null))).toBe(false);
   });
 
+  it('should return false when conversion methods are present but unusable', function() {
+    expect(math.isNumber({[Symbol.toPrimitive]: null, toString: null, valueOf: null})).toBe(false);
+    expect(math.isNumber(Object(Symbol()))).toBe(false);
+    expect(math.isNumber({toString: null, valueOf: () => 42})).toBe(true);
+  });
+
+  it('should propagate other errors from conversion methods', function() {
+    const value = {
+      toString() {
+        throw new RangeError('out of range');
+      }
+    };
+    expect(() => math.isNumber(value)).toThrow(RangeError);
+  });
+
   it('should compute shortest distance between angles', function() {
     expect(math._angleDiff(1, 2)).toEqual(-1);
     expect(math._angleDiff(2, 1)).toEqual(1);
