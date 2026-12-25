@@ -64,6 +64,7 @@ The following options can be included in a polar area chart dataset to configure
 | [`borderWidth`](#styling) | `number` | Yes | Yes | `2`
 | [`clip`](#general) | `number`\|`object`\|`false` | - | - | `undefined`
 | [`data`](#data-structure) | `number[]` | - | - | **required**
+| [`stack`](#general) | `string` | - | - | `'polarArea'`
 | [`hoverBackgroundColor`](#interactions) | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderColor`](#interactions) | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderDash`](#interactions) | `number[]` | Yes | - | `undefined`
@@ -81,6 +82,7 @@ All these values, if `undefined`, fallback to the scopes described in [option re
 | Name | Description
 | ---- | ----
 | `clip` | How to clip relative to chartArea. Positive value allows overflow, negative value clips that many pixels inside chartArea. `0` = clip at chartArea. Clipping can also be configured per side: `clip: {left: 5, top: false, right: -2, bottom: 0}`
+| `stack` | The ID of the group to which this dataset belongs to (when stacked, each group will be a separate stack). [more](#stacked-polar-area-chart)
 
 ### Styling
 
@@ -162,4 +164,28 @@ data = {
         'Blue'
     ]
 };
+```
+
+## Stacked Polar Area Chart
+
+Set `stacked` on the `r` axis to put the arcs of the datasets on top of each other. Stacked polar area charts show how each slice is made up of smaller pieces. See [stacking](../axes/index.md#stacking) for stack groups and negative values.
+
+```javascript
+const stackedPolarArea = new Chart(ctx, {
+    type: 'polarArea',
+    data: {
+        labels: ['Red', 'Yellow', 'Blue'],
+        datasets: [
+            {label: 'My First Dataset', data: [10, 20, 30]},
+            {label: 'My Second Dataset', data: [5, 15, 10]}
+        ]
+    },
+    options: {
+        scales: {
+            r: {
+                stacked: true
+            }
+        }
+    }
+});
 ```

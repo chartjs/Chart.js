@@ -1,5 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
-import {_parseObjectDataRadialScale} from '../helpers/index.js';
+import {_parseObjectDataRadialScale, isFinite} from '../helpers/index.js';
 import type {AnyObject} from '../types/basic.js';
 import type {ChartMeta, UpdateMode} from '../types/index.js';
 import type PointElement from '../elements/element.point.js';
@@ -74,13 +74,17 @@ export default class RadarController extends DatasetController {
   }
 
   override updateElements(points: PointElement[], start: number, count: number, mode: UpdateMode): void {
-    const scale = this._cachedMeta.rScale;
+    const {rScale: scale, _stacked} = this._cachedMeta;
     const reset = mode === 'reset';
+    const isHidden = _stacked && !this.chart.isDatasetVisible(this.index);
+    const hiddenValue = Math.max(scale.min, scale.getBaseValue());
 
     for (let i = start; i < start + count; i++) {
       const point = points[i];
       const options = this.resolveDataElementOptions(i, point.active ? 'active' : mode);
-      const pointPosition = scale.getPointPositionForValue(i, this.getParsed(i).r);
+      const parsed = this.getParsed(i);
+      const value = _stacked ? this.applyStack(scale, parsed, _stacked) : parsed.r;
+      const pointPosition = scale.getPointPositionForValue(i, isHidden && isFinite(value) ? hiddenValue : value);
 
       const x = reset ? scale.xCenter : pointPosition.x;
       const y = reset ? scale.yCenter : pointPosition.y;

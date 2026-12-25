@@ -250,6 +250,114 @@ describe('Chart.controllers.radar', function() {
     });
   });
 
+  describe('Stacking', function() {
+    function acquireStackedChart(datasets, scale, parsing) {
+      return window.acquireChart({
+        type: 'radar',
+        data: {datasets, labels: ['a', 'b', 'c']},
+        options: {parsing, scales: {r: {stacked: true, beginAtZero: true, ...scale}}}
+      });
+    }
+
+    function getValuesOfPoints(chart) {
+      const {xCenter, yCenter} = chart.scales.r;
+      return chart.data.datasets.map((_dataset, i) => chart.getDatasetMeta(i).data.map(({x, y}) =>
+        +chart.scales.r.getValueForDistanceFromCenter(Math.hypot(x - xCenter, y - yCenter)).toFixed(6)
+      ));
+    }
+
+    it('should draw each point at the total of its value and the values below', function() {
+      const chart = acquireStackedChart([{data: [10, 30, 5]}, {data: [1, 2, 3]}]);
+
+      expect(getValuesOfPoints(chart)).toEqual([[10, 30, 5], [11, 32, 8]]);
+      expect(chart.scales.r.max).toBeGreaterThanOrEqual(32);
+    });
+
+    it('should include the total of a value that is below the minimum of the scale', function() {
+      const chart = acquireStackedChart([{data: [8, 8, 8]}, {data: [3, 3, 3]}], {min: 5});
+      expect(chart.scales.r.max).toBeGreaterThanOrEqual(11);
+    });
+
+    it('should stack negative values separately, unless the mode is single', function() {
+      const datasets = [{data: [10, 10, 10]}, {data: [-8, -8, -8]}, {data: [5, 5, 5]}];
+      const chart = acquireStackedChart(datasets);
+      expect(getValuesOfPoints(chart)).toEqual([[10, 10, 10], [-8, -8, -8], [15, 15, 15]]);
+      expect([chart.scales.r.min, chart.scales.r.max]).toEqual([-10, 15]);
+
+      chart.options.scales.r.stacked = 'single';
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[10, 10, 10], [2, 2, 2], [7, 7, 7]]);
+    });
+
+    it('should skip points without a value', function() {
+      const chart = acquireStackedChart([{data: [1, null, 3]}, {data: [4, 5, null]}]);
+      expect(getValuesOfPoints(chart)).toEqual([[1, NaN, 3], [5, 5, NaN]]);
+      expect(chart.getDatasetMeta(1).data.map(({skip}) => skip)).toEqual([false, false, true]);
+    });
+
+    it.each([true, false])('should stack added and removed data when parsing is %s', function(parsing) {
+      const toData = (values) => parsing ? values : values.map((r) => ({r}));
+      const chart = acquireStackedChart([{data: toData([1, 2])}, {data: toData([10, 20])}], {}, parsing);
+
+      chart.data.datasets.forEach(({data}) => data.push(...toData([3])));
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[1, 2, 3], [11, 22, 6]]);
+
+      chart.data.datasets.forEach(({data}) => data.shift());
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[2, 3], [22, 6]]);
+
+      chart.data.datasets.forEach(({data}) => data.splice(1, 0, ...toData([7])));
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[2, 7, 3], [22, 14, 6]]);
+    });
+
+    it.each([
+      [true, 'shift'], [true, 'pop'], [true, 'splice', 1, 1], [false, 'shift'], [false, 'pop'], [false, 'splice', 1, 1]
+    ])('should not stack on removed data below a longer dataset when parsing is %s: %s', function(parsing, method, ...args) {
+      const toData = (values) => parsing ? values : values.map((r) => ({r}));
+      const chart = acquireStackedChart([{data: toData([1, 1, 1])}, {data: toData([10, 20, 30])}], {}, parsing);
+
+      chart.data.datasets[0].data[method](...args);
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[1, 1], [11, 21, 30]]);
+
+      chart.data.datasets[0].data.length = 1;
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[1], [11, 20, 30]]);
+    });
+
+    it('should move the points of a dataset that gets hidden to zero, or to a minimum above zero', function() {
+      const chart = acquireStackedChart([{data: [5, null, 7]}, {data: [3, 4, 5]}], {beginAtZero: false, min: 2});
+
+      chart.hide(0);
+      expect(getValuesOfPoints(chart)).toEqual([[2, NaN, 2], [3, 4, 5]]);
+
+      chart.options.scales.r.min = -10;
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[0, NaN, 0], [3, 4, 5]]);
+    });
+
+    it.each([true, false])('should stack data that is added below a longer dataset when parsing is %s', function(parsing) {
+      const toData = (values) => parsing ? values : values.map((r) => ({r}));
+      const chart = acquireStackedChart([{data: toData([1])}, {data: toData([10, 20, 30])}], {}, parsing);
+
+      chart.data.datasets[0].data.push(...toData([2]));
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[1, 2], [11, 22, 30]]);
+    });
+
+    it('should stack a value that is set at a new index', function() {
+      const chart = acquireStackedChart([{data: [1, 2]}, {data: [10, 20]}]);
+
+      chart.data.datasets.forEach(({data}) => {
+        data[2] = 3;
+      });
+      chart.update();
+      expect(getValuesOfPoints(chart)).toEqual([[1, 2, 3], [11, 22, 6]]);
+    });
+  });
+
   describe('Interactions', function() {
     let chart;
 

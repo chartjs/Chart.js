@@ -1,0 +1,64 @@
+{
+  "description": "Each fill ends at the nearest value below, whatever its sign",
+  "config": {
+    "type": "radar",
+    "data": {
+      "labels": ["0", "1", "2", "3", "4", "5"],
+      "datasets": [
+        {
+          "backgroundColor": "rgba(255, 206, 86, 0.5)",
+          "data": [3, 3, 0, -12, 3, 3],
+          "order": 4
+        },
+        {
+          "backgroundColor": "rgba(255, 99, 132, 0.5)",
+          "data": [6, null, 6, 6, 6, 6],
+          "order": 1
+        },
+        {
+          "backgroundColor": "rgba(54, 162, 235, 0.5)",
+          "data": [4, 4, 4, 4],
+          "order": 2,
+          "stack": "radar"
+        },
+        {
+          "backgroundColor": "transparent",
+          "borderColor": "black",
+          "data": [1, 1, 1, 1, 1, 1],
+          "order": 3,
+          "stack": "other"
+        }
+      ]
+    },
+    "options": {
+      "responsive": false,
+      "scales": {
+        "r": {
+          "display": false,
+          "min": -5,
+          "stacked": "single"
+        }
+      },
+      "elements": {
+        "point": {
+          "radius": 0
+        },
+        "line": {
+          "borderColor": "transparent",
+          "fill": "stack"
+        }
+      },
+      "plugins": {
+        "legend": false,
+        "title": false,
+        "tooltip": false
+      }
+    }
+  },
+  "options": {
+    "canvas": {
+      "height": 256,
+      "width": 256
+    }
+  }
+}

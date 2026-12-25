@@ -122,6 +122,9 @@ function isStacked(scale, meta) {
   return stacked || (stacked === undefined && meta.stack !== undefined);
 }
 
+// The parsed items of a radial chart have no index: its only scale holds the value
+const isRadial = ({iScale, vScale}) => iScale === vScale;
+
 function getStackKey(indexScale, valueScale, meta) {
   return `${indexScale.id}.${valueScale.id}.${meta.stack || meta.type}`;
 }
@@ -151,7 +154,7 @@ function getLastIndexInStack(stack, metas, positive) {
   return null;
 }
 
-function updateStacks(controller, parsed) {
+function updateStacks(controller, parsed, start = 0) {
   if (!parsed.length) {
     return;
   }
@@ -164,11 +167,13 @@ function updateStacks(controller, parsed) {
   const key = getStackKey(iScale, vScale, meta);
   const visibleMetas = vScale.getMatchingVisibleMetas(meta.type);
   const ilen = parsed.length;
+  const radial = isRadial(meta);
   let stack;
 
   for (let i = 0; i < ilen; ++i) {
     const item = parsed[i];
-    const {[iAxis]: index, [vAxis]: value} = item;
+    const value = item[vAxis];
+    const index = radial ? start + i : item[iAxis];
     const itemStacks = item._stacks || (item._stacks = {});
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
@@ -238,6 +243,18 @@ function clearItemStack(stacks, axis, datasetIndex) {
   delete stacks[axis][datasetIndex];
   if (stacks[axis]._visualValues !== undefined && stacks[axis]._visualValues[datasetIndex] !== undefined) {
     delete stacks[axis]._visualValues[datasetIndex];
+  }
+}
+
+/** Removed items can move the remaining ones to other indices, which leaves the last indices empty. */
+function clearLastStacks({chart, index, _parsing, _cachedMeta: meta}, start) {
+  const {iScale, vScale} = meta;
+  if (isRadial(meta)) {
+    const stacks = (chart._stacks && chart._stacks[getStackKey(iScale, vScale, meta)]) || {};
+    Object.keys(stacks).filter((i) => i >= start)
+      .forEach((i) => clearItemStack({[vScale.axis]: stacks[i]}, vScale.axis, index));
+  } else if (_parsing) {
+    clearStacks(meta, meta._parsed.slice(start));
   }
 }
 
@@ -519,7 +536,7 @@ export default class DatasetController {
     }
 
     if (_stacked) {
-      updateStacks(this, parsed);
+      updateStacks(this, parsed, parsed === data ? 0 : start);
     }
   }
 
@@ -657,7 +674,9 @@ export default class DatasetController {
   getMinMax(scale, canStack) {
     const meta = this._cachedMeta;
     const _parsed = meta._parsed;
-    const sorted = meta._sorted && scale === meta.iScale;
+    // The totals of a radial chart are not sorted like its values, and a value outside of the user bounds can have a total inside
+    const radialStack = meta._stacked && isRadial(meta);
+    const sorted = meta._sorted && scale === meta.iScale && !radialStack;
     const ilen = _parsed.length;
     const otherScale = this._getOtherScale(scale);
     const stack = createStack(canStack, meta, this.chart);
@@ -668,7 +687,7 @@ export default class DatasetController {
     function _skip() {
       parsed = _parsed[i];
       const otherValue = parsed[otherScale.axis];
-      return !isFinite(parsed[scale.axis]) || otherMin > otherValue || otherMax < otherValue;
+      return !isFinite(parsed[scale.axis]) || (!radialStack && (otherMin > otherValue || otherMax < otherValue));
     }
 
     for (i = 0; i < ilen; ++i) {
@@ -1047,7 +1066,12 @@ export default class DatasetController {
 	 */
   _resyncElements(resetNewElements) {
     const data = this._data;
-    const elements = this._cachedMeta.data;
+    const meta = this._cachedMeta;
+    const elements = meta.data;
+
+    if (meta._stacked) {
+      clearLastStacks(this, data.length);
+    }
 
     // Apply changes detected through array listeners. The inserted elements are
     // parsed and reset only after all the changes, so that the data is parsed in order.
