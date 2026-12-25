@@ -193,8 +193,7 @@ class Chart {
     // Add the chart instance to the global namespace
     instances[this.id] = this;
 
-    animator.listen(this, 'complete', onAnimationsComplete);
-    animator.listen(this, 'progress', onAnimationProgress);
+    this._listenAnimations();
 
     this._initialize();
     if (this.attached) {
@@ -1015,6 +1014,15 @@ class Chart {
     delete this._metasets[datasetIndex];
   }
 
+  /**
+   * Adds the chart to the animator. `_stop` removes it, along with these listeners.
+   * @private
+   */
+  _listenAnimations() {
+    animator.listen(this, 'complete', onAnimationsComplete);
+    animator.listen(this, 'progress', onAnimationProgress);
+  }
+
   _stop() {
     let i, ilen;
     this.stop();
@@ -1129,6 +1137,7 @@ class Chart {
       // Stop animating and remove metasets, so when re-attached, the animations start from beginning.
       this._stop();
       this._resize(0, 0);
+      this._listenAnimations();
 
       _add('attach', attached);
     };
