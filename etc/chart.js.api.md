@@ -3568,6 +3568,11 @@ class PolarAreaController_2 extends DatasetController_2 {
     constructor(chart: Chart_3, datasetIndex: number);
     // @internal (undocumented)
     _computeAngle(index: number, mode: UpdateMode, defaultAngle: number): number;
+    // @internal (undocumented)
+    _computeRadii(index: number): {
+        innerRadius: number;
+        outerRadius: number;
+    };
     // (undocumented)
     countVisibleElements(): number;
     // (undocumented)
@@ -3778,6 +3783,7 @@ class RadialLinearScale_2 extends LinearScaleBase {
 // @public (undocumented)
 export type RadialLinearScaleOptions = CoreScaleOptions & {
     animate: boolean;
+    stacked?: boolean | 'single';
     startAngle: number;
     angleLines: {
         display: boolean;
@@ -3810,6 +3816,8 @@ export type RadialLinearScaleOptions = CoreScaleOptions & {
 export interface RadialParsedData {
     // (undocumented)
     r: number;
+    // (undocumented)
+    _stacks?: CartesianParsedData['_stacks'];
 }
 
 // @public (undocumented)

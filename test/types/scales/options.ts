@@ -66,3 +66,41 @@ const composedChart = new Chart('test2', {
     }
   }
 });
+
+const stackedRadar = new Chart('test3', {
+  type: 'radar',
+  data: {
+    labels: ['a'],
+    datasets: [{
+      data: [1],
+      fill: 'stack'
+    }]
+  },
+  options: {
+    scales: {
+      r: {
+        stacked: 'single'
+      }
+    }
+  }
+});
+
+stackedRadar.options.scales.r.stacked = true;
+
+const invalidStackedPolarArea = new Chart('test4', {
+  type: 'polarArea',
+  data: {
+    labels: ['a'],
+    datasets: [{
+      data: [1]
+    }]
+  },
+  options: {
+    scales: {
+      r: {
+        // @ts-expect-error 'double' is not a stacking mode
+        stacked: 'double'
+      }
+    }
+  }
+});

@@ -49,17 +49,22 @@ export default {
   },
 
   beforeDraw(chart, _args, options) {
-    const draw = options.drawTime === 'beforeDraw';
     const metasets = chart.getSortedVisibleDatasetMetas();
     const area = chart.chartArea;
+    // A fill can follow the curve of another line, so update all lines before drawing
+    for (const {$filler: source} of metasets) {
+      if (source) {
+        source.line.updateControlPoints(area, source.axis);
+      }
+    }
+
+    if (options.drawTime !== 'beforeDraw') {
+      return;
+    }
+
     for (let i = metasets.length - 1; i >= 0; --i) {
       const source = metasets[i].$filler;
-      if (!source) {
-        continue;
-      }
-
-      source.line.updateControlPoints(area, source.axis);
-      if (draw && source.fill) {
+      if (_shouldApplyFill(source)) {
         _drawfill(chart.ctx, source, area);
       }
     }

@@ -513,4 +513,134 @@ describe('Plugin.filler', function() {
       expect(alpha(0.6, 8)).toBe(255);
     });
   });
+
+  it('should fill a radar chart that is not stacked to the center', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 1, 1]}, {data: [2, 2, 2], fill: 'stack', backgroundColor: 'black'}]
+      },
+      options: {
+        elements: {point: {radius: 0}},
+        scales: {r: {display: false, min: 0}}
+      }
+    });
+    const {xCenter, yCenter} = chart.scales.r;
+
+    expect(chart.ctx.getImageData(xCenter, yCenter, 1, 1).data[3]).toBe(255);
+  });
+
+  it.each([
+    ['is not stacked', 'radar', {}], ['is on another scale', 'line', {stack: 'radar'}]
+  ])('should fill a radar dataset to the center if the dataset below %s', function(_name, type, below) {
+    const chart = window.acquireChart({
+      type,
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{...below, data: [4, 4, 4]}, {type: 'radar', data: [2, 2, 2], stack: 'radar', fill: 'stack', backgroundColor: 'black'}]
+      },
+      options: {
+        elements: {point: {radius: 0}},
+        scales: {r: {type: 'radialLinear', display: false, min: 0}}
+      }
+    });
+    const {xCenter, yCenter} = chart.scales.r;
+
+    expect(chart.ctx.getImageData(xCenter, yCenter, 1, 1).data[3]).toBe(255);
+  });
+
+  describe('of a stacked radar chart', function() {
+    const acquireStackedChart = (datasets, drawTime) => window.acquireChart({
+      type: 'radar',
+      data: {labels: ['a', 'b', 'c', 'd', 'e', 'f'], datasets},
+      options: {
+        elements: {point: {radius: 0}, line: {borderWidth: 0}},
+        plugins: {legend: false, filler: {drawTime}},
+        scales: {r: {display: false, stacked: true, min: 0, max: 10}}
+      }
+    });
+    const bottom = {data: [4, 4, 4, 4, 4, 4], fill: false, tension: 0.4};
+    const top = {data: [4, 4, 4, 4, 4, 4], fill: 'stack', backgroundColor: 'black'};
+    const alphaAt = (chart, value) => {
+      const {x, y} = chart.scales.r.getPointPositionForValue(1, value);
+      return chart.ctx.getImageData(x, y, 1, 1).data[3];
+    };
+
+    it('should follow the curves of the dataset below, also if another dataset is between them', function() {
+      const chart = acquireStackedChart([bottom, top]);
+      const chartWithEmpty = acquireStackedChart([bottom, {data: []}, top]);
+
+      expect(chartWithEmpty.canvas.toDataURL()).toBe(chart.canvas.toDataURL());
+    });
+
+    it.each(['stack', '-1'])('should follow the curves of the dataset below, also if drawTime is beforeDraw and fill is %s', function(fill) {
+      const [early, late] = ['beforeDraw', 'beforeDatasetsDraw'].map((drawTime) => acquireStackedChart([bottom, {...top, fill}], drawTime));
+
+      expect(alphaAt(early, 6)).toBe(255);
+      expect(early.canvas.toDataURL()).toBe(late.canvas.toDataURL());
+    });
+
+    it('should not go to the center at a gap that the line spans', function() {
+      const chart = acquireStackedChart([bottom, {...top, data: [4, null, 4, 4, 4, 4], spanGaps: true}]);
+
+      expect(alphaAt(chart, 2)).toBe(0);
+    });
+
+    it.each([1, -1])('should not cross zero at a gap that the line spans when its values have the sign of %d', function(sign) {
+      const values = (list) => list.map((value) => value && value * sign);
+      const other = {data: values([-4, -4, -4, -4, -4, -4]), fill: false};
+      const chart = acquireStackedChart([other, {...top, data: values([null, 4, 4, 4, 4, 4]), spanGaps: true}]);
+      Object.assign(chart.options.scales.r, {min: -6, max: 6});
+      chart.update();
+      const {x, y} = chart.scales.r.getPointPositionForValue(0, -2 * sign);
+
+      expect(chart.ctx.getImageData(x, y, 1, 1).data[3]).toBe(0);
+    });
+
+    it('should go to zero at a gap that the line spans between values with different signs', function() {
+      const chart = acquireStackedChart([bottom, {...top, data: [4, null, -4, 4, 4, 4], spanGaps: true}]);
+      chart.options.scales.r.min = -10;
+      chart.update();
+
+      expect(alphaAt(chart, 2)).toBe(0);
+    });
+
+    it.each([
+      [[4, 4, 4, null, 4, 4], [-2, -2, -2, 2, -2, -2]], [[4, 4, 4, 4], [-2, -2, -2, -2, 2, 2]]
+    ])('should follow the curves of the dataset below where the line is drawn: %j', function(data, between) {
+      const chart = acquireStackedChart([bottom, {...top, data}]);
+      const chartWithBetween = acquireStackedChart([bottom, {data: between, fill: false}, {...top, data}]);
+
+      expect(chartWithBetween.canvas.toDataURL()).toBe(chart.canvas.toDataURL());
+    });
+
+    it.each([
+      [[-4, -4, -4, -4, -4, -4], top.data], [[], top.data], [[null, 4, null, null, null, null], [4, null, 4, 4, 4, 4]]
+    ])('should fill like origin on a circular grid if no dataset below fits: %j', function(below, data) {
+      const [stack, origin] = ['stack', 'origin'].map((fill) => {
+        const chart = acquireStackedChart([{data: below, fill: false}, {...top, data, fill}]);
+        Object.assign(chart.options.scales.r, {min: -6, max: 6, grid: {circular: true}});
+        chart.update();
+        return chart.canvas.toDataURL();
+      });
+
+      expect(stack).toBe(origin);
+    });
+
+    it('should cross zero if the mode is single', function() {
+      const chart = acquireStackedChart([bottom, {...top, data: [-6, -6, -6, -6, -6, -6]}]);
+      Object.assign(chart.options.scales.r, {stacked: 'single', min: -10});
+      chart.update();
+
+      expect(alphaAt(chart, 2)).toBe(255);
+    });
+
+    it('should end a value of zero at the dataset that it is stacked on', function() {
+      const negative = {data: [-2, -2, -2, -2, -2, -2], fill: false};
+      const chart = acquireStackedChart([bottom, negative, {...top, data: [0, 0, 0, 0, 0, 0]}]);
+
+      expect(alphaAt(chart, 3)).toBe(0);
+    });
+  });
 });

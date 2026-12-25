@@ -93,6 +93,7 @@ The radar chart allows a number of properties to be specified for each dataset. 
 | [`fill`](#line-styling) | `boolean`\|`string` | Yes | - | `false`
 | [`label`](#general) | `string` | - | - | `''`
 | [`order`](#general) | `number` | - | - | `0`
+| [`stack`](#general) | `string` | - | - | `'radar'`
 | [`tension`](#line-styling) | `number` | - | - | `0`
 | [`pointBackgroundColor`](#point-styling) | `Color` | Yes | Yes | `'rgba(0, 0, 0, 0.1)'`
 | [`pointBorderColor`](#point-styling) | `Color` | Yes | Yes | `'rgba(0, 0, 0, 0.1)'`
@@ -115,7 +116,8 @@ All these values, if `undefined`, fallback to the scopes described in [option re
 | ---- | ----
 | `clip` | How to clip relative to chartArea. Positive value allows overflow, negative value clips that many pixels inside chartArea. `0` = clip at chartArea. Clipping can also be configured per side: `clip: {left: 5, top: false, right: -2, bottom: 0}`
 | `label` | The label for the dataset which appears in the legend and tooltips.
-| `order` | The drawing order of dataset. Also affects order for tooltip and legend. [more](mixed.md#drawing-order)
+| `order` | The drawing order of dataset. Also affects order for stacking, tooltip and legend. [more](mixed.md#drawing-order)
+| `stack` | The ID of the group to which this dataset belongs to (when stacked, each group will be a separate stack). [more](#stacked-radar-chart)
 
 ### Point Styling
 
@@ -213,6 +215,31 @@ data: {
         data: [20, 10, 4, 2]
     }]
 }
+```
+
+## Stacked Radar Chart
+
+Set `stacked` on the `r` axis to add the values of the datasets up. If a dataset has `fill: 'stack'`, the area between it and the dataset below is filled. See [stacking](../axes/index.md#stacking) for stack groups and negative values.
+
+```javascript
+const stackedRadar = new Chart(ctx, {
+    type: 'radar',
+    data: {
+        labels: ['Eating', 'Drinking', 'Sleeping', 'Designing', 'Coding'],
+        datasets: [
+            {label: 'My First Dataset', data: [65, 59, 90, 81, 56], fill: 'stack'},
+            {label: 'My Second Dataset', data: [28, 48, 40, 19, 96], fill: 'stack'}
+        ]
+    },
+    options: {
+        scales: {
+            r: {
+                stacked: true,
+                beginAtZero: true
+            }
+        }
+    }
+});
 ```
 
 ## Internal data format

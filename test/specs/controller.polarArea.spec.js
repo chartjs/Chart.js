@@ -299,6 +299,142 @@ describe('Chart.controllers.polarArea', function() {
     expect(meta.data[4] instanceof Chart.elements.ArcElement).toBe(true);
   });
 
+  describe('Stacking', function() {
+    function acquireStackedChart(datasets, scale) {
+      return window.acquireChart({
+        type: 'polarArea',
+        data: {datasets, labels: ['a', 'b', 'c', 'd']},
+        options: {scales: {r: {stacked: true, ...scale}}}
+      });
+    }
+
+    function getValuesOfRadii(chart) {
+      const scale = chart.scales.r;
+      return chart.data.datasets.map((_dataset, i) => chart.getDatasetMeta(i).data.map((arc) =>
+        [arc.innerRadius, arc.outerRadius].map((radius) => +scale.getValueForDistanceFromCenter(radius).toFixed(6))
+      ));
+    }
+
+    it('should draw each arc on top of the arcs of the datasets below', function() {
+      const chart = acquireStackedChart([{data: [10, 20]}, {data: [5, 10]}, {data: [1, 2]}]);
+
+      expect(chart.scales.r.max).toBeGreaterThanOrEqual(32);
+      expect(getValuesOfRadii(chart)).toEqual([
+        [[0, 10], [0, 20]],
+        [[10, 15], [20, 30]],
+        [[15, 16], [30, 32]]
+      ]);
+
+      chart.hide(1);
+      expect(getValuesOfRadii(chart)[2]).toEqual([[10, 11], [20, 22]]);
+    });
+
+    it('should follow a change of the option', function() {
+      const chart = acquireStackedChart([{data: [10]}, {data: [5]}], {stacked: false});
+      expect(getValuesOfRadii(chart)).toEqual([[[0, 10]], [[0, 5]]]);
+
+      chart.options.scales.r.stacked = true;
+      chart.update();
+      expect(getValuesOfRadii(chart)).toEqual([[[0, 10]], [[10, 15]]]);
+    });
+
+    it('should stack only the datasets of the same group', function() {
+      const chart = acquireStackedChart([{data: [10], stack: 'a'}, {data: [5], stack: 'b'}, {data: [1], stack: 'a'}]);
+      expect(getValuesOfRadii(chart)).toEqual([[[0, 10]], [[0, 5]], [[10, 11]]]);
+    });
+
+    it('should stack negative values separately, unless the mode is single', function() {
+      const datasets = [{data: [5]}, {data: [-3]}, {data: [2]}];
+      expect(getValuesOfRadii(acquireStackedChart(datasets))).toEqual([[[0, 5]], [[-3, 0]], [[5, 7]]]);
+
+      const chart = acquireStackedChart(datasets, {stacked: 'single'});
+      expect(getValuesOfRadii(chart)).toEqual([[[0, 5]], [[2, 5]], [[2, 4]]]);
+      expect(chart.scales.r.min).toBe(0);
+      expect(chart.scales.r.max).toBe(5);
+    });
+
+    it('should collapse the arcs of a dataset that gets hidden', function() {
+      const chart = acquireStackedChart([{data: [10]}, {data: [5]}], {reverse: true, max: 20});
+      const arc = chart.getDatasetMeta(1).data[0];
+
+      chart.hide(1);
+      expect([arc.innerRadius, arc.outerRadius]).toEqual([0, 0]);
+
+      chart.hide(0);
+      expect(chart.getDatasetMeta(0).data[0].endAngle).toBeCloseTo(1.5 * Math.PI);
+    });
+
+    it('should collapse the arcs of a slice that gets hidden', function() {
+      const chart = acquireStackedChart([{data: [10, 20]}, {data: [5, 10]}]);
+      const arc = chart.getDatasetMeta(1).data[0];
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      expect([arc.innerRadius, arc.outerRadius]).toEqual([0, 0]);
+      expect(getValuesOfRadii(chart)[1][1]).toEqual([20, 30]);
+    });
+
+    it('should have an inner radius for a value that is null', function() {
+      const chart = acquireStackedChart([{data: [10, null]}, {data: [5, 10]}]);
+      expect(chart.getDatasetMeta(0).data[1].innerRadius).toBe(0);
+      expect(getValuesOfRadii(chart)[1]).toEqual([[10, 15], [0, 10]]);
+    });
+
+    it('should have an inner radius on a scale without a range', function() {
+      const chart = acquireStackedChart([{data: [5]}, {data: [5]}], {min: 5, max: 5});
+      expect(chart.getDatasetMeta(1).data[0].innerRadius).toBe(0);
+    });
+
+    it('should start the animation of the scale at the center', function() {
+      const chart = acquireStackedChart([{data: [10]}, {data: [5]}]);
+      const arc = chart.getDatasetMeta(1).data[0];
+
+      chart.options.animation = {animateScale: true};
+      chart.update('none');
+      chart.reset();
+      expect([arc.innerRadius, arc.outerRadius]).toEqual([0, 0]);
+    });
+
+    it('should draw no arc below the minimum of the scale', function() {
+      const chart = acquireStackedChart([{data: [5]}, {data: [10]}], {min: 8});
+      expect(getValuesOfRadii(chart)).toEqual([[[8, 8]], [[8, 15]]]);
+    });
+
+    it('should stack from the outside on a reversed scale', function() {
+      const chart = acquireStackedChart([{data: [10]}, {data: [5]}], {reverse: true, max: 20});
+      expect(getValuesOfRadii(chart)).toEqual([[[10, 0]], [[15, 10]]]);
+    });
+
+    it('should draw objects that are added after another dataset is cut', function() {
+      const chart = window.acquireChart({
+        type: 'polarArea',
+        data: {labels: ['a', 'b', 'c', 'd'], datasets: [{data: [{r: 10}, {r: 20}]}, {data: [{r: 5}, {r: 6}]}]},
+        options: {parsing: false, animation: {duration: 0}, scales: {r: {stacked: true}}}
+      });
+
+      chart.data.datasets[1].data.length = 1;
+      chart.data.datasets[0].data.push({r: 30});
+      chart.update('none');
+      expect(getValuesOfRadii(chart)).toEqual([[[0, 10], [0, 20], [0, 30]], [[10, 15]]]);
+    });
+
+    it('should align the slices of datasets with a different number of values', function() {
+      class CustomPolarArea extends Chart.controllers.polarArea {}
+      CustomPolarArea.id = 'customPolarArea';
+      Chart.register(CustomPolarArea);
+
+      const chart = acquireStackedChart([{data: [1, 2, 3, 4]}, {data: [5, 6]}]);
+      const customChart = window.acquireChart({...chart.config._config, type: 'customPolarArea'});
+      Chart.unregister(CustomPolarArea);
+
+      [chart, customChart].forEach((current) => {
+        const [below, above] = [0, 1].map((i) => current.getDatasetMeta(i).data);
+        expect(above.map(({startAngle, endAngle}) => [startAngle, endAngle]))
+          .toEqual(below.slice(0, 2).map(({startAngle, endAngle}) => [startAngle, endAngle]));
+      });
+    });
+  });
+
   describe('Interactions', function() {
     let chart;
 

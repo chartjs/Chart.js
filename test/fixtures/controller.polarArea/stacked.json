@@ -1,0 +1,31 @@
+{
+  "config": {
+    "type": "polarArea",
+    "data": {
+      "labels": ["A", "B", "C", "D", "E"],
+      "datasets": [
+        {
+          "data": [4, 6, 3, 7, 5],
+          "backgroundColor": "rgba(255, 99, 132, 0.5)"
+        },
+        {
+          "data": [3, 2, 5, 3],
+          "backgroundColor": "rgba(54, 162, 235, 0.5)"
+        },
+        {
+          "data": [2, 4, 2, 3, 6],
+          "backgroundColor": "rgba(255, 206, 86, 0.5)"
+        }
+      ]
+    },
+    "options": {
+      "responsive": false,
+      "scales": {
+        "r": {
+          "display": false,
+          "stacked": true
+        }
+      }
+    }
+  }
+}

@@ -783,6 +783,13 @@ describe('Chart.DatasetController', function() {
           expect(stackValues(chart)).toEqual([[1, 10], [5, 20], [2, 30]]);
         });
 
+        it('should not keep the last value when the first value is removed', function() {
+          const chart = createChart();
+          chart.data.datasets[0].data.shift();
+          chart.update();
+          expect(stackValues(chart)).toEqual([[2, 10], [undefined, 20], [undefined, 30]]);
+        });
+
         it('should handle a push and a pop', function() {
           const chart = createChart();
           const data = chart.data.datasets[0].data;
