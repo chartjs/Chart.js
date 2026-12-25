@@ -1014,6 +1014,13 @@ export default class Scale extends Element {
   /**
 	 * @private
 	 */
+  _getGridLineItems(chartArea) {
+    return this._gridLineItems || (this._gridLineItems = this._computeGridLineItems(chartArea));
+  }
+
+  /**
+	 * @private
+	 */
   _computeGridLineItems(chartArea) {
     const axis = this.axis;
     const chart = this.chart;
@@ -1469,7 +1476,7 @@ export default class Scale extends Element {
   drawGrid(chartArea) {
     const grid = this.options.grid;
     const ctx = this.ctx;
-    const items = this._gridLineItems || (this._gridLineItems = this._computeGridLineItems(chartArea));
+    const items = this._getGridLineItems(chartArea);
     let i, ilen;
 
     const drawLine = (p1, p2, style) => {
@@ -1528,6 +1535,8 @@ export default class Scale extends Element {
       return;
     }
     const lastLineWidth = grid.setContext(this.getContext(0)).lineWidth;
+    // The border can be drawn before the grid, and its position is computed with the grid lines.
+    this._getGridLineItems(chart.chartArea);
     const borderValue = this._borderValue;
     let x1, x2, y1, y2;
 

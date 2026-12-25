@@ -737,6 +737,52 @@ describe('Core.scale', function() {
 
   });
 
+  describe('border drawn before the grid', function() {
+    // The border has to be at the edge of the scale that touches the chart area.
+    function expectBorders(chart) {
+      const {ctx, chartArea, scales: {x, y}} = chart;
+      const midX = Math.round((chartArea.left + chartArea.right) / 2);
+      const midY = Math.round((chartArea.top + chartArea.bottom) / 2);
+      const pixel = (left, top) => Array.from(ctx.getImageData(left, top, 1, 1).data);
+      const red = [255, 0, 0, 255];
+      expect(pixel(midX, Math.round(x.position === 'top' ? x.bottom : x.top) - 1)).toEqual(red);
+      expect(pixel(Math.round(y.position === 'right' ? y.left : y.right) - 1, midY)).toEqual(red);
+    }
+
+    const cases = [
+      {name: 'grid.z above the border', grid: {z: 1, color: 'transparent'}, border: {}},
+      {name: 'border.z below the grid', grid: {color: 'transparent'}, border: {z: -2}}
+    ];
+    const positions = [{x: 'bottom', y: 'left'}, {x: 'top', y: 'right'}];
+
+    cases.forEach(({name, grid, border}) => positions.forEach((position) => {
+      function createChart() {
+        const scale = {type: 'linear', min: 0, max: 10, grid, border: {color: '#ff0000', width: 4, ...border}};
+        return window.acquireChart({
+          type: 'scatter',
+          data: {datasets: []},
+          options: {
+            scales: {
+              x: {...scale, position: position.x},
+              y: {...scale, position: position.y}
+            }
+          }
+        }, {canvas: {width: 300, height: 200}});
+      }
+
+      it(`should place the ${position.x} and ${position.y} borders on the first draw with ${name}`, function() {
+        expectBorders(createChart());
+      });
+
+      it(`should move the ${position.x} and ${position.y} borders on resize with ${name}`, function() {
+        const chart = createChart();
+        chart.draw();
+        chart.resize(400, 280);
+        expectBorders(chart);
+      });
+    }));
+  });
+
   describe('min and max', function() {
     it('should be limited to visible data', function() {
       var chart = window.acquireChart({
