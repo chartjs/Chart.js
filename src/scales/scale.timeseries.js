@@ -103,8 +103,8 @@ class TimeSeriesScale extends TimeScale {
       prev = items[i - 1];
       curr = items[i];
 
-      // only add points that breaks the scale linearity
-      if (Math.round((next + prev) / 2) !== curr) {
+      // Only skip a point if the intervals on either side are equal.
+      if (curr - prev !== next - curr) {
         table.push({time: curr, pos: i / (ilen - 1)});
       }
     }
