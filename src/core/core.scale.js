@@ -1277,12 +1277,13 @@ export default class Scale extends Element {
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
 
+        // `textOffset` is the baseline of the first line
         switch (textBaseline) {
         case 'middle':
-          top -= height / 2;
+          top -= lineHeight / 2;
           break;
         case 'bottom':
-          top -= height;
+          top -= lineHeight;
           break;
         default:
           break;

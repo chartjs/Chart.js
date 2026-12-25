@@ -324,6 +324,25 @@ describe('Chart.helpers.canvas', function() {
       }]);
     });
 
+    it('should draw the backdrop once, behind all lines of text', function() {
+      var context = window.createMockContext();
+      var font = {string: '12px arial', lineHeight: 20};
+      var backdrop = {left: -5, top: -10, width: 30, height: 40, color: 'red'};
+      helpers.renderText(context, ['foo', 'foo2'], 0, 0, font, {backdrop});
+
+      const calls = context.getCalls().filter(({name}) => name === 'fillRect' || name === 'fillText');
+      expect(calls).toEqual([{
+        name: 'fillRect',
+        args: [-5, -10, 30, 40],
+      }, {
+        name: 'fillText',
+        args: ['foo', 0, 0, undefined],
+      }, {
+        name: 'fillText',
+        args: ['foo2', 0, 20, undefined],
+      }]);
+    });
+
     it('should translate and rotate text', function() {
       var context = window.createMockContext();
       var font = {string: '12px arial', lineHeight: 20};
