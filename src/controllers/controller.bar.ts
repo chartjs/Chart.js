@@ -55,6 +55,9 @@ export interface BarRuler {
   start: number;
   end: number;
   stackCount: number;
+  stackIndex: number;
+  axisCount: number;
+  axisIndex: number;
   scale: BarScale;
   grouped: boolean;
   ratio: number;
@@ -668,13 +671,19 @@ export default class BarController extends DatasetController {
 
     const barThickness = opts.barThickness;
     const min = barThickness || computeMinSampleSize(meta);
+    const {xAxisID, yAxisID} = this.getDataset();
+    const axisID = this.chart.options.indexAxis === 'x' ? xAxisID : yAxisID;
 
     return {
       min,
       pixels,
       start: iScale._startPixel,
       end: iScale._endPixel,
+      // Looked up here and not for each bar: every lookup goes through all the datasets
       stackCount: this._getStackCount(),
+      stackIndex: this._getStackIndex(this.index, meta.stack),
+      axisCount: this._getAxisCount(),
+      axisIndex: this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis())),
       scale: iScale,
       grouped: opts.grouped,
       // bar thickness ratio used for non-grouped bars
@@ -785,15 +794,15 @@ export default class BarController extends DatasetController {
     const skipNull = options.skipNull;
     const maxBarThickness = valueOrDefault(options.maxBarThickness, Infinity);
     let center: number, size: number;
-    const axisCount = this._getAxisCount();
     if (ruler.grouped) {
+      const {axisCount, axisIndex} = ruler;
       const stackCount = skipNull ? this._getStackCount(index) : ruler.stackCount;
       const range = options.barThickness === 'flex'
         ? computeFlexCategoryTraits(index, ruler, options, stackCount * axisCount)
         : computeFitCategoryTraits(index, ruler, options, stackCount * axisCount);
-      const axisID = this.chart.options.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
-      const axisNumber = this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis()));
-      const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
+      const stackIndex = axisIndex + (skipNull
+        ? this._getStackIndex(this.index, this._cachedMeta.stack, index)
+        : ruler.stackIndex);
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
     } else if (options.barThickness === 'flex') {
