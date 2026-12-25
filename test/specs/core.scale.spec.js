@@ -897,6 +897,86 @@ describe('Core.scale', function() {
         expect(actualValue).toBeCloseTo(expectedValue, 1);
       }
     });
+
+    describe.each(['bottom', 'top'])('rotated labels on a %s axis', (position) => {
+      it.each([
+        {name: 'single line labels', labels: ['Red', 'Blue', 'Yellow'], ticks: {}},
+        {name: 'multi-line labels', labels: [['Red', 'Red', 'Red'], ['Blue', 'Blue'], 'Yellow'], ticks: {}},
+        {name: 'mirrored labels', labels: ['Red', 'Blue', 'Yellow'], ticks: {mirror: true}}
+      ])('should center $name on the ticks', ({labels, ticks}) => {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{data: [12, 19, 3]}]
+          },
+          options: {
+            scales: {
+              x: {
+                position,
+                ticks: {
+                  minRotation: 60,
+                  maxRotation: 60,
+                  ...ticks
+                }
+              }
+            }
+          }
+        });
+        const scale = chart.scales.x;
+        const items = scale.getLabelItems();
+
+        expect(items.length).toBe(3);
+        items.forEach(({label, font, textOffset, options: {rotation, translation}}, index) => {
+          const lineCount = Array.isArray(label) ? label.length : 1;
+          // Distance from the point the label is rotated around to the middle of its lines
+          const middle = textOffset + (lineCount - 1) * font.lineHeight / 2;
+
+          expect(rotation).toBeCloseTo(-Math.PI / 3);
+          expect(translation[0] - middle * Math.sin(rotation)).toBeCloseTo(scale.getPixelForTick(index));
+        });
+      });
+
+      it('should leave as much room for multi-line labels as for single line labels', () => {
+        const getRoom = (labels) => {
+          const chart = window.acquireChart({
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{data: [12, 19, 3]}]
+            },
+            options: {
+              scales: {
+                x: {
+                  position,
+                  ticks: {
+                    minRotation: 60,
+                    maxRotation: 60
+                  }
+                },
+                y: {
+                  display: false
+                }
+              }
+            }
+          });
+          const scale = chart.scales.x;
+          const {first, last} = scale._getLabelSizes();
+          const sin = Math.sin(Math.PI / 3);
+          const cos = Math.cos(Math.PI / 3);
+
+          // The labels end at the tick on a bottom axis, and start there on a top axis
+          return position === 'bottom'
+            ? scale.getPixelForTick(0) - cos * first.width - sin * first.height / 2
+            : chart.width - scale.getPixelForTick(2) - cos * last.width - sin * last.height / 2;
+        };
+
+        const singleLine = getRoom(['Long label', 'Blue', 'Long label']);
+        const multiLine = getRoom([['Long label', 'Red', 'Red'], 'Blue', ['Long label', 'Red', 'Red']]);
+
+        expect(multiLine).toBeCloseTo(singleLine);
+      });
+    });
   });
   describe('ticks.align inner', () => {
     const linearData = [{x: 200, y: 12}, {x: 451, y: 14}, {x: 999, y: 14}];
