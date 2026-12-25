@@ -2430,4 +2430,33 @@ describe('Chart.controllers.bar', function() {
 
     chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
+
+  describe('indexAxis set on the dataset with several value axes', function() {
+    const createChart = ({datasetOptions, options}) => window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [
+          {data: [1, 2], xAxisID: 'x', ...datasetOptions},
+          {data: [3, 4], xAxisID: 'x2', ...datasetOptions}
+        ]
+      },
+      options: {
+        animation: false,
+        ...options,
+        scales: {
+          x: {type: 'linear'},
+          x2: {type: 'linear'}
+        }
+      }
+    });
+    const getBars = chart => [0, 1].map(i => chart.getDatasetMeta(i).data.map(({y, height}) => ({y, height})));
+
+    it('should place the bars as with indexAxis in the chart options', function() {
+      const expected = getBars(createChart({options: {indexAxis: 'y'}}));
+
+      expect(getBars(createChart({datasetOptions: {indexAxis: 'y'}}))).toEqual(expected);
+      expect(getBars(createChart({options: {datasets: {bar: {indexAxis: 'y'}}}}))).toEqual(expected);
+    });
+  });
 });
