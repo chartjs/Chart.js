@@ -216,6 +216,42 @@ To position the axis with respect to a data value, set the `position` option to 
 
 This will position the axis at a value of -20 on the axis with ID "x". For cartesian axes, only 1 axis may be specified.
 
+### Stacked Axes
+
+By default, each axis takes the full length of its side of the chart, and further axes on that side are placed outside it. Axes with the same `position` (`'left'`, `'right'`, `'top'` or `'bottom'`) and the same `stack` share that length instead, and `stackWeight` sets the share of each one. Here `y` gets two thirds of the height and `y2` one third:
+
+```javascript
+const options = {
+    scales: {
+        y: {
+            type: 'linear',
+            position: 'left',
+            stack: 'demo',
+            stackWeight: 2
+        },
+        y2: {
+            type: 'linear',
+            position: 'left',
+            stack: 'demo',
+            stackWeight: 1
+        }
+    }
+};
+```
+
+The axes in a stack are ordered by `weight`, starting with the lowest. Axes with the same `weight` are placed in the order in which they are defined, and an axis added by a later update comes last. The direction depends on the `position`:
+
+| `position` | Direction
+| ---- | ----
+| `'left'` | bottom to top
+| `'right'` | top to bottom
+| `'top'` | right to left
+| `'bottom'` | left to right
+
+In the example above, `y2` is therefore above `y`. With `position: 'right'` on both axes it would be below `y`.
+
+See the [Stacked Linear / Category](../../samples/scales/stacked.md) sample for a complete chart.
+
 ### Scale Bounds
 
 The `bounds` property controls the scale boundary strategy (bypassed by `min`/`max` options).

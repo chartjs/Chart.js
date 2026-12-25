@@ -74,4 +74,6 @@ module.exports = {
 * [Line](../../charts/line.md)
 * [Axes scales](../../axes/)
   * [Stacking](../../axes/#stacking)
+* [Cartesian Axes](../../axes/cartesian/)
+  * [Stacked Axes](../../axes/cartesian/#stacked-axes)
 * [Data structures (`labels`)](../../general/data-structures.md)
