@@ -2858,6 +2858,39 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(3)).toBe(true);
     });
 
+    describe('when several data items are hidden', function() {
+      function getHidden(values, hidden, change) {
+        const chart = acquireChart({
+          type: 'pie',
+          data: {
+            labels: [],
+            datasets: [{data: values}]
+          }
+        });
+        hidden.forEach(value => chart.toggleDataVisibility(values.indexOf(value)));
+
+        change(chart.data.datasets[0].data);
+        chart.update();
+
+        return values.filter((value, index) => !chart.getDataVisibility(index));
+      }
+
+      it('should keep all of them hidden when data is inserted before them', function() {
+        expect(getHidden([1, 2, 3, 4], [2, 3], data => data.unshift(0))).toEqual([2, 3]);
+        expect(getHidden([1, 2, 3, 4], [1, 2, 3], data => data.splice(1, 0, 0))).toEqual([1, 2, 3]);
+      });
+
+      it('should not hide other data when some of them are removed', function() {
+        expect(getHidden([1, 2, 3, 4, 5], [3, 5], data => data.splice(1, 3))).toEqual([5]);
+        expect(getHidden([1, 2, 3], [2, 3], data => data.splice(1, 2))).toEqual([]);
+      });
+
+      it('should not hide data that was shown again', function() {
+        // 1 is hidden and shown again
+        expect(getHidden([1, 2, 3], [1, 1, 2], data => data.unshift(0))).toEqual([2]);
+      });
+    });
+
     it('should leave data visibility indices intact when data changes in non-uniform way', function() {
       var chart = acquireChart({
         type: 'pie',
