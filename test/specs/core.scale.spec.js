@@ -947,6 +947,54 @@ describe('Core.scale', function() {
       expectInnerAlignment(getInnerLabels({reverse: true}, [1, 2, 3], ['Label1', 'Label2', 'Label3']));
     });
   });
+
+  describe('Tick label backdrop', () => {
+    // Distance from the text baseline of a line to the top of that line, in line heights
+    const baselineOffset = {top: 0, middle: 0.5, bottom: 1};
+
+    it.each([
+      {axis: 'x', position: 'bottom', ticks: {}},
+      {axis: 'x', position: 'bottom', ticks: {crossAlign: 'center'}},
+      {axis: 'x', position: 'bottom', ticks: {minRotation: 45}},
+      {axis: 'x', position: 'top', ticks: {}},
+      {axis: 'x', position: 'top', ticks: {crossAlign: 'far'}},
+      {axis: 'y', position: 'left', ticks: {}},
+      {axis: 'y', position: 'left', ticks: {align: 'start'}},
+      {axis: 'y', position: 'right', ticks: {align: 'end'}}
+    ])('should cover all lines of the label on a $position axis with $ticks', ({axis, position, ticks}) => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: []}]
+        },
+        options: {
+          scales: {
+            [axis]: {
+              type: 'category',
+              labels: ['one', ['one', 'two'], ['one', 'two', 'three']],
+              position,
+              ticks: {
+                showLabelBackdrop: true,
+                backdropPadding: 3,
+                ...ticks
+              }
+            }
+          }
+        }
+      });
+      const items = chart.scales[axis].getLabelItems();
+
+      expect(items.length).toBe(3);
+      items.forEach(({label, font, textOffset, options: {backdrop, textBaseline}}) => {
+        const lineCount = Array.isArray(label) ? label.length : 1;
+        const top = textOffset - baselineOffset[textBaseline] * font.lineHeight;
+
+        expect(backdrop.top).toBeCloseTo(top - 3);
+        expect(backdrop.top + backdrop.height).toBeCloseTo(top + lineCount * font.lineHeight + 3);
+      });
+    });
+  });
+
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({
