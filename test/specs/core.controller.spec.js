@@ -1340,6 +1340,84 @@ describe('Chart', function() {
       await complete;
     });
 
+    describe('animation callbacks', function() {
+      let canvas, wrapper, chart, called;
+
+      beforeEach(function() {
+        canvas = document.createElement('canvas');
+        wrapper = document.createElement('div');
+        wrapper.style.cssText = 'width: 200px; height: 100px';
+        wrapper.appendChild(canvas);
+        called = [];
+      });
+
+      afterEach(function() {
+        chart.destroy();
+        wrapper.remove();
+      });
+
+      function createChart() {
+        let complete;
+        const completed = () => new Promise(resolve => {
+          called = [];
+          complete = resolve;
+        });
+        chart = new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [{data: [1, 2]}]
+          },
+          options: {
+            animation: {
+              duration: 50,
+              onProgress: () => called.push('onProgress'),
+              onComplete: () => {
+                called.push('onComplete');
+                complete();
+              }
+            }
+          },
+          plugins: [{
+            id: 'recorder',
+            afterRender: () => called.push('afterRender')
+          }]
+        });
+        return completed;
+      }
+
+      it('should be called if attached to the DOM after construction', async function() {
+        const completed = createChart()();
+
+        document.body.appendChild(wrapper);
+        await completed;
+
+        expect(called[0]).toBe('onProgress');
+        expect(called.slice(-2)).toEqual(['afterRender', 'onComplete']);
+      });
+
+      it('should be called once after the canvas has been re-attached to the DOM', async function() {
+        document.body.appendChild(wrapper);
+        const completed = createChart();
+        await completed();
+
+        for (let i = 0; i < 2; i++) {
+          wrapper.remove();
+          await new Promise(resolve => {
+            setTimeout(resolve);
+          });
+          expect(chart.attached).toBe(false);
+
+          const promise = completed();
+          document.body.appendChild(wrapper);
+          await promise;
+
+          expect(called[0]).toBe('onProgress');
+          expect(called.filter(name => name !== 'onProgress')).toEqual(['afterRender', 'onComplete']);
+        }
+      });
+    });
+
     it('should not draw on resize before the first update with resizeDelay', function() {
       var cancelUpdate = true;
       var hooks = [];
