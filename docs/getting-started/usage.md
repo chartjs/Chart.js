@@ -146,12 +146,12 @@ With hardcoded, limited-size, unrealistic data, it’s hard to show the full pot
 Let’s create the `src/api.js` file with the following contents:
 
 ```jsx
-import { CubejsApi } from '@cubejs-client/core';
+import { CubeApi } from '@cubejs-client/core';
 
 const apiUrl = 'https://heavy-lansford.gcp-us-central1.cubecloudapp.dev/cubejs-api/v1';
 const cubeToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjEwMDAwMDAwMDAsImV4cCI6NTAwMDAwMDAwMH0.OHZOpOBVKr-sCwn8sbZ5UFsqI3uCs6e4omT7P6WVMFw';
 
-const cubeApi = new CubejsApi(cubeToken, { apiUrl });
+const cubeApi = new CubeApi(cubeToken, { apiUrl });
 
 export async function getAquisitionsByYear() {
   const acquisitionsByYearQuery = {
