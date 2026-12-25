@@ -2608,4 +2608,48 @@ describe('Plugin.Tooltip', function() {
       }]
     }));
   });
+
+  describe('animated on one axis only', function() {
+    [
+      ['x', {y: {duration: 0}}],
+      ['y', {x: {duration: 0}}],
+      ['x', {numbers: {type: 'number', properties: ['x']}}]
+    ].forEach(([axis, animations]) => {
+      it(`should follow the active elements with animations ${JSON.stringify(animations)}`, async function() {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['a', 'b', 'c'],
+            datasets: [{data: [10, 20, 30]}]
+          },
+          options: {
+            // only the tooltip animates, with its own default duration
+            animation: {duration: 0},
+            plugins: {
+              tooltip: {
+                animations: {opacity: {duration: 0}, ...animations},
+                xAlign: 'left',
+                yAlign: 'center'
+              }
+            }
+          }
+        });
+        const {tooltip} = chart;
+        const points = chart.getDatasetMeta(0).data;
+
+        await triggerMouseEvent(chart, 'mousemove', points[0]);
+        await triggerMouseEvent(chart, 'mousemove', points[1]);
+
+        expect(Object.keys(tooltip.$animations)).toContain(axis);
+        expect(() => tooltip.draw(chart.ctx)).not.toThrow();
+
+        // The active element moves on: the running animation gets a new target
+        points[1][axis] += 20;
+        const before = tooltip.$animations[axis]._to;
+        tooltip.draw(chart.ctx);
+
+        expect(tooltip.$animations[axis]._to).toBeCloseTo(before + 20, 6);
+      });
+    });
+  });
 });

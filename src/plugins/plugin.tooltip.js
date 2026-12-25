@@ -1076,7 +1076,7 @@ export class Tooltip extends Element {
       const positionAndSize = Object.assign({}, position, this._size);
       const alignment = determineAlignment(chart, options, positionAndSize);
       const point = getBackgroundPoint(options, positionAndSize, alignment, chart);
-      if (animX._to !== point.x || animY._to !== point.y) {
+      if ((animX && animX._to !== point.x) || (animY && animY._to !== point.y)) {
         this.xAlign = alignment.xAlign;
         this.yAlign = alignment.yAlign;
         this.width = size.width;
