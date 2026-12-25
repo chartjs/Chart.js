@@ -7,7 +7,7 @@ import PluginService from './core.plugins.js';
 import registry from './core.registry.js';
 import Config, {determineAxis, getIndexAxis} from './core.config.js';
 import {each, callback as callCallback, uid, valueOrDefault, _elementsEqual, isNullOrUndef, setsEqual, defined, isFunction, _isClickEvent, _pointerOwnsActive} from '../helpers/helpers.core.js';
-import {clearCanvas, clipArea, createContext, unclipArea, _isPointInArea, _isDomSupported, retinaScale, getDatasetClipArea} from '../helpers/index.js';
+import {clearCanvas, clipArea, createContext, unclipArea, _isPointInArea, _isDomSupported, retinaScale} from '../helpers/index.js';
 // @ts-ignore
 import {version} from '../../package.json';
 import {debounce} from '../helpers/helpers.extras.js';
@@ -875,8 +875,7 @@ class Chart {
       index: meta.index,
       cancelable: true
     };
-    // @ts-expect-error
-    const clip = getDatasetClipArea(this, meta);
+    const clip = meta.controller._getDrawArea();
 
     if (this.notifyPlugins('beforeDatasetDraw', args) === false) {
       return;

@@ -46,6 +46,11 @@ export default class ScatterController extends DatasetController {
     }
   };
 
+  initialize() {
+    this._drawWholePoints = true;
+    super.initialize();
+  }
+
   /**
 	 * @protected
 	 */

@@ -3,7 +3,7 @@ import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
 import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
-import {createContext, sign} from '../helpers/index.js';
+import {createContext, sign, clipArea, unclipArea, getDatasetClipArea, _isPointInArea} from '../helpers/index.js';
 
 /**
  * @typedef { import('./core.controller.js').default } Chart
@@ -55,6 +55,30 @@ function toClip(value) {
     left: l,
     disabled: value === false
   };
+}
+
+/**
+ * @returns {any} The area of `getDatasetClipArea`, with another clip than that of the dataset
+ */
+function getClipArea(chart, {xScale, yScale}, clip) {
+  return getDatasetClipArea(chart, /** @type {any} */ ({xScale, yScale, _clip: toClip(clip)}));
+}
+
+/**
+ * How far the largest point extends from its center
+ */
+function getPointOverflow(points, start = 0, count = points.length - start) {
+  let overflow = 0;
+  let options;
+
+  for (let i = start; i < start + count; ++i) {
+    // Points usually share their options
+    if (points[i].options !== options) {
+      options = points[i].options;
+      overflow = Math.max(overflow, points[i].size() / 2);
+    }
+  }
+  return overflow;
 }
 
 function getSortedDatasetIndices(chart, filterVisible) {
@@ -298,6 +322,7 @@ export default class DatasetController {
     this._drawStart = undefined;
     this._drawCount = undefined;
     this._drawHidden = false;
+    this._drawWholePoints = false;
     this.enableOptionSharing = false;
     this.supportsDecimation = false;
     this.$context = undefined;
@@ -747,6 +772,36 @@ export default class DatasetController {
 	 */
   update(mode) {} // eslint-disable-line no-unused-vars
 
+  /**
+   * Whether points with their center in the chart area are drawn whole. `draw` then clips the rest to `meta._clip`.
+   * @private
+   */
+  _hasWholePoints() {
+    return this._drawWholePoints && this.options.clip === undefined && !this._cachedMeta._clip.disabled;
+  }
+
+  /**
+   * The area that everything in `draw` is clipped to, or `false`.
+   * @private
+   */
+  _getDrawArea() {
+    const {chart, _cachedMeta: meta} = this;
+    const clip = meta._clip;
+
+    if (!this._hasWholePoints()) {
+      // @ts-expect-error
+      return getDatasetClipArea(chart, meta);
+    }
+
+    const overflow = getPointOverflow(meta.data, this._drawStart, this._drawCount || undefined);
+    return getClipArea(chart, meta, {
+      top: Math.max(clip.top, overflow),
+      right: Math.max(clip.right, overflow),
+      bottom: Math.max(clip.bottom, overflow),
+      left: Math.max(clip.left, overflow)
+    });
+  }
+
   draw() {
     const ctx = this._ctx;
     const chart = this.chart;
@@ -757,9 +812,31 @@ export default class DatasetController {
     const start = this._drawStart || 0;
     const count = this._drawCount || (elements.length - start);
     const drawActiveElementsOnTop = this.options.drawActiveElementsOnTop;
+    const wholePoints = this._hasWholePoints();
+    const lineArea = wholePoints && getClipArea(chart, meta, meta._clip);
+    const pointArea = wholePoints && getClipArea(chart, meta, 0);
+    let clipped = false;
     let i;
 
+    const setClipped = (value) => {
+      if (value !== clipped) {
+        clipped = value;
+        if (clipped) {
+          clipArea(ctx, lineArea);
+        } else {
+          unclipArea(ctx);
+        }
+      }
+    };
+
+    const drawElement = (element) => {
+      // Points further out than their size are not drawn, so the clip does not matter for them
+      setClipped(wholePoints && !_isPointInArea(element, pointArea) && _isPointInArea(element, area, element.size() / 2));
+      element.draw(ctx, area);
+    };
+
     if (meta.dataset) {
+      setClipped(wholePoints);
       meta.dataset.draw(ctx, area, start, count);
     }
 
@@ -771,13 +848,12 @@ export default class DatasetController {
       if (element.active && drawActiveElementsOnTop) {
         active.push(element);
       } else {
-        element.draw(ctx, area);
+        drawElement(element);
       }
     }
 
-    for (i = 0; i < active.length; ++i) {
-      active[i].draw(ctx, area);
-    }
+    active.forEach(drawElement);
+    setClipped(false);
   }
 
   /**
