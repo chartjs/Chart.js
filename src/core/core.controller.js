@@ -69,18 +69,23 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
+/**
+ * Moves the numeric keys after items were inserted at `start` (positive `move`) or
+ * removed from there (negative `move`). The keys of the removed items are dropped.
+ */
 function moveNumericKeys(obj, start, move) {
-  const keys = Object.keys(obj);
-  for (const key of keys) {
+  // Collected first: a key can move to one that has not been moved yet
+  const moved = {};
+  for (const key of Object.keys(obj)) {
     const intKey = +key;
     if (intKey >= start) {
-      const value = obj[key];
-      delete obj[key];
-      if (move > 0 || intKey > start) {
-        obj[intKey + move] = value;
+      if (move > 0 || intKey >= start - move) {
+        moved[intKey + move] = obj[key];
       }
+      delete obj[key];
     }
   }
+  Object.assign(obj, moved);
 }
 
 /**
