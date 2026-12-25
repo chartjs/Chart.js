@@ -77,8 +77,8 @@ To work with Chart.js, custom scale types must implement the following interface
     // Determines the data limits. Should set this.min and this.max to be the data max/min
     determineDataLimits: function() {},
 
-    // Generate tick marks. this.chart is the chart instance. The data object can be accessed as this.chart.data
-    // buildTicks() should create a ticks array on the axis instance, if you intend to use any of the implementations from the base class
+    // Generate and return the tick marks. this.chart is the chart instance. The data object can be accessed as this.chart.data
+    // buildTicks() must return an array of tick objects, e.g. [{value: 0}, {value: 10}]. The base class stores the returned array in this.ticks
     buildTicks: function() {},
 
     // Get the label to show for the given value
@@ -104,7 +104,7 @@ Optionally, the following methods may also be overwritten, but an implementation
 ```javascript
 {
     // Adds labels to objects in the ticks array. The default implementation simply calls this.options.ticks.callback(numericalTick, index, ticks);
-    generateTickLabels: function() {},
+    generateTickLabels: function(ticks) {},
 
     // Determine how much the labels will rotate by. The default implementation will only rotate labels if the scale is horizontal.
     calculateLabelRotation: function() {},
@@ -112,7 +112,6 @@ Optionally, the following methods may also be overwritten, but an implementation
     // Fits the scale into the canvas.
     // this.maxWidth and this.maxHeight will tell you the maximum dimensions the scale instance can be. Scales should endeavour to be as efficient as possible with canvas space.
     // this.margins is the amount of space you have on either side of your scale that you may expand in to. This is used already for calculating the best label rotation
-    // You must set this.minSize to be the size of your scale. It must be an object containing 2 properties: width and height.
     // You must set this.width to be the width and this.height to be the height of the scale
     fit: function() {},
 
