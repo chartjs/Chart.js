@@ -2430,4 +2430,39 @@ describe('Chart.controllers.bar', function() {
 
     chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
+
+  it('should look up the stack and the index axis once per dataset', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [
+          {data: [1, 2, 3], stack: '1'},
+          {data: [1, 2, 3], stack: '2', xAxisID: 'x2'},
+          {data: [1, 2, 3], stack: '3'}
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x2: {type: 'category', axis: 'x'}
+        }
+      }
+    });
+    const {controller, data} = chart.getDatasetMeta(2);
+    const x = data.map(bar => bar.x);
+    const getStackIndex = vi.spyOn(controller, '_getStackIndex');
+    const getAxis = vi.spyOn(controller, '_getAxis');
+
+    controller.updateElements(data, 0, 1, 'none');
+    const lookups = [getStackIndex, getAxis].map(spy => spy.mock.calls.length);
+    expect(lookups[0]).toBe(1);
+
+    // The other bars need no more lookups
+    getStackIndex.mockClear();
+    getAxis.mockClear();
+    controller.updateElements(data, 0, 3, 'none');
+    expect([getStackIndex, getAxis].map(spy => spy.mock.calls.length)).toEqual(lookups);
+    expect(data.map(bar => bar.x)).toEqual(x);
+  });
 });
