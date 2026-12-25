@@ -688,7 +688,7 @@ export default class Scale extends Element {
   }
 
   _calculatePadding(first, last, sin, cos) {
-    const {ticks: {align, padding}, position} = this.options;
+    const {ticks: {align, padding, showLabelBackdrop}, position} = this.options;
     const isRotated = this.labelRotation !== 0;
     const labelsBelowTicks = position !== 'top' && this.axis === 'x';
 
@@ -701,12 +701,17 @@ export default class Scale extends Element {
       // Ensure that our ticks are always inside the canvas. When rotated, ticks are right aligned
       // which means that the right padding is dominated by the font height
       if (isRotated) {
+        // Labels without a backdrop are centered on the tick, so half of the additional lines are on its other side
+        const additionalLines = (size, index) => showLabelBackdrop
+          ? 0
+          : sin * Math.max(size.height - this._resolveTickFontOptions(index).lineHeight, 0) / 2;
+
         if (labelsBelowTicks) {
-          paddingLeft = cos * first.width;
+          paddingLeft = cos * first.width + additionalLines(first, 0);
           paddingRight = sin * last.height;
         } else {
           paddingLeft = sin * first.height;
-          paddingRight = cos * last.width;
+          paddingRight = cos * last.width + additionalLines(last, this.ticks.length - 1);
         }
       } else if (align === 'start') {
         paddingRight = last.width;
@@ -1260,7 +1265,8 @@ export default class Scale extends Element {
           textOffset *= -1;
         }
         if (rotation !== 0 && !optsAtIndex.showLabelBackdrop) {
-          x += (lineHeight / 2) * Math.sin(rotation);
+          // The label is rotated around the end of the tick, so move the middle of its lines there.
+          x += (textOffset + (lineCount - 1) * lineHeight / 2) * Math.sin(rotation);
         }
       } else {
         y = pixel;
