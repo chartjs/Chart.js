@@ -1409,6 +1409,8 @@ class DatasetController_2 {
     // (undocumented)
     _drawStart: any;
     // (undocumented)
+    _drawWholePoints: boolean;
+    // (undocumented)
     enableOptionSharing: boolean;
     // (undocumented)
     getAllParsedValues(scale: any): number[];
