@@ -328,6 +328,15 @@ describe('Platform.dom', function() {
       wrapper.parentNode.removeChild(wrapper);
     });
 
+    it('should leave an initially absent width attribute unset', function() {
+      const canvas = document.createElement('canvas');
+      const chart = new Chart(canvas, {options: {responsive: false}});
+
+      chart.destroy();
+
+      expect(canvas.getAttribute('width')).toBeNull();
+    });
+
     it('should restore canvas initial values', async function() {
       var wrapper = document.createElement('div');
       var canvas = document.createElement('canvas');
