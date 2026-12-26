@@ -53,7 +53,7 @@ To size a chart from the space available in its layout rather than from the view
 
 The `min-width: 0` and `min-height: 0` declarations let the container shrink even if the canvas was previously larger. Keep `responsive` enabled and set [`maintainAspectRatio`](#configuration-options) to `false` in the chart options so it uses both dimensions of the container.
 
-In a flexbox or grid layout, place this container inside the flex / grid item instead of using it as the item itself, and set `min-width: 0` on the item:
+In a flexbox or grid layout, place this container inside the flex / grid item instead of using it as the item itself, since a flexbox can stretch or shrink its items regardless of `aspect-ratio`. The item needs a width from the layout, for example with `flex: 1`, and `min-width: 0` so that it can shrink:
 
 ```html
 <div style="display: flex">
