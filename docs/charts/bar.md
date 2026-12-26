@@ -282,6 +282,8 @@ All the supported [data structures](../general/data-structures.md) can be used w
 
 Bar charts can be configured into stacked bar charts by changing the settings on the X and Y axes to enable stacking. Stacked bar charts can be used to show how one data series is made up of a number of smaller pieces.
 
+Floating bars are drawn at their specified start and end values. They neither move with the stack nor add to the height of subsequent bars.
+
 ```javascript
 const stackedBar = new Chart(ctx, {
     type: 'bar',

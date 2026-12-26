@@ -455,11 +455,15 @@ export default class BarController extends DatasetController {
     return parsed;
   }
 
+  override _stackValue(item: BarParsed, axis: BarAxis) {
+    return isFloatBar(item._custom) ? NaN : item[axis];
+  }
+
   protected override updateRangeFromParsed(range: {min: number; max: number}, scale: BarScale, parsed: BarParsed, stack: unknown): void {
-    super.updateRangeFromParsed(range, scale, parsed, stack);
     const custom = parsed._custom;
-    if (custom && scale === this._cachedMeta.vScale) {
-      // float bar: only one end of the bar is considered by `super`
+    if (!isFloatBar(custom) || scale !== this._cachedMeta.vScale) {
+      super.updateRangeFromParsed(range, scale, parsed, stack);
+    } else {
       range.min = Math.min(range.min, custom.min);
       range.max = Math.max(range.max, custom.max);
     }
@@ -715,7 +719,7 @@ export default class BarController extends DatasetController {
     const floating = isFloatBar(custom);
     let value = parsed[vScale.axis];
     let start = 0;
-    let length = _stacked ? this.applyStack(vScale, parsed, _stacked) : value;
+    let length = _stacked && !floating ? this.applyStack(vScale, parsed, _stacked) : value;
     let head: number, size: number;
 
     if (length !== value) {
@@ -726,11 +730,7 @@ export default class BarController extends DatasetController {
     if (floating) {
       value = custom.barStart;
       length = custom.barEnd - custom.barStart;
-      // bars crossing origin are not stacked
-      if (value !== 0 && sign(value) !== sign(custom.barEnd)) {
-        start = 0;
-      }
-      start += value;
+      start = value;
     }
 
     const startValue = !isNullOrUndef(baseValue) && !floating ? baseValue : start;

@@ -168,7 +168,8 @@ function updateStacks(controller, parsed) {
 
   for (let i = 0; i < ilen; ++i) {
     const item = parsed[i];
-    const {[iAxis]: index, [vAxis]: value} = item;
+    const index = item[iAxis];
+    const value = controller._stackValue(item, vAxis);
     const itemStacks = item._stacks || (item._stacks = {});
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
@@ -620,6 +621,13 @@ export default class DatasetController {
 	 */
   getDataElement(index) {
     return this._cachedMeta.data[index];
+  }
+
+  /**
+	 * @protected
+	 */
+  _stackValue(item, axis) {
+    return item[axis];
   }
 
   /**
