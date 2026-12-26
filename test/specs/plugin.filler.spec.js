@@ -382,6 +382,51 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('start and end on each index axis', function() {
+    // The alpha below and above a line at 3
+    function fillAlpha(indexAxis, fill, reverse) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 3, 3], fill, backgroundColor: 'rgb(255, 0, 0)'}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          // Different on each side, so that no edge can stand in for another
+          layout: {padding: {left: 5, right: 40, top: 15, bottom: 70}},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false},
+            [valueAxis]: {display: false, reverse, min: 0, max: 6}
+          }
+        }
+      });
+      const index = Math.round(chart.scales[indexAxis].getPixelForValue(1));
+
+      return [0.5, 2.5, 3.5, 5.5].map((value) => {
+        const pixel = Math.round(chart.scales[valueAxis].getPixelForValue(value));
+        const [x, y] = indexAxis === 'x' ? [index, pixel] : [pixel, index];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      });
+    }
+
+    for (const indexAxis of ['x', 'y']) {
+      for (const reverse of [false, true]) {
+        const name = `with indexAxis: '${indexAxis}' and reverse: ${reverse}`;
+
+        it(`should fill 'start' and 'end' up to the edges of the chart area ${name}`, function() {
+          const below = [255, 255, 0, 0];
+          const above = [0, 0, 255, 255];
+          expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
+          expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
+        });
+      }
+    }
+  });
+
   describe('stack fill', function() {
     it('should fill to the stepped line below', function() {
       const chart = window.acquireChart({
