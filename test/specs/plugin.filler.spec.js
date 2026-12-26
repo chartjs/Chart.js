@@ -382,15 +382,15 @@ describe('Plugin.filler', function() {
     });
   });
 
-  describe('boundaries on each index axis', function() {
-    // The alpha below, between and above two stacked lines at 3 and 6
-    function fillAlpha(indexAxis, fills, reverse) {
+  describe('start and end on each index axis', function() {
+    // The alpha below and above a line at 3
+    function fillAlpha(indexAxis, fill, reverse) {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
         type: 'line',
         data: {
           labels: ['a', 'b', 'c'],
-          datasets: fills.map((fill) => ({data: [3, 3, 3], fill, backgroundColor: 'rgb(255, 0, 0)'}))
+          datasets: [{data: [3, 3, 3], fill, backgroundColor: 'rgb(255, 0, 0)'}]
         },
         options: {
           animation: false,
@@ -400,13 +400,13 @@ describe('Plugin.filler', function() {
           elements: {line: {borderWidth: 0}, point: {radius: 0}},
           scales: {
             [indexAxis]: {display: false},
-            [valueAxis]: {display: false, stacked: true, reverse, min: 0, max: 9}
+            [valueAxis]: {display: false, reverse, min: 0, max: 6}
           }
         }
       });
       const index = Math.round(chart.scales[indexAxis].getPixelForValue(1));
 
-      return [0.5, 2.5, 3.5, 5.5, 6.5, 8.5].map((value) => {
+      return [0.5, 2.5, 3.5, 5.5].map((value) => {
         const pixel = Math.round(chart.scales[valueAxis].getPixelForValue(value));
         const [x, y] = indexAxis === 'x' ? [index, pixel] : [pixel, index];
         return chart.ctx.getImageData(x, y, 1, 1).data[3];
@@ -417,16 +417,11 @@ describe('Plugin.filler', function() {
       for (const reverse of [false, true]) {
         const name = `with indexAxis: '${indexAxis}' and reverse: ${reverse}`;
 
-        it(`should fill 'stack' down to the line below or the min ${name}`, function() {
-          expect(fillAlpha(indexAxis, ['stack', false], reverse)).toEqual([255, 255, 0, 0, 0, 0]);
-          expect(fillAlpha(indexAxis, [false, 'stack'], reverse)).toEqual([0, 0, 255, 255, 0, 0]);
-        });
-
         it(`should fill 'start' and 'end' up to the edges of the chart area ${name}`, function() {
-          const below = [255, 255, 0, 0, 0, 0];
-          const above = [0, 0, 255, 255, 255, 255];
-          expect(fillAlpha(indexAxis, ['start', false], reverse)).toEqual(reverse ? above : below);
-          expect(fillAlpha(indexAxis, ['end', false], reverse)).toEqual(reverse ? below : above);
+          const below = [255, 255, 0, 0];
+          const above = [0, 0, 255, 255];
+          expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
+          expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
         });
       }
     }

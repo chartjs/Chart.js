@@ -9,12 +9,11 @@ import {_isBetween, isArray} from '../../helpers/index.js';
 import {_createBoundaryLine} from './filler.helper.js';
 
 /**
- * @param {{ chart: Chart; scale: Scale; index: number; line: LineElement; axis: string; }} source
+ * @param {{ chart: Chart; scale: Scale; index: number; line: LineElement; }} source
  * @return {LineElement}
  */
 export function _buildStackLine(source) {
   const {scale, index, line} = source;
-  const axis = source.axis === 'y' ? 'y' : 'x';
   const points = [];
   const segments = line.segments;
   const sourcePoints = line.points;
@@ -22,18 +21,16 @@ export function _buildStackLine(source) {
   const steppedLines = linesBelow.filter((below) => below.options.stepped);
   const aligned = steppedLines.length && steppedLines.every((below) =>
     below.points.length === sourcePoints.length &&
-    below.points.every((point, i) => point[axis] === sourcePoints[i][axis] &&
+    below.points.every((point, i) => point.x === sourcePoints[i].x &&
       !(below.options.spanGaps && point.skip))
   );
   const owners = aligned ? new Map() : null;
-  // The edge of the chart area at the min of the scale, also when it is reversed
-  const base = scale.getPixelForDecimal(0);
-  linesBelow.push(_createBoundaryLine(axis === 'y' ? {x: base, y: null} : {x: null, y: base}, line));
+  linesBelow.push(_createBoundaryLine({x: null, y: scale.bottom}, line));
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     for (let j = segment.start; j <= segment.end; j++) {
-      addPointsBelow(points, sourcePoints[j], linesBelow, owners, axis);
+      addPointsBelow(points, sourcePoints[j], linesBelow, owners);
     }
   }
   return new LineElement({points: owners ? addSteps(points, owners) : points, options: {}});
@@ -84,14 +81,12 @@ function getLinesBelow(scale, index) {
  * @param {PointElement[]} points
  * @param {PointElement} sourcePoint
  * @param {LineElement[]} linesBelow
- * @param {Map|null} owners
- * @param {string} axis
  */
-function addPointsBelow(points, sourcePoint, linesBelow, owners, axis) {
+function addPointsBelow(points, sourcePoint, linesBelow, owners) {
   const postponed = [];
   for (let j = 0; j < linesBelow.length; j++) {
     const line = linesBelow[j];
-    const {first, last, point} = findPoint(line, sourcePoint, axis);
+    const {first, last, point} = findPoint(line, sourcePoint, 'x');
 
     if (!point || (first && last)) {
       continue;
