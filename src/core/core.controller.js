@@ -69,6 +69,18 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
+// A dataset can be removed or moved before update(). End hover on its rendered
+// elements without resolving their options against a different dataset.
+function clearDetachedHover(meta, element, dataset) {
+  element.active = false;
+  if (meta.controller._sharedOptions) {
+    element.options = meta.controller._sharedOptions;
+  }
+  if (dataset && meta.dataset) {
+    meta.dataset.active = false;
+  }
+}
+
 function moveNumericKeys(obj, start, move) {
   const keys = Object.keys(obj);
   for (const key of keys) {
@@ -1157,18 +1169,22 @@ class Chart {
 
   updateHoverStyle(items, mode, enabled) {
     const prefix = enabled ? 'set' : 'remove';
-    let meta, item, i, ilen;
 
-    if (mode === 'dataset') {
-      meta = this.getDatasetMeta(items[0].datasetIndex);
-      meta.controller['_' + prefix + 'DatasetHoverStyle']();
-    }
-
-    for (i = 0, ilen = items.length; i < ilen; ++i) {
-      item = items[i];
-      const controller = item && this.getDatasetMeta(item.datasetIndex).controller;
-      if (controller) {
+    for (let i = 0, ilen = items.length; i < ilen; ++i) {
+      const item = items[i];
+      const meta = item && this._metasets[item.datasetIndex];
+      if (!meta || !meta.controller) {
+        continue;
+      }
+      const {controller} = meta;
+      const dataset = mode === 'dataset' && i === 0;
+      if (meta._dataset === this.data.datasets[item.datasetIndex]) {
+        if (dataset) {
+          controller['_' + prefix + 'DatasetHoverStyle']();
+        }
         controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+      } else if (!enabled) {
+        clearDetachedHover(meta, item.element, dataset);
       }
     }
   }

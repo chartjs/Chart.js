@@ -3511,6 +3511,34 @@ describe('Chart', function() {
       expect(chart.getActiveElements()).toEqual([]);
     });
 
+    it('should end dataset hover when the dataset is removed before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const count = chart._metasets.length;
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+
+      chart.data.datasets.pop();
+      chart.setActiveElements([]);
+
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart._metasets.length).toBe(count);
+    });
+
+    it('should end dataset hover when the dataset is moved before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const meta = chart.getDatasetMeta(0);
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+
+      chart.data.datasets.reverse();
+      chart.setActiveElements([]);
+
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.data[0].active).toBe(false);
+      expect(meta.data[0].options).toBe(meta.data[1].options);
+      chart.update();
+      expect(chart.getDatasetMeta(1)).toBe(meta);
+      expect(meta.dataset.options.borderWidth).toBe(1);
+    });
+
     it('should not make a meta for a removed dataset that was active in hover mode \'dataset\'', function() {
       const chart = acquireDatasetModeChart();
 
