@@ -565,6 +565,16 @@ describe('Core.Interaction', function() {
           expect(elements).toEqual([meta0.data[0]]);
         });
 
+        it('should skip a hidden polar area arc at the boundary of its neighbors', function() {
+          polarChart.toggleDataVisibility(1);
+          polarChart.update('none');
+
+          const arc = polarChart.getDatasetMeta(0).data[0];
+          const evt = {native: true, x: arc.x, y: arc.y + 5};
+          const items = Chart.Interaction.modes.nearest(polarChart, evt, {axis: 'r', intersect: false});
+          expect(items.map(item => item.index)).toEqual([0, 2]);
+        });
+
         it ('should return the full circle arc of a doughnut, but not its empty arcs', function() {
           var chart = window.acquireChart({
             type: 'doughnut',
@@ -595,6 +605,12 @@ describe('Core.Interaction', function() {
 
           var elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false}).map(item => item.element);
           expect(elements).toEqual([arc]);
+
+          // At twelve o'clock the two empty arcs share the pointer's angle.
+          evt.x = arc.x;
+          evt.y = arc.y - (arc.innerRadius + arc.outerRadius) / 2;
+          const items = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false});
+          expect(items.map(item => item.index)).toEqual([1]);
         });
       });
     });
