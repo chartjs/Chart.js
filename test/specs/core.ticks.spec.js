@@ -247,4 +247,35 @@ describe('Test tick generators', function() {
       expect(Chart.Ticks.formatters.numeric.apply(scale, [1500, 1, [{value: 1000}, {value: 1500}, {value: 2000}]])).toEqual('€1,500.00');
     });
   });
+
+  describe('formatters.logarithmic', function() {
+    it('should label ticks set by the user whose significand has a floating point error', function() {
+      // 0.3 / 0.1 and 0.0003 / 0.0001 are 2.9999999999999996
+      const values = [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10];
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [0.0001, 10]}]},
+        options: {
+          locale: 'en-US',
+          scales: {
+            y: {
+              type: 'logarithmic',
+              ticks: {autoSkip: false},
+              afterBuildTicks: (scale) => {
+                scale.ticks = values.map(value => ({value}));
+              }
+            }
+          }
+        }
+      });
+      expect(getLabels(chart.scales.y).map(Number)).toEqual(values);
+    });
+
+    it('should not label the ticks between the labelled significands', function() {
+      const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
+      const ticks = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(value => ({value}));
+      const labels = ticks.map(({value}, index) => Chart.Ticks.formatters.logarithmic.apply(scale, [value, index, ticks]));
+      expect(labels).toEqual(['0.1', '0.2', '0.3', '', '0.5', '', '', '', '', '1.0']);
+    });
+  });
 });

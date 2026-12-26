@@ -1,6 +1,6 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
+import {_decimalPlaces, almostEquals, log10} from '../helpers/helpers.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -96,7 +96,8 @@ const formatters = {
       return '0';
     }
     const remain = ticks[index].significand || (tickValue / (Math.pow(10, Math.floor(log10(tickValue)))));
-    if ([1, 2, 3, 5, 10, 15].includes(remain) || index > 0.8 * ticks.length) {
+    // The division is not exact for every value: 0.3 / 0.1 is 2.9999999999999996
+    if ([1, 2, 3, 5, 10, 15].some(significand => almostEquals(remain, significand, 1e-9)) || index > 0.8 * ticks.length) {
       return formatters.numeric.call(this, tickValue, index, ticks);
     }
     return '';
