@@ -4,7 +4,7 @@ import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUnde
 import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
-import {autoSkip} from './core.scale.autoskip.js';
+import {autoSkip, skipOverlappingTicks} from './core.scale.autoskip.js';
 
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
@@ -456,9 +456,7 @@ export default class Scale extends Element {
 
     // Auto-skip
     if (tickOpts.display && (tickOpts.autoSkip || tickOpts.source === 'auto')) {
-      this.ticks = autoSkip(this, this.ticks);
-      this._labelSizes = null;
-      this.afterAutoSkip();
+      this._autoSkip();
     }
 
     if (samplingEnabled) {
@@ -626,6 +624,24 @@ export default class Scale extends Element {
     call(this.options.afterCalculateLabelRotation, [this]);
   }
   afterAutoSkip() {}
+
+  /** @private */
+  _autoSkip() {
+    const {ticks, options} = this;
+    const opts = options.ticks;
+    this.ticks = autoSkip(this, ticks);
+    const irregular = this.type === 'time' && opts.source !== 'auto' && this.ticks.length > 1;
+    // Measured widths correspond to the remaining ticks only if every
+    // label was measured and none has been skipped yet.
+    const widths = irregular ? this._getLabelSizes().widths : null;
+    const size = irregular ? this._tickSize() : 0;
+    this._labelSizes = null;
+    this.afterAutoSkip();
+    if (irregular) {
+      const useWidths = widths.length === ticks.length && ticks.length === this.ticks.length;
+      skipOverlappingTicks(this, useWidths ? widths : null, size);
+    }
+  }
 
   //
 
