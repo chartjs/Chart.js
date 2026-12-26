@@ -614,6 +614,57 @@ describe('Chart.controllers.bar', function() {
     expect(meta.controller._getStackIndex(3)).toBe(1);
   });
 
+  describe('rounded corners of a stack', function() {
+    function createChart(datasets) {
+      return window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b', 'c'], datasets},
+        options: {
+          animation: false,
+          borderRadius: 8,
+          scales: {x: {stacked: true}, y: {stacked: true}}
+        }
+      });
+    }
+
+    const getRounded = (chart, datasetIndex) => chart.getDatasetMeta(datasetIndex).data.map(bar => bar.enableBorderRadius);
+
+    [1, -1].forEach(function(sign) {
+      const side = sign > 0 ? 'top' : 'bottom';
+
+      it(`should round the new ${side} bar when the last value of the ${side} dataset is removed`, function() {
+        const chart = createChart([{data: [sign, sign, sign]}, {data: [sign, sign, sign]}]);
+        expect(getRounded(chart, 0)).toEqual([false, false, false]);
+
+        chart.data.datasets[1].data.pop();
+        chart.update();
+
+        expect(getRounded(chart, 0)).toEqual([false, false, true]);
+        expect(getRounded(chart, 1)).toEqual([true, true]);
+      });
+    });
+
+    it('should round the new top bars when the top dataset gets a shorter data array', function() {
+      const chart = createChart([{data: [1, 2, 3]}, {data: [4, 5, 6]}]);
+
+      chart.data.datasets[1].data = [4];
+      chart.update();
+
+      expect(getRounded(chart, 0)).toEqual([false, true, true]);
+      expect(getRounded(chart, 1)).toEqual([true]);
+    });
+
+    it('should round the new top bars when the top dataset moves to another stack', function() {
+      const chart = createChart([{data: [1, 2, 3], stack: 'a'}, {data: [4, 5, 6], stack: 'a'}]);
+
+      chart.data.datasets[1].stack = 'b';
+      chart.update();
+
+      expect(getRounded(chart, 0)).toEqual([true, true, true]);
+      expect(getRounded(chart, 1)).toEqual([true, true, true]);
+    });
+  });
+
   describe('stack order with hidden datasets', function() {
     it('should keep the stack order when the first dataset of a stack is hidden', function() {
       var chart = window.acquireChart({

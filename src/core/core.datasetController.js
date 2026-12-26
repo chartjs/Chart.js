@@ -151,6 +151,12 @@ function getLastIndexInStack(stack, metas, positive) {
   return null;
 }
 
+/** Updates which of the visible datasets has the top and the bottom value of the stack. */
+function updateStackEnds(stack, metas) {
+  stack._top = getLastIndexInStack(stack, metas, true);
+  stack._bottom = getLastIndexInStack(stack, metas, false);
+}
+
 function updateStacks(controller, parsed) {
   if (!parsed.length) {
     return;
@@ -173,8 +179,7 @@ function updateStacks(controller, parsed) {
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
 
-    stack._top = getLastIndexInStack(stack, visibleMetas, true);
-    stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
+    updateStackEnds(stack, visibleMetas);
 
     const visualValues = stack._visualValues || (stack._visualValues = {});
     visualValues[datasetIndex] = value;
@@ -221,12 +226,18 @@ function clearStacks(meta, items) {
   }
 
   items = items || meta._parsed;
+  const visibleMetas = meta.vScale.getMatchingVisibleMetas(meta.type);
   // Indexed loop: `for...of` allocates an iterator result per item until optimized
   for (let i = 0, ilen = items.length; i < ilen; ++i) {
     const parsed = items[i];
     // An element inserted but not yet parsed has no entry and nothing to clear
     if (parsed) {
       clearItemStack(parsed._stacks, axis, datasetIndex);
+      // The datasets left in the stack may be parsed already, so they would not update its ends
+      const stack = parsed._stacks && parsed._stacks[axis];
+      if (stack && (stack._top === datasetIndex || stack._bottom === datasetIndex)) {
+        updateStackEnds(stack, visibleMetas);
+      }
     }
   }
 }
