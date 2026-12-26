@@ -2430,4 +2430,100 @@ describe('Chart.controllers.bar', function() {
 
     chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
+
+  it('should stack multiple positive and negative values at the same index within a dataset', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        datasets: [
+          {
+            data: [
+              {x: 'eth0', y: 10},
+              {x: 'eth0', y: -5},
+              {x: 'eth0', y: 20},
+              {x: 'eth0', y: -8}
+            ]
+          },
+          {
+            data: [
+              {x: 'eth0', y: 15},
+              {x: 'eth0', y: -7}
+            ]
+          }
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: {stacked: true},
+          y: {stacked: true}
+        }
+      }
+    });
+
+    const yScale = chart.scales.y;
+    const meta0 = chart.getDatasetMeta(0);
+    const meta1 = chart.getDatasetMeta(1);
+
+    expect(meta0.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(0));
+    expect(meta0.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(10));
+    expect(meta0.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(0));
+    expect(meta0.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-5));
+    expect(meta0.data[2].base).toBeCloseToPixel(yScale.getPixelForValue(10));
+    expect(meta0.data[2].y).toBeCloseToPixel(yScale.getPixelForValue(30));
+    expect(meta0.data[3].base).toBeCloseToPixel(yScale.getPixelForValue(-5));
+    expect(meta0.data[3].y).toBeCloseToPixel(yScale.getPixelForValue(-13));
+
+    expect(meta1.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(30));
+    expect(meta1.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(45));
+    expect(meta1.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(-13));
+    expect(meta1.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-20));
+
+    // Popping two items at 'eth0' keeps the remaining items at 'eth0' stacked
+    chart.data.datasets[0].data.pop();
+    chart.data.datasets[0].data.pop();
+    chart.update();
+
+    expect(meta1.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(10));
+    expect(meta1.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(25));
+    expect(meta1.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(-5));
+    expect(meta1.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-12));
+  });
+
+  it('should track _top and _bottom independently when a dataset has both positive and negative values at the same index', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        datasets: [
+          {
+            data: [
+              {x: 'a', y: -5},
+              {x: 'a', y: 10}
+            ]
+          },
+          {
+            data: [
+              {x: 'a', y: 15}
+            ]
+          }
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: {stacked: true},
+          y: {stacked: true}
+        }
+      }
+    });
+
+    const stack = chart._stacks['x.y.bar'][0];
+    expect(stack._top).toBe(1);
+    expect(stack._bottom).toBe(0);
+
+    chart.setDatasetVisibility(1, false);
+    chart.update();
+    expect(stack._top).toBe(0);
+    expect(stack._bottom).toBe(0);
+  });
 });

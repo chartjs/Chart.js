@@ -1,4 +1,4 @@
-import DatasetController from '../core/core.datasetController.js';
+import DatasetController, {updateStackVisualValue} from '../core/core.datasetController.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -759,7 +759,7 @@ export default class BarController extends DatasetController {
 
       if (_stacked && !floating) {
         // visual data coordinates after applying minBarLength
-        parsed._stacks[vScale.axis]._visualValues[datasetIndex] = vScale.getValueForPixel(head) - vScale.getValueForPixel(base);
+        updateStackVisualValue(parsed, vScale.axis, datasetIndex, vScale.getValueForPixel(head) - vScale.getValueForPixel(base));
       }
     }
 

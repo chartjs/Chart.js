@@ -68,9 +68,108 @@ function getSortedDatasetIndices(chart, filterVisible) {
   return keys;
 }
 
+const stackItemsMap = new WeakMap();
+const multiStackMap = new WeakMap();
+const visualItemValues = new WeakMap();
+
+const isSameDatasetStacked = (controller) =>
+  controller && controller.constructor.dataElementType && controller.constructor.dataElementType.id === 'bar';
+
+function computeMultiStack(items, axis, stackWithinDataset) {
+  let pos = 0;
+  let neg = 0;
+  let single = 0;
+  let visualPos = 0;
+  let visualNeg = 0;
+  let visualSingle = 0;
+  let hasPos = false;
+  let hasNeg = false;
+  for (let i = 0, ilen = items.length; i < ilen; ++i) {
+    const item = items[i];
+    const val = item[axis];
+    if (!isFinite(val)) {
+      continue;
+    }
+    const vval = visualItemValues.has(item) ? visualItemValues.get(item) : val;
+    single = stackWithinDataset ? single + val : val;
+    visualSingle = stackWithinDataset ? visualSingle + vval : vval;
+    if (val > 0) {
+      pos = stackWithinDataset ? pos + val : val;
+      visualPos = stackWithinDataset ? visualPos + vval : vval;
+      hasPos = true;
+    } else if (val < 0) {
+      neg = stackWithinDataset ? neg + val : val;
+      visualNeg = stackWithinDataset ? visualNeg + vval : vval;
+      hasNeg = true;
+    }
+  }
+  return {items, pos, neg, single, visualPos, visualNeg, visualSingle, hasPos, hasNeg};
+}
+
+function syncStackDataset(stack, datasetIndex, axis, entry, stackWithinDataset) {
+  const visualValues = stack._visualValues || (stack._visualValues = {});
+  let multi = multiStackMap.get(stack);
+  if (!entry || (isArray(entry) && !entry.length)) {
+    delete stack[datasetIndex];
+    if (visualValues[datasetIndex] !== undefined) {
+      delete visualValues[datasetIndex];
+    }
+    if (multi) {
+      delete multi[datasetIndex];
+    }
+    return;
+  }
+  if (isArray(entry)) {
+    if (entry.length === 1) {
+      const itemsMap = stackItemsMap.get(stack);
+      entry = itemsMap[datasetIndex] = entry[0];
+    } else {
+      if (!multi) {
+        multi = {};
+        multiStackMap.set(stack, multi);
+      }
+      const summary = computeMultiStack(entry, axis, stackWithinDataset);
+      multi[datasetIndex] = summary;
+      stack[datasetIndex] = summary.single;
+      visualValues[datasetIndex] = summary.visualSingle;
+      return;
+    }
+  }
+  if (multi) {
+    delete multi[datasetIndex];
+  }
+  const value = entry[axis];
+  stack[datasetIndex] = value;
+  visualValues[datasetIndex] = visualItemValues.has(entry) ? visualItemValues.get(entry) : value;
+}
+
+/**
+ * @internal
+ */
+export function updateStackVisualValue(parsed, axis, datasetIndex, visualValue) {
+  const stacks = parsed._stacks;
+  const stack = stacks && stacks[axis];
+  if (!stack) {
+    return;
+  }
+  visualItemValues.set(parsed, visualValue);
+  const entries = stackItemsMap.get(stack);
+  const entry = entries && entries[datasetIndex];
+  if (isArray(entry) && entry.length > 1) {
+    syncStackDataset(stack, datasetIndex, axis, entry, true);
+  } else {
+    stack._visualValues[datasetIndex] = visualValue;
+  }
+}
+
 function applyStack(stack, value, dsIndex, options = {}) {
   const keys = stack.keys;
   const singleMode = options.mode === 'single';
+  const item = options.item;
+  const axis = options.axis;
+  const useVisual = options.visual;
+  const multi = options.multi;
+  const stackWithinDataset = options.stackWithinDataset;
   let i, ilen, datasetIndex, otherValue;
 
   if (value === null) {
@@ -82,14 +181,44 @@ function applyStack(stack, value, dsIndex, options = {}) {
     datasetIndex = +keys[i];
     if (datasetIndex === dsIndex) {
       found = true;
+      const dsEntry = stackWithinDataset && multi && multi[dsIndex];
+      if (dsEntry && item) {
+        const items = dsEntry.items;
+        const itemIdx = items.indexOf(item);
+        const itemVal = value;
+        for (let j = 0; j < itemIdx; ++j) {
+          const prev = items[j];
+          const prevVal = useVisual && visualItemValues.has(prev) ? visualItemValues.get(prev) : prev[axis];
+          if (isFinite(prevVal) && (singleMode || (itemVal === 0 || sign(itemVal) === sign(prevVal)))) {
+            value += prevVal;
+          }
+        }
+      }
       if (options.all) {
         continue;
       }
       break;
     }
-    otherValue = stack.values[datasetIndex];
-    if (isFinite(otherValue) && (singleMode || (value === 0 || sign(value) === sign(otherValue)))) {
-      value += otherValue;
+    const entry = multi && multi[datasetIndex];
+    if (entry) {
+      if (singleMode) {
+        value += useVisual ? entry.visualSingle : entry.single;
+      } else if (value === 0) {
+        if (entry.hasPos) {
+          value += useVisual ? entry.visualPos : entry.pos;
+        } else if (entry.hasNeg) {
+          value += useVisual ? entry.visualNeg : entry.neg;
+        }
+      } else if (sign(value) > 0 && entry.hasPos) {
+        value += useVisual ? entry.visualPos : entry.pos;
+      } else if (sign(value) < 0 && entry.hasNeg) {
+        value += useVisual ? entry.visualNeg : entry.neg;
+      }
+    } else {
+      otherValue = stack.values[datasetIndex];
+      if (isFinite(otherValue) && (singleMode || (value === 0 || sign(value) === sign(otherValue)))) {
+        value += otherValue;
+      }
     }
   }
 
@@ -140,18 +269,51 @@ function getOrCreateStack(stacks, stackKey, indexValue) {
 }
 
 function getLastIndexInStack(stack, metas, positive) {
+  const multi = multiStackMap.get(stack);
   for (let i = metas.length - 1; i >= 0; --i) {
     const meta = metas[i];
-    const value = stack[meta.index];
-    if ((positive && value > 0) || (!positive && value < 0)) {
-      return meta.index;
+    const entry = multi && multi[meta.index];
+    if (entry) {
+      if (positive ? entry.hasPos : entry.hasNeg) {
+        return meta.index;
+      }
+    } else {
+      const value = stack[meta.index];
+      if ((positive && value > 0) || (!positive && value < 0)) {
+        return meta.index;
+      }
     }
   }
 
   return null;
 }
 
-function updateStacks(controller, parsed) {
+function addItemToStack(stack, datasetIndex, item, axis, allParsed, sortIfNeeded, stackWithinDataset) {
+  let entries = stackItemsMap.get(stack);
+  if (!entries) {
+    entries = {};
+    stackItemsMap.set(stack, entries);
+  }
+  const existing = entries[datasetIndex];
+  if (!existing) {
+    entries[datasetIndex] = item;
+  } else if (isArray(existing)) {
+    if (existing.indexOf(item) === -1) {
+      existing.push(item);
+      if (sortIfNeeded) {
+        existing.sort((a, b) => allParsed.indexOf(a) - allParsed.indexOf(b));
+      }
+    }
+  } else if (existing !== item) {
+    const arr = entries[datasetIndex] = [existing, item];
+    if (sortIfNeeded) {
+      arr.sort((a, b) => allParsed.indexOf(a) - allParsed.indexOf(b));
+    }
+  }
+  syncStackDataset(stack, datasetIndex, axis, entries[datasetIndex], stackWithinDataset);
+}
+
+function updateStacks(controller, parsed, start = 0) {
   if (!parsed.length) {
     return;
   }
@@ -163,21 +325,21 @@ function updateStacks(controller, parsed) {
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
   const visibleMetas = vScale.getMatchingVisibleMetas(meta.type);
+  const allParsed = meta._parsed;
+  const partialMidInsert = parsed !== allParsed && start + parsed.length < allParsed.length;
+  const stackWithinDataset = isSameDatasetStacked(controller);
   const ilen = parsed.length;
   let stack;
 
   for (let i = 0; i < ilen; ++i) {
     const item = parsed[i];
-    const {[iAxis]: index, [vAxis]: value} = item;
+    const {[iAxis]: index} = item;
     const itemStacks = item._stacks || (item._stacks = {});
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
-    stack[datasetIndex] = value;
+    addItemToStack(stack, datasetIndex, item, vAxis, allParsed, partialMidInsert, stackWithinDataset);
 
     stack._top = getLastIndexInStack(stack, visibleMetas, true);
     stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
-
-    const visualValues = stack._visualValues || (stack._visualValues = {});
-    visualValues[datasetIndex] = value;
   }
 }
 
@@ -220,24 +382,51 @@ function clearStacks(meta, items) {
     return;
   }
 
+  const stackWithinDataset = isSameDatasetStacked(meta.controller);
   items = items || meta._parsed;
   // Indexed loop: `for...of` allocates an iterator result per item until optimized
   for (let i = 0, ilen = items.length; i < ilen; ++i) {
     const parsed = items[i];
     // An element inserted but not yet parsed has no entry and nothing to clear
     if (parsed) {
-      clearItemStack(parsed._stacks, axis, datasetIndex);
+      clearItemStack(parsed._stacks, axis, datasetIndex, parsed, stackWithinDataset);
     }
   }
 }
 
-function clearItemStack(stacks, axis, datasetIndex) {
+function clearItemStack(stacks, axis, datasetIndex, item, stackWithinDataset) {
+  if (item) {
+    visualItemValues.delete(item);
+  }
   if (!stacks || stacks[axis] === undefined || stacks[axis][datasetIndex] === undefined) {
     return;
   }
-  delete stacks[axis][datasetIndex];
-  if (stacks[axis]._visualValues !== undefined && stacks[axis]._visualValues[datasetIndex] !== undefined) {
-    delete stacks[axis]._visualValues[datasetIndex];
+  const stack = stacks[axis];
+  const entries = stackItemsMap.get(stack);
+  if (entries && entries[datasetIndex] !== undefined) {
+    const entry = entries[datasetIndex];
+    if (isArray(entry)) {
+      const idx = item ? entry.indexOf(item) : -1;
+      if (idx !== -1) {
+        entry.splice(idx, 1);
+      } else {
+        entry.length = 0;
+      }
+      if (!entry.length) {
+        delete entries[datasetIndex];
+      }
+      syncStackDataset(stack, datasetIndex, axis, entries[datasetIndex], stackWithinDataset);
+      return;
+    }
+    if (!item || entry === item) {
+      delete entries[datasetIndex];
+      syncStackDataset(stack, datasetIndex, axis, undefined, stackWithinDataset);
+      return;
+    }
+  }
+  delete stack[datasetIndex];
+  if (stack._visualValues !== undefined && stack._visualValues[datasetIndex] !== undefined) {
+    delete stack._visualValues[datasetIndex];
   }
 }
 
@@ -489,6 +678,9 @@ export default class DatasetController {
     let i, cur, parsed;
 
     if (this._parsing === false) {
+      if (_stacked && meta._parsed.length) {
+        clearStacks(meta);
+      }
       meta._parsed = data;
       meta._sorted = true;
       parsed = data;
@@ -502,11 +694,16 @@ export default class DatasetController {
       }
 
       const _parsed = meta._parsed;
-      if (_parsed.length < start + count) {
+      const oldLen = _parsed.length;
+      if (oldLen < start + count) {
         // Grow once, instead of on every assignment below
         _parsed.length = start + count;
       }
+      const replaced = _stacked ? [] : null;
       for (i = 0; i < count; ++i) {
+        if (replaced && i + start < oldLen && _parsed[i + start]) {
+          replaced.push(_parsed[i + start]);
+        }
         _parsed[i + start] = cur = parsed[i];
         if (sorted) {
           if (isNotInOrder(cur, prev, iAxis)) {
@@ -515,11 +712,14 @@ export default class DatasetController {
           prev = cur;
         }
       }
+      if (replaced && replaced.length) {
+        clearStacks(meta, replaced);
+      }
       meta._sorted = sorted;
     }
 
     if (_stacked) {
-      updateStacks(this, parsed);
+      updateStacks(this, parsed, start);
     }
   }
 
@@ -629,11 +829,19 @@ export default class DatasetController {
     const chart = this.chart;
     const meta = this._cachedMeta;
     const value = parsed[scale.axis];
+    const bucket = parsed._stacks[scale.axis];
     const stack = {
       keys: getSortedDatasetIndices(chart, true),
-      values: parsed._stacks[scale.axis]._visualValues
+      values: bucket._visualValues
     };
-    return applyStack(stack, value, meta.index, {mode});
+    return applyStack(stack, value, meta.index, {
+      mode,
+      item: parsed,
+      axis: scale.axis,
+      multi: multiStackMap.get(bucket),
+      visual: true,
+      stackWithinDataset: isSameDatasetStacked(this)
+    });
   }
 
   /**
@@ -645,7 +853,12 @@ export default class DatasetController {
     const values = stack && parsed._stacks[scale.axis];
     if (stack && values) {
       stack.values = values;
-      value = applyStack(stack, parsedValue, this._cachedMeta.index);
+      value = applyStack(stack, parsedValue, this._cachedMeta.index, {
+        item: parsed,
+        axis: scale.axis,
+        multi: multiStackMap.get(values),
+        stackWithinDataset: isSameDatasetStacked(this)
+      });
     }
     range.min = Math.min(range.min, value);
     range.max = Math.max(range.max, value);
@@ -1124,6 +1337,9 @@ export default class DatasetController {
 
     if (this._parsing) {
       move(meta._parsed);
+      for (i = start; i < end; ++i) {
+        meta._parsed[i] = undefined;
+      }
     }
 
     if (this._newElements) {
