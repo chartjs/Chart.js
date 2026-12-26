@@ -3587,6 +3587,15 @@ describe('Chart', function() {
   });
 
   describe('platform', function() {
+    it('should reuse a supplied platform instance across charts', function() {
+      const platform = new Chart.platforms.BasicPlatform();
+      const first = acquireChart({type: 'line', platform});
+      const second = acquireChart({type: 'bar', platform});
+
+      expect(first.platform).toBe(platform);
+      expect(second.platform).toBe(platform);
+    });
+
     it('should use the platform constructor provided in config', function() {
       const chart = acquireChart({
         platform: Chart.platforms.BasicPlatform,
