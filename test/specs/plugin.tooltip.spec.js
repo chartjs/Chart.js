@@ -37,6 +37,23 @@ describe('Plugin.Tooltip', function() {
       expect(chart.tooltip.body[1].lines).toEqual(['15']);
     });
 
+    it.each(['scatter', 'bubble'])('should prefer zero labels over the category in %s tooltips', async function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: [0, ''],
+          datasets: [{data: [{x: 'a', y: 2, r: 5}, {x: 'b', y: 4, r: 5}]}]
+        },
+        options: {scales: {x: {type: 'category', offset: true, labels: ['a', 'b']}}}
+      });
+
+      const points = chart.getDatasetMeta(0).data;
+      await triggerMouseEvent(chart, 'mousemove', points[0]);
+      expect(chart.tooltip.title).toEqual(['0']);
+      await triggerMouseEvent(chart, 'mousemove', points[1]);
+      expect(chart.tooltip.title).toEqual(['b']);
+    });
+
     it('should only add a separator for labeled points in dataset mode', async function() {
       const chart = window.acquireChart({
         type: 'scatter',
