@@ -95,6 +95,26 @@ describe('Chart.controllers.bubble', function() {
       expect(points[4].options.radius).toBe(12);
     });
 
+    it('should retain the first coordinate after consecutive null appends', function() {
+      const data = [null];
+      const chart = chartFor(data);
+
+      for (let i = 0; i < 64; ++i) {
+        data.push(null);
+        chart.update();
+      }
+
+      data.push(point(6, 10, 12));
+      chart.update();
+
+      const points = chart.getDatasetMeta(0).data;
+      expect(points.slice(0, -1).every(item => item.skip)).toBe(true);
+      expect(points.at(-1).skip).toBe(false);
+      expect(points.at(-1).x).toBeCloseTo(chart.scales.x.getPixelForValue(6));
+      expect(points.at(-1).y).toBeCloseTo(chart.scales.y.getPixelForValue(10));
+      expect(points.at(-1).options.radius).toBe(12);
+    });
+
     it('should retain the coordinates after a leading undefined point', function() {
       const chart = chartFor([undefined, point(1, 2, 5)]);
       const points = chart.getDatasetMeta(0).data;
