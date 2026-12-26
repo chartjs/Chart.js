@@ -23,6 +23,11 @@ const getOrCreateTooltip = (chart) => {
 
     tooltipEl.appendChild(table);
     chart.canvas.parentNode.appendChild(tooltipEl);
+
+    // A table cell can be the canvas offset parent without positioning the tooltip.
+    if (chart.canvas.offsetParent !== tooltipEl.offsetParent) {
+      chart.canvas.parentNode.style.position = 'relative';
+    }
   }
 
   return tooltipEl;
