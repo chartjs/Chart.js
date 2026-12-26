@@ -984,7 +984,7 @@ describe('Time scale tests', function() {
     ['time', 'timeseries'].forEach(function(type) {
       ['auto', 'data', 'labels'].forEach(function(source) {
         ['data', 'ticks'].forEach(function(bounds) {
-          function createScale(labels, options) {
+          function createTimeScale(labels, options) {
             return window.acquireChart({
               type: 'line',
               data: {
@@ -1000,11 +1000,11 @@ describe('Time scale tests', function() {
           }
 
           it('should use it for type "' + type + '", ticks.source "' + source + '" and bounds "' + bounds + '"', function() {
-            const start = createScale([1000, 2000], {min: 0});
+            const start = createTimeScale([1000, 2000], {min: 0});
             expect(start.min).toBe(0);
             expect(start.max).toBe(2000);
 
-            const end = createScale([-2000, -1000], {max: 0});
+            const end = createTimeScale([-2000, -1000], {max: 0});
             expect(end.min).toBe(-2000);
             expect(end.max).toBe(0);
           });
