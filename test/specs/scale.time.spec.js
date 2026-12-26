@@ -980,6 +980,39 @@ describe('Time scale tests', function() {
     });
   });
 
+  describe('when min or max is the epoch', function() {
+    ['time', 'timeseries'].forEach(function(type) {
+      ['auto', 'data', 'labels'].forEach(function(source) {
+        ['data', 'ticks'].forEach(function(bounds) {
+          function createScale(labels, options) {
+            return window.acquireChart({
+              type: 'line',
+              data: {
+                labels: labels,
+                datasets: [{data: [1, 2]}]
+              },
+              options: {
+                scales: {
+                  x: {type: type, bounds: bounds, ticks: {source: source}, ...options}
+                }
+              }
+            }).scales.x;
+          }
+
+          it('should use it for type "' + type + '", ticks.source "' + source + '" and bounds "' + bounds + '"', function() {
+            const start = createScale([1000, 2000], {min: 0});
+            expect(start.min).toBe(0);
+            expect(start.max).toBe(2000);
+
+            const end = createScale([-2000, -1000], {max: 0});
+            expect(end.min).toBe(-2000);
+            expect(end.max).toBe(0);
+          });
+        });
+      });
+    });
+  });
+
   describe('when min and/or max are defined', function() {
     ['auto', 'data', 'labels'].forEach(function(source) {
       ['data', 'ticks'].forEach(function(bounds) {
