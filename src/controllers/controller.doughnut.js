@@ -217,19 +217,24 @@ export default class DoughnutController extends DatasetController {
     const arcs = meta.data;
     const spacing = this.getMaxBorderWidth() + this.getMaxOffset(arcs) + this.options.spacing;
     const maxSize = Math.max((Math.min(chartArea.width, chartArea.height) - spacing) / 2, 0);
-    const cutout = Math.min(toPercentage(this.options.cutout, maxSize), 1);
     const chartWeight = this._getRingWeight(this.index);
 
     // Compute the maximal rotation & circumference limits.
     // If we only consider our dataset, this can cause problems when two datasets
     // are both less than a circle with different rotations (starting angles)
     const {circumference, rotation} = this._getRotationExtents();
-    const {ratioX, ratioY, offsetX, offsetY} = getRatioAndOffset(rotation, circumference, cutout);
-    const maxWidth = (chartArea.width - spacing) / ratioX;
-    const maxHeight = (chartArea.height - spacing) / ratioY;
-    const maxRadius = Math.max(Math.min(maxWidth, maxHeight) / 2, 0);
-    const outerRadius = toDimension(this.options.radius, maxRadius);
-    const innerRadius = Math.max(outerRadius * cutout, 0);
+    const getSize = (radius) => {
+      const cutout = radius > 0 ? Math.min(toPercentage(this.options.cutout, radius), 1) : 0;
+      const {ratioX, ratioY, offsetX, offsetY} = getRatioAndOffset(rotation, circumference, cutout);
+      const maxWidth = (chartArea.width - spacing) / ratioX;
+      const maxHeight = (chartArea.height - spacing) / ratioY;
+      const maxRadius = Math.max(Math.min(maxWidth, maxHeight) / 2, 0);
+      return {outerRadius: toDimension(this.options.radius, maxRadius), offsetX, offsetY};
+    };
+    // The share of the radius that a cutout in pixels takes is only known once the radius is,
+    // so the size is calculated again with the radius of the first calculation.
+    const {outerRadius, offsetX, offsetY} = getSize(getSize(maxSize).outerRadius);
+    const innerRadius = Math.max(Math.min(toDimension(this.options.cutout, outerRadius), outerRadius), 0);
     const radiusLength = (outerRadius - innerRadius) / this._getVisibleDatasetWeightTotal();
     this.offsetX = offsetX * outerRadius;
     this.offsetY = offsetY * outerRadius;

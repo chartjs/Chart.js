@@ -215,6 +215,70 @@ describe('Chart.controllers.doughnut', function() {
     });
   });
 
+  describe('cutout in pixels', function() {
+    function createArc(options) {
+      var chart = window.acquireChart({
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [1]
+          }],
+          labels: ['label0']
+        },
+        options: {
+          plugins: {
+            legend: false,
+            title: false
+          },
+          elements: {
+            arc: {
+              borderWidth: 0
+            }
+          },
+          ...options
+        }
+      });
+
+      return chart.getDatasetMeta(0).data[0];
+    }
+
+    it('should be the inner radius of a full circle', function() {
+      var arc = createArc({cutout: 100});
+
+      expect(arc.outerRadius).toBeCloseToPixel(256);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should be the inner radius when the circumference is limited', function() {
+      var arc = createArc({cutout: 100, rotation: 270, circumference: 90});
+
+      expect(arc.outerRadius).toBeCloseToPixel(512);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should be the inner radius when the radius is set', function() {
+      var arc = createArc({cutout: 100, radius: '60%'});
+
+      expect(arc.outerRadius).toBeCloseToPixel(154);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should not be larger than the outer radius', function() {
+      var arc = createArc({cutout: 200, radius: 150});
+
+      expect(arc.outerRadius).toBeCloseToPixel(150);
+      expect(arc.innerRadius).toBeCloseToPixel(150);
+    });
+
+    it('should keep a narrow arc inside the chart area', function() {
+      var arc = createArc({cutout: 120, rotation: -10, circumference: 20});
+
+      expect(arc.innerRadius).toBeCloseToPixel(120);
+      expect(arc.y - arc.outerRadius).toBeGreaterThan(-1);
+      expect(arc.y - arc.innerRadius * Math.cos(Math.PI / 18)).toBeLessThan(513);
+    });
+  });
+
   it('should treat negative values as positive', function() {
     var chart = window.acquireChart({
       type: 'doughnut',
