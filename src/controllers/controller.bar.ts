@@ -746,15 +746,22 @@ export default class BarController extends DatasetController {
     size = head - base;
 
     if (Math.abs(size) < minBarLength) {
-      size = barSign(size, vScale, actualBase) * minBarLength;
-      if (value === actualBase) {
+      const origBase = base;
+      const origHead = head;
+      const origSize = size;
+      size = barSign(origSize, vScale, floating ? startValue : actualBase) * minBarLength;
+      if (floating) {
+        base -= (size - origSize) / 2;
+      } else if (value === actualBase) {
         base -= size / 2;
       }
       const startPixel = vScale.getPixelForDecimal(0);
       const endPixel = vScale.getPixelForDecimal(1);
       const min = Math.min(startPixel, endPixel);
       const max = Math.max(startPixel, endPixel);
-      base = Math.max(Math.min(base, max), min);
+      if (Math.max(origBase, origHead) >= min && Math.min(origBase, origHead) <= max) {
+        base = Math.max(Math.min(base, max), min);
+      }
       head = base + size;
 
       if (_stacked && !floating) {

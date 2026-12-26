@@ -2060,6 +2060,53 @@ describe('Chart.controllers.bar', function() {
     expect(data[1].base - minBarLength + halfBaseLine).toEqual(data[1].x);
   });
 
+  ['x', 'y'].forEach(function(indexAxis) {
+    it('should center short floating bars around their value and keep off-screen bars outside chart area with minBarLength and indexAxis ' + indexAxis, function() {
+      var minBarLength = 10;
+      var valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      var prop = indexAxis === 'x' ? 'y' : 'x';
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['before', 'zero', 'tiny', 'after'],
+          datasets: [{
+            minBarLength,
+            data: [[0, 0], [50, 50], [60, 60.01], [200, 200]]
+          }]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {
+            [valueAxis]: {
+              min: 20,
+              max: 100
+            }
+          }
+        }
+      });
+
+      var meta = chart.getDatasetMeta(0);
+      var scale = meta.vScale;
+      var data = meta.data;
+      var startPixel = scale.getPixelForDecimal(0);
+      var endPixel = scale.getPixelForDecimal(1);
+      var minPixel = Math.min(startPixel, endPixel);
+      var maxPixel = Math.max(startPixel, endPixel);
+
+      // Zero-span and sub-minBarLength floating bars inside the scale are centered on their midpoint.
+      expect(Math.abs(data[1][prop] - data[1].base)).toBeCloseTo(minBarLength, 5);
+      expect((data[1][prop] + data[1].base) / 2).toBeCloseToPixel(scale.getPixelForValue(50));
+
+      expect(Math.abs(data[2][prop] - data[2].base)).toBeCloseTo(minBarLength, 5);
+      expect((data[2][prop] + data[2].base) / 2).toBeCloseToPixel(scale.getPixelForValue(60.005));
+
+      // Completely off-screen bars stay strictly outside the visible scale bounds instead of clamping onto the edge.
+      expect(Math.max(data[0][prop], data[0].base) < minPixel || Math.min(data[0][prop], data[0].base) > maxPixel).toBe(true);
+      expect(Math.max(data[3][prop], data[3].base) < minPixel || Math.min(data[3][prop], data[3].base) > maxPixel).toBe(true);
+    });
+  });
+
   it('should respect the data visibility settings', function() {
     var chart = window.acquireChart({
       type: 'bar',
