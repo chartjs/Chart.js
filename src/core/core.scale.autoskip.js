@@ -47,6 +47,72 @@ export function autoSkip(scale, ticks) {
 }
 
 /**
+ * An even step through the ticks need not be an even distance in time.
+ * Walk in chronological order so reversing the axis keeps the same date
+ * in a cluster. Use a common size for majors so replacing a minor with a
+ * major cannot cause a collision with the preceding label.
+ * @param {import('./core.scale.js').default} scale
+ * @param {number[] | null} widths
+ * @param {number} size
+ * @private
+ */
+export function skipOverlappingTicks(scale, widths, size) {
+  const opts = scale.options.ticks;
+  const individual = widths && scale.isHorizontal() && !scale.labelRotation
+    && opts.align === 'center' && !opts.major.enabled;
+  const reverse = isDescending(scale.ticks);
+  const candidates = scale.ticks.map((tick, i) => ({
+    tick,
+    size: individual ? widths[i] + opts.autoSkipPadding : size
+  }));
+  if (reverse) {
+    candidates.reverse();
+  }
+
+  // Recomputing offsets can reduce the space between labels. Repeat
+  // only if a tick was dropped and the offsets need recalculating.
+  do {
+    const kept = keepSeparated(scale, candidates);
+    if (kept === candidates.length) {
+      break;
+    }
+    candidates.length = kept;
+    scale.ticks = candidates.map(c => c.tick);
+    if (reverse) {
+      scale.ticks.reverse();
+    }
+    if (!scale.options.offsetAfterAutoskip) {
+      break;
+    }
+    scale.afterAutoSkip();
+  } while (candidates.length > 1);
+}
+
+/**
+ * Compact the candidates in place, returning the number kept.
+ * @param {import('./core.scale.js').default} scale
+ * @param {{tick: Tick, size: number}[]} candidates
+ */
+function keepSeparated(scale, candidates) {
+  let kept = 1;
+  let lastPixel = scale.getPixelForValue(candidates[0].tick.value);
+  for (let i = 1; i < candidates.length; i++) {
+    const current = candidates[i];
+    const last = candidates[kept - 1];
+    const pixel = scale.getPixelForValue(current.tick.value);
+    if (Math.abs(pixel - lastPixel) + 1e-6 < (current.size + last.size) / 2) {
+      if (!current.tick.major || last.tick.major) {
+        continue;
+      }
+      kept--;
+    }
+    candidates[kept++] = current;
+    lastPixel = pixel;
+  }
+  return kept;
+}
+
+/**
  * Repeats the same whole step from each major, and drops a tick closer than
  * one step to the next major. Before the first and after the last major,
  * majors are assumed at the average major spacing; a single major runs to the

@@ -585,6 +585,7 @@ describe('Time scale tests', function() {
   });
 
   describe('when ticks.source', function() {
+    // Test which timestamps are generated, including dates too close to display together.
     describe('is "labels"', function() {
       let chart;
 
@@ -603,7 +604,8 @@ describe('Time scale tests', function() {
                   parser: 'YYYY'
                 },
                 ticks: {
-                  source: 'labels'
+                  source: 'labels',
+                  autoSkip: false
                 }
               }
             }
@@ -694,7 +696,8 @@ describe('Time scale tests', function() {
                   parser: 'YYYY'
                 },
                 ticks: {
-                  source: 'data'
+                  source: 'data',
+                  autoSkip: false
                 }
               }
             }
@@ -1277,9 +1280,9 @@ describe('Time scale tests', function() {
           options.offset = true;
           chart.update();
 
-          var numTicks = scale.ticks.length;
-          var firstTickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
-          var lastTickInterval = scale.getPixelForTick(numTicks - 1) - scale.getPixelForTick(numTicks - 2);
+          // Offsets use the original timestamps even when a label was skipped.
+          var firstTickInterval = scale.getPixelForValue(+moment('2019')) - scale.getPixelForValue(+moment('2017'));
+          var lastTickInterval = scale.getPixelForValue(+moment('2042')) - scale.getPixelForValue(+moment('2025'));
           expect(scale.getPixelForValue(moment('2012').valueOf())).toBeCloseToPixel(scale.left + firstTickInterval / 2);
           expect(scale.getPixelForValue(moment('2051').valueOf())).toBeCloseToPixel(scale.left + scale.width - lastTickInterval / 2);
         });
@@ -1431,6 +1434,97 @@ describe('Time scale tests', function() {
 
     expect(scale.ticks.map(t => t.value)).toEqual([26, 25, 24, 23, 22].map(h => moment('2015-01-01T00:00:00').add(h, 'hour').valueOf()));
     expect(scale.ticks.map(t => t.major)).toEqual([false, false, true, false, false]);
+  });
+
+  describe('auto-skipping clustered dates', function() {
+    const dates = ['2021-01-20', '2021-01-21', '2021-01-22', '2021-05-10', '2021-12-10'];
+
+    it('should keep one label per cluster and the distant data ticks', function() {
+      const scale = createScale({
+        datasets: [{data: dates.map((x, y) => ({x, y}))}]
+      }, {
+        time: {unit: 'day'},
+        ticks: {source: 'data', maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Jan 20', 'May 10', 'Dec 10']);
+    });
+
+    it('should keep the same dates in reverse order on a reversed axis', function() {
+      const scale = createScale({labels: dates}, {
+        reverse: true,
+        time: {unit: 'day'},
+        ticks: {source: 'labels', maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Dec 10', 'May 10', 'Jan 20']);
+    });
+
+    it('should prefer a major tick over a nearby minor tick', function() {
+      const scale = createScale({labels: ['2021-01-31', '2021-02-01', '2021-02-02', '2021-12-10']}, {
+        time: {unit: 'day'},
+        ticks: {source: 'labels', major: {enabled: true}, maxRotation: 0}
+      });
+
+      expect(scale.ticks.map(t => t.value)).toEqual([+moment('2021-02-01'), +moment('2021-12-10')]);
+    });
+
+    it('should keep short labels that fit even with a wider label elsewhere', function() {
+      const scale = createScale({labels: ['2021-01-01', '2021-01-08', '2021-04-10']}, {
+        time: {unit: 'day'},
+        ticks: {
+          source: 'labels',
+          maxRotation: 0,
+          callback: (value, index) => ['A', 'B', 'A wider label'][index]
+        }
+      });
+
+      expect(getLabels(scale)).toEqual(['A', 'B', 'A wider label']);
+    });
+
+    it('should skip nearby dates when labels are sampled and limited', function() {
+      const scale = createScale({labels: dates.concat('2021-12-11')}, {
+        time: {unit: 'day'},
+        ticks: {source: 'labels', sampleSize: 5, maxTicksLimit: 3, maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Jan 20', 'Dec 10']);
+      expect(scale._getLabelSizes().last.width).toBeGreaterThan(0);
+    });
+
+    it('should measure the labels kept after sampling', function() {
+      const scale = createScale({labels: ['2021-01-01', '2021-01-02', '2021-05-01', '2021-06-01', '2021-10-01', '2021-12-01']}, {
+        time: {unit: 'day'},
+        ticks: {source: 'labels', sampleSize: 2, maxTicksLimit: 3, maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Jan 1', 'May 1', 'Oct 1']);
+      expect(scale._getLabelSizes().last.width).toBeGreaterThan(0);
+    });
+
+    it('should leave room for labels when offsets change after skipping', function() {
+      const day = 86400000;
+      const scale = createScale({labels: [0, 1, 50, 61, 100, 101].map(d => d * day)}, {
+        offset: true,
+        offsetAfterAutoskip: true,
+        time: {unit: 'day'},
+        ticks: {source: 'labels', maxRotation: 0, callback: () => '00000'}
+      });
+
+      expect(scale.ticks.length).toBeGreaterThan(2);
+      for (let i = 1; i < scale.ticks.length; i++) {
+        expect(scale.getPixelForTick(i) - scale.getPixelForTick(i - 1)).toBeGreaterThanOrEqual(scale._tickSize());
+      }
+    });
+
+    it('should keep all the dates when autoSkip is disabled', function() {
+      const scale = createScale({labels: dates}, {
+        time: {unit: 'day'},
+        ticks: {source: 'labels', autoSkip: false, maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Jan 20', 'Jan 21', 'Jan 22', 'May 10', 'Dec 10']);
+    });
   });
 
   // The time scale has no value range for its ticks to cover: the labels
