@@ -159,11 +159,12 @@ interface ItemPlacement {
  * Store where an item's symbol and text are drawn.
  * @param placement - what every item shares
  * @param hitbox - the item's hit box, with its final top
+ * @param item - the label to place, if still present
  * @param textAlign - the alignment of the item's text
  * @param x - the left edge of the item, before right-to-left mirroring
  * @param right - the right end of the item's text area, before mirroring
  */
-function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, textAlign: TextAlign, x: number, right: number) {
+function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, item: LegendItem | undefined, textAlign: TextAlign, x: number, right: number) {
   const halfFontSize = font.size / 2;
   const y = hitbox.top;
   const realX = rtlHelper.x(x);
@@ -183,6 +184,11 @@ function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyl
   text.align = rtlHelper.textAlign(textAlign);
   text.x = rtlHelper.x(_textX(text.align, x + boxWidth + halfFontSize, right, rtl));
   text.y = y + itemHeight / 2;
+  // Center all lines beside a tall box without moving the first line above the item.
+  if (itemHeight > font.size && item && isArray(item.text) && item.text.length > 1) {
+    const lineSpan = (item.text.length - 1) * font.lineHeight;
+    text.y = y + Math.max(font.size, itemHeight - lineSpan) / 2;
+  }
 }
 
 /**
@@ -459,7 +465,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
           left = _alignStartEnd(align, this.left + padding, this.right - this.lineWidths[row]);
         }
         hitbox.top += this.top + titleHeight + padding;
-        placeItem(placement, hitbox, applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
+        placeItem(placement, hitbox, legendItems[i], applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
         hitbox.left = rtlHelper.leftForLtr(rtlHelper.x(left), hitbox.width);
         left += hitbox.width + padding;
       }
@@ -477,7 +483,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
         const x = hitbox.left + this.left + padding;
         const right = this._columnRight(x, col);
         const textAlign = applyItemTextAlign(legendItems[i], labelAlign);
-        placeItem(placement, hitbox, textAlign, x, right);
+        placeItem(placement, hitbox, legendItems[i], textAlign, x, right);
         coverAlignedText(placement, hitbox, textAlign, x, right);
         top += hitbox.height + padding;
       }

@@ -1630,6 +1630,25 @@ describe('Legend block tests', function() {
   });
 
   ['top', 'left'].forEach(function(position) {
+    it('should keep the last line clickable beside a tall box in a ' + position + ' legend', function() {
+      const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['A'],
+          datasets: [
+            {label: ['one', 'two', 'three', 'four'], data: [1]},
+            {label: 'next', data: [2]}
+          ]
+        },
+        options: {animation: false, plugins: {legend: {position, maxWidth: 140, labels: {boxHeight: 60}}}}
+      }, {canvas: {width: 300, height: 400}});
+      const [, x, y] = fillText.mock.calls.find(([text]) => text === 'four');
+      fillText.mockRestore();
+
+      expect(chart.legend._getLegendItemAt(x + 1, y)).toBe(chart.legend.legendItems[0]);
+    });
+
     it('should make a multi-line item as tall as a box taller than its lines in a ' + position + ' legend', function() {
       const chart = window.acquireChart({
         type: 'bar',
