@@ -1,4 +1,29 @@
 describe('Chart.controllers.bar', function() {
+  it('should position absolute floating bars independently of the stack', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [
+          {data: [8, -8]},
+          {data: [[3, 6], [-3, -6]]},
+          {data: [2, -2]}
+        ]
+      },
+      options: {scales: {y: {stacked: true}}}
+    });
+    const {y} = chart.scales;
+    const [positive, negative] = chart.getDatasetMeta(1).data;
+    expect(positive.base).toBeCloseTo(y.getPixelForValue(3));
+    expect(positive.y).toBeCloseTo(y.getPixelForValue(6));
+    expect(negative.base).toBeCloseTo(y.getPixelForValue(-3));
+    expect(negative.y).toBeCloseTo(y.getPixelForValue(-6));
+    const [above, below] = chart.getDatasetMeta(2).data;
+    expect(above.y).toBeCloseTo(y.getPixelForValue(10));
+    expect(below.y).toBeCloseTo(y.getPixelForValue(-10));
+    expect(y.getMinMax(true)).toEqual({min: -10, max: 10});
+  });
+
   describe('per-bar base', function() {
     it('should avoid creating per-bar resolvers for default and scalar bases', function() {
       [undefined, -3].forEach(function(base) {
