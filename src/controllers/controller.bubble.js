@@ -105,7 +105,7 @@ export default class BubbleController extends DatasetController {
 	 */
   getLabelAndValue(index) {
     const meta = this._cachedMeta;
-    const labels = this.chart.data.labels || [];
+    const label = (this.chart.data.labels || [])[index];
     const {xScale, yScale} = meta;
     const parsed = this.getParsed(index);
     const x = xScale.getLabelForValue(parsed.x);
@@ -113,7 +113,7 @@ export default class BubbleController extends DatasetController {
     const r = parsed._custom;
 
     return {
-      label: labels[index] || categoryLabel(meta, parsed),
+      label: label === 0 ? '0' : label || categoryLabel(meta, parsed),
       value: '(' + x + ', ' + y + (r ? ', ' + r : '') + ')'
     };
   }
