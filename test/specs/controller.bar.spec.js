@@ -2100,6 +2100,50 @@ describe('Chart.controllers.bar', function() {
     expect(bar.y).toBeCloseTo(zero + 10);
   });
 
+  it.each(['x', 'y'])('should center short floating bars and keep off-screen bars outside the chart with minBarLength and indexAxis %s', function(indexAxis) {
+    const minBarLength = 10;
+    const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['before', 'zero', 'tiny', 'after'],
+        datasets: [{
+          minBarLength,
+          data: [[0, 0], [50, 50], [60, 60.01], [200, 200]]
+        }]
+      },
+      options: {
+        animation: false,
+        indexAxis,
+        scales: {
+          [valueAxis]: {
+            min: 20,
+            max: 100
+          }
+        }
+      }
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    const scale = meta.vScale;
+    const data = meta.data;
+    const startPixel = scale.getPixelForDecimal(0);
+    const endPixel = scale.getPixelForDecimal(1);
+    const minPixel = Math.min(startPixel, endPixel);
+    const maxPixel = Math.max(startPixel, endPixel);
+
+    // Zero-span and sub-minBarLength floating bars inside the scale are centered on their midpoint.
+    expect(Math.abs(data[1][valueAxis] - data[1].base)).toBeCloseTo(minBarLength, 5);
+    expect((data[1][valueAxis] + data[1].base) / 2).toBeCloseToPixel(scale.getPixelForValue(50));
+
+    expect(Math.abs(data[2][valueAxis] - data[2].base)).toBeCloseTo(minBarLength, 5);
+    expect((data[2][valueAxis] + data[2].base) / 2).toBeCloseToPixel(scale.getPixelForValue(60.005));
+
+    // Completely off-screen bars stay strictly outside the visible scale bounds instead of clamping onto the edge.
+    expect(Math.max(data[0][valueAxis], data[0].base) < minPixel || Math.min(data[0][valueAxis], data[0].base) > maxPixel).toBe(true);
+    expect(Math.max(data[3][valueAxis], data[3].base) < minPixel || Math.min(data[3][valueAxis], data[3].base) > maxPixel).toBe(true);
+  });
+
   it('should respect the data visibility settings', function() {
     var chart = window.acquireChart({
       type: 'bar',
