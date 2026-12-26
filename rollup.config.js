@@ -74,7 +74,7 @@ export default [
     },
   },
 
-  // ES6 builds
+  // Bundle dependencies for native ES modules and module workers.
   // dist/chart.js
   // helpers/*.js
   {
@@ -83,7 +83,6 @@ export default [
       'dist/helpers': 'src/helpers/index.ts'
     },
     plugins: plugins(),
-    external: _ => (/node_modules/).test(_),
     output: {
       dir: './',
       chunkFileNames: 'dist/chunks/[name].js',
