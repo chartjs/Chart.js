@@ -1072,8 +1072,8 @@ describe('Chart.DatasetController', function() {
 
     expect(chart._stacks).toEqual({
       'x.y.1': {
-        0: {0: 1, _top: 2, _bottom: null, _visualValues: {0: 1}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        0: {0: 1, _top: 0, _bottom: null, _visualValues: {0: 1}},
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, 2: 3, _top: 2, _bottom: null, _visualValues: {1: 2, 2: 3}},
@@ -1117,7 +1117,7 @@ describe('Chart.DatasetController', function() {
     expect(chart._stacks).toEqual({
       'x.y.1': {
         0: {0: 1, 2: 4, _top: 2, _bottom: null, _visualValues: {0: 1, 2: 4}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, _top: 1, _bottom: null, _visualValues: {1: 2}},
