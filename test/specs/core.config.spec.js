@@ -5,6 +5,28 @@ function pointsAreFinite(chart, datasetIndex, prop) {
 }
 
 describe('Chart.Config', function() {
+  it('should refresh scale colors from defaults while preserving explicit colors', function() {
+    const {color, borderColor} = Chart.defaults;
+    try {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2]}]},
+        options: {scales: {x: {grid: {color: 'red'}, ticks: {color: 'green'}}}}
+      });
+      Chart.defaults.color = 'orange';
+      Chart.defaults.borderColor = 'blue';
+      chart.update();
+
+      expect(chart.scales.y.options.grid.color).toBe('blue');
+      expect(chart.scales.y.options.ticks.color).toBe('orange');
+      expect(chart.scales.x.options.grid.color).toBe('red');
+      expect(chart.scales.x.options.ticks.color).toBe('green');
+    } finally {
+      Chart.defaults.color = color;
+      Chart.defaults.borderColor = borderColor;
+    }
+  });
+
   describe('axis of a scale', function() {
     // https://github.com/chartjs/Chart.js/issues/11640
     it('should take the axis of the dataset that binds an id starting with r', function() {
@@ -774,7 +796,7 @@ describe('Chart.Config', function() {
       expect(derived.y.beginAtZero).toBe(true);
       expect(derived.y1.type).toBe('linear');
       expect(derived.y1.ticks.callback).toBe(Chart.defaults.scales.linear.ticks.callback);
-      expect(chart.config.options.scales.y1.beginAtZero).toBe(false);
+      expect(chart.options.scales.y1.beginAtZero).toBe(false);
     });
 
     it('should derive for a given scale the chart type, dataset type and scale type defaults, not defaults.scale', function() {
@@ -794,8 +816,8 @@ describe('Chart.Config', function() {
         expect(derived.ticks.callback).toBe(Chart.defaults.scales.linear.ticks.callback);
         expect(derived.grid).toBeUndefined();
         expect(derived.display).toBeUndefined();
-        expect(chart.config.options.scales.y.display).toBe(true);
-        expect(chart.config.options.scales.y.grid.color).toBe(Chart.defaults.scale.grid.color);
+        expect(chart.options.scales.y.display).toBe(true);
+        expect(chart.options.scales.y.grid.color).toBe(Chart.defaults.scale.grid.color);
         chart.update();
       }
     });
@@ -808,7 +830,7 @@ describe('Chart.Config', function() {
         const derived = chart.config._derivedOptions.scales.y1;
         expect(Object.keys(derived).sort()).toEqual(keysOf(line.scales._value_, Chart.defaults.scales.linear));
         expect(derived.beginAtZero).toBeUndefined();
-        expect(chart.config.options.scales.y1.beginAtZero).toBe(false);
+        expect(chart.options.scales.y1.beginAtZero).toBe(false);
         chart.update();
       }
     });

@@ -70,6 +70,8 @@ function updateConfigAsNewObject(chart) {
 }
 ```
 
+When you change a scale default, call `chart.update()` to apply it to existing charts. Values you set on a scale take precedence. Use `chart.options.scales` to read or change nested options such as `grid.color`, since `chart.config.options.scales` may omit values supplied by defaults.
+
 Scales can be updated separately without changing other options.
 To update the scales, pass in an object containing all the customization including those unchanged ones.
 

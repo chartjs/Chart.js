@@ -129,7 +129,7 @@ function splitScaleConfig(config, options, records) {
     const defaultId = getDefaultScaleIDFromAxis(axis, chartIndexAxis);
     const defaultScaleOptions = chartDefaults.scales || {};
     const record = records.get(scaleConf) || {implied: false};
-    stored[id] = mergeIf(Object.create(null), [{axis}, scaleConf]);
+    stored[id] = records.has(scaleConf) ? scaleConf : mergeIf(Object.create(null), [{axis}, scaleConf]);
     sources[id] = {
       chart: [defaultScaleOptions[axis], defaultScaleOptions[defaultId]],
       datasets: [],
@@ -189,29 +189,13 @@ function deriveScaleOptions(sources) {
   return {scales};
 }
 
-/**
- * Builds `options.scales`: each stored entry with its sources and
- * `defaults.scale` merged in, in that order. Unlike the derived object, an
- * entry takes the chart type's defaults whenever `options.scales` has its id,
- * which after the first merge is every id. Returns the sources.
- */
-function mergeScaleConfig(config, options, records) {
-  const {stored, sources} = splitScaleConfig(config, options, records);
-  Object.keys(stored).forEach(id => {
-    const {chart, datasets, scaleType} = sources[id];
-    mergeIf(stored[id], chart);
-    mergeIf(stored[id], datasets);
-    mergeIf(stored[id], [scaleType, defaults.scale]);
-  });
-  options.scales = stored;
-  return sources;
-}
-
 function initOptions(config, records) {
   const options = config.options || (config.options = {});
 
   options.plugins = valueOrDefault(options.plugins, {});
-  return mergeScaleConfig(config, options, records);
+  const {stored, sources} = splitScaleConfig(config, options, records);
+  options.scales = stored;
+  return sources;
 }
 
 function initData(data) {
@@ -450,6 +434,7 @@ export default class Config {
 
     return [
       options,
+      this._derivedOptions,
       overrides[type] || {},
       defaults.datasets[type] || {}, // https://github.com/chartjs/Chart.js/issues/8531
       {type},
