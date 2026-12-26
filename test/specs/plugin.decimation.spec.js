@@ -53,6 +53,29 @@ describe('Plugin.decimation', function() {
       expect(decimated.map(point => point.id)).toEqual(['start', 'first-min', 'first-max', 'end']);
       expect(decimated[3]).toBe(data[5]);
     });
+
+    it('keeps the last point when the chart width is fractional', function() {
+      const data = Array.from({length: 1001}, (_, x) => ({x, y: 0}));
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {enabled: true, algorithm: 'min-max', threshold: 2}
+          }
+        }
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 100.5px; height: 100px; position: relative'}
+      });
+
+      expect(chart.width).toBe(100.5);
+      expect(chart.data.datasets[0].data.at(-1)).toBe(data[1000]);
+    });
   });
 
   describe('lttb', function() {
