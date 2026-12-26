@@ -1,5 +1,5 @@
 import adapters from '../core/core.adapters.js';
-import {callback as call, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
+import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
@@ -402,9 +402,10 @@ export default class TimeScale extends Scale {
     let {min, max} = this;
 
     if (options.bounds === 'ticks' && timestamps.length) {
-      min = this._userMin || timestamps[0];
-      max = this._userMax || timestamps[timestamps.length - 1];
-      Object.assign(this, padRange(min, max, !!this._userMin, !!this._userMax));
+      const {minDefined, maxDefined} = this.getUserBounds();
+      min = finiteOrDefault(this._userMin, timestamps[0]);
+      max = finiteOrDefault(this._userMax, timestamps[timestamps.length - 1]);
+      Object.assign(this, padRange(min, max, minDefined, maxDefined));
     }
 
     // Filter with the resolved bounds, not with the padded range
