@@ -592,13 +592,10 @@ describe('Chart', function() {
 
       expect(chart.scales.foo.type).toBe('logarithmic');
       expect(chart.scales.foo.options).toEqual(chart.options.scales.foo);
-      expect(chart.scales.foo.options).toEqual(
-        expect.objectContaining({
-          _testCheckA: 'a0',
-          _testCheckB: 'b1',
-          _testCheckC: 'c2',
-          _testCheckD: 'd2'
-        }));
+      expect(chart.scales.foo.options._testCheckA).toBe('a0');
+      expect(chart.scales.foo.options._testCheckB).toBe('b1');
+      expect(chart.scales.foo.options._testCheckC).toBe('c2');
+      expect(chart.scales.foo.options._testCheckD).toBe('d2');
     });
 
     it('should correctly apply defaults on xy scales', function() {
@@ -622,23 +619,17 @@ describe('Chart', function() {
 
       expect(chart.scales.x.type).toBe('logarithmic');
       expect(chart.scales.x.options).toEqual(chart.options.scales.x);
-      expect(chart.scales.x.options).toEqual(
-        expect.objectContaining({
-          _testCheckA: 'a0',
-          _testCheckB: 'b1',
-          _testCheckC: 'c2',
-          _testCheckD: 'd2'
-        }));
+      expect(chart.scales.x.options._testCheckA).toBe('a0');
+      expect(chart.scales.x.options._testCheckB).toBe('b1');
+      expect(chart.scales.x.options._testCheckC).toBe('c2');
+      expect(chart.scales.x.options._testCheckD).toBe('d2');
 
       expect(chart.scales.y.type).toBe('time');
       expect(chart.scales.y.options).toEqual(chart.options.scales.y);
-      expect(chart.scales.y.options).toEqual(
-        expect.objectContaining({
-          _testCheckA: 'a0',
-          _testCheckB: 'b0',
-          _testCheckC: 'c2',
-          _testCheckE: 'e2'
-        }));
+      expect(chart.scales.y.options._testCheckA).toBe('a0');
+      expect(chart.scales.y.options._testCheckB).toBe('b0');
+      expect(chart.scales.y.options._testCheckC).toBe('c2');
+      expect(chart.scales.y.options._testCheckE).toBe('e2');
     });
 
     it('should not alter defaults when merging config', function() {
