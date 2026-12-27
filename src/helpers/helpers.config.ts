@@ -365,6 +365,9 @@ function createSubResolver(
     () => subGetTarget(resolver, prop as string, value));
 }
 
+// Bound fallback traversal without assuming that a callback always returns the same key.
+const MAX_FALLBACK_STEPS = 100;
+
 function addScopesFromKey(
   set: Set<AnyObject>,
   allScopes: AnyObject[],
@@ -372,7 +375,10 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
-  while (key) {
+  for (let step = 0; key; step++) {
+    if (step === MAX_FALLBACK_STEPS) {
+      throw new Error('Circular _fallback detected: ' + String(key));
+    }
     key = addScopes(set, allScopes, key, fallback, item);
   }
   return key;

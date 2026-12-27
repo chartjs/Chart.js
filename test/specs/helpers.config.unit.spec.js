@@ -315,6 +315,88 @@ describe('Chart.helpers.config', function() {
         });
       });
 
+      it.each(['b', () => 'b'])('should throw on a static _fallback cycle (entry: %s)', function(entry) {
+        let visits = 0;
+        const options = {
+          font: {_fallback: entry},
+          // Stop a broken guard from hanging this test without making the descriptor a callback.
+          get b() {
+            if (++visits > 1000) {
+              throw new Error('runaway _fallback loop');
+            }
+            return {_fallback: 'c'};
+          },
+          c: {_fallback: 'b'}
+        };
+        const resolver = _createResolver([options]);
+
+        expect(() => resolver.font).toThrowError('Circular _fallback');
+      });
+
+      it.each(['c', undefined])('should throw when a fallback callback prevents cycle detection (result: %s)', function(result) {
+        let calls = 0;
+        const options = {
+          font: {_fallback: 'b'},
+          b: {
+            _fallback() {
+              // Keep the test from hanging if the traversal is not bounded.
+              if (++calls > 1000) {
+                throw new Error('runaway _fallback loop');
+              }
+              return result;
+            }
+          },
+          c: {_fallback: 'b'}
+        };
+        const defaults = {b: {_fallback: 'c'}};
+
+        expect(() => _createResolver([options, defaults]).font).toThrowError('Circular _fallback');
+      });
+
+      it('should revisit a scope when a fallback callback can change the next key', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce('c')
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+
+        expect(_createResolver([options]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
+      });
+
+      it('should revisit a scope when an earlier fallback callback yields to a static fallback', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce(undefined)
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+        const defaults = {b: {_fallback: 'c'}};
+
+        expect(_createResolver([options, defaults]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
+      });
+
+      it('should allow a fallback chain to finish on the 100th step', function() {
+        let calls = 0;
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: () => ++calls < 49 ? 'c' : 'terminal'},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+
+        expect(_createResolver([options]).font.size).toBe(14);
+        expect(calls).toBe(49);
+      });
+
       it('should fallback through multiple routes', function() {
         const descriptors = {
           _fallback: 'level1',
