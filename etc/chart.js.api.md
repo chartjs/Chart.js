@@ -3183,8 +3183,6 @@ class LogarithmicScale_2 extends Scale_2 {
     _startValue: number;
     // (undocumented)
     _valueRange: number;
-    // (undocumented)
-    _zero: boolean;
 }
 
 // @public (undocumented)

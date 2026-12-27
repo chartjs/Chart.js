@@ -438,6 +438,36 @@ describe('Logarithmic Scale tests', function() {
     expect(chart.scales.y.min).toBe(10);
   });
 
+  describe('min with a zero or without one', function() {
+    function getMin(data, {x, y} = {}) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data: data.map((value, index) => ({x: index, y: value}))}]},
+        options: {scales: {x: {type: 'linear', ...x}, y: {type: 'logarithmic', ...y}}}
+      });
+      return chart.scales.y.min;
+    }
+
+    it('should not lower the min for null or negative values', function() {
+      expect(getMin([null, 20, 100])).toBe(20);
+      expect(getMin([-5, 20, 100])).toBe(20);
+    });
+
+    it('should lower the min for a zero in the last point', function() {
+      expect(getMin([20, 100, 0])).toBe(10);
+    });
+
+    it('should only count a zero up to the bounds of the other axis', function() {
+      expect(getMin([20, 100, 0], {x: {max: 1}})).toBe(20);
+      expect(getMin([20, 100, 0], {x: {max: 2}})).toBe(10);
+      expect(getMin([5, 0, 20, 100], {x: {min: 1}})).toBe(10);
+    });
+
+    it('should lower the min for min: 0', function() {
+      expect(getMin([10, 20, 100], {y: {min: 0}})).toBe(1);
+    });
+  });
+
   it('should correctly determine the min and max data values when stacked mode is turned on', function() {
     var chart = window.acquireChart({
       type: 'bar',
