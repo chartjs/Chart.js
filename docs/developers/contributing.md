@@ -1,5 +1,7 @@
 # Contributing
 
+Everyone taking part in the project is expected to follow our [Code of Conduct](https://github.com/chartjs/Chart.js/blob/master/CODE_OF_CONDUCT.md).
+
 New contributions to the library are welcome, but we ask that you please follow these guidelines:
 
 - Before opening a PR for major additions or changes, please discuss the expected API and/or implementation by [filing an issue](https://github.com/chartjs/Chart.js/issues) or asking about it in the [Chart.js Discord](https://discord.gg/HxEguTK6av) #dev channel. This will save you development time by getting feedback upfront and make reviews faster by giving the maintainers more context and details.
