@@ -65,15 +65,19 @@ Setting `options.plugins.tooltip.animation.duration` to `0` makes the tooltip mo
 This example turns off the fade while keeping the tooltip's movement animated.
 
 ```js
-const options = {
-  plugins: {
-    tooltip: {
-      animations: {
-        opacity: false
+const chart = new Chart(ctx, {
+  type: 'bar',
+  data,
+  options: {
+    plugins: {
+      tooltip: {
+        animations: {
+          opacity: false
+        }
       }
     }
   }
-};
+});
 ```
 
 ### Position Modes
