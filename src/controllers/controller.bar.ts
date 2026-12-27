@@ -297,6 +297,12 @@ function isFloatBar(custom: BarCustom | undefined) {
   return custom && custom.barStart !== undefined && custom.barEnd !== undefined;
 }
 
+function limitToScale(pixel: number, scale: BarScale): number {
+  const start = scale.getPixelForDecimal(0);
+  const end = scale.getPixelForDecimal(1);
+  return _limitValue(pixel, Math.min(start, end), Math.max(start, end));
+}
+
 function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
@@ -745,9 +751,7 @@ export default class BarController extends DatasetController {
       head = vScale.getPixelForValue(start + length);
     } else {
       // When not visible, collapse at the nearest end of the scale.
-      const startPixel = vScale.getPixelForDecimal(0);
-      const endPixel = vScale.getPixelForDecimal(1);
-      base = _limitValue(base, Math.min(startPixel, endPixel), Math.max(startPixel, endPixel));
+      base = limitToScale(base, vScale);
       head = base;
     }
 
@@ -758,11 +762,7 @@ export default class BarController extends DatasetController {
       if (value === actualBase) {
         base -= size / 2;
       }
-      const startPixel = vScale.getPixelForDecimal(0);
-      const endPixel = vScale.getPixelForDecimal(1);
-      const min = Math.min(startPixel, endPixel);
-      const max = Math.max(startPixel, endPixel);
-      base = Math.max(Math.min(base, max), min);
+      base = limitToScale(base, vScale);
       head = base + size;
 
       if (_stacked && !floating) {

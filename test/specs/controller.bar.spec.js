@@ -37,17 +37,20 @@ describe('Chart.controllers.bar', function() {
       expect(x.max).toBeGreaterThanOrEqual(100);
     });
 
-    it('should keep a hidden floating bar inside the chart area', function() {
+    it.each([
+      ['above', [200, 210], 'top'],
+      ['below', [-60, -50], 'bottom']
+    ])('should keep a hidden floating bar %s the scale inside the chart area', function(_position, hidden, edge) {
       const chart = window.acquireChart({
         type: 'bar',
-        data: {labels: ['a', 'b'], datasets: [{data: [[10, 90], [200, 210]]}]},
+        data: {labels: ['a', 'b'], datasets: [{data: [[10, 90], hidden]}]},
         options: {animation: false}
       });
 
       chart.toggleDataVisibility(1);
       chart.update();
 
-      expect(chart.getDatasetMeta(0).data[1].base).toBeCloseToPixel(chart.chartArea.top);
+      expect(chart.getDatasetMeta(0).data[1].base).toBeCloseToPixel(chart.chartArea[edge]);
     });
 
     it.each([true, false])('should keep hidden bars out of the stack when data grows (parsing: %s)', function(parsing) {
