@@ -1,4 +1,4 @@
-import DatasetController from '../core/core.datasetController.js';
+import DatasetController, {_isDirectUpdate} from '../core/core.datasetController.js';
 import {isNullOrUndef} from '../helpers/index.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
@@ -81,7 +81,7 @@ export default class LineController extends DatasetController {
     const vAxis = vScale.axis;
     const {spanGaps, segment} = this.options;
     const maxGapLength = isNumber(spanGaps) ? spanGaps : Number.POSITIVE_INFINITY;
-    const directUpdate = this.chart._animationsDisabled || reset || mode === 'none';
+    const directUpdate = _isDirectUpdate(this, mode);
     const end = start + count;
     const pointsCount = points.length;
     let prevParsed = start > 0 && this.getParsed(start - 1);

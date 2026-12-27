@@ -1899,6 +1899,53 @@ describe('Chart.DatasetController', function() {
   });
 });
 
+describe('Chart.DatasetController zero-duration updates', function() {
+  it.each(['line', 'scatter'])('updates %s points directly but keeps animated transitions', function(type) {
+    const onComplete = vi.fn();
+    const data = [{x: 0, y: 1}, {x: 1, y: 2}];
+    const chart = acquireChart({
+      type,
+      data: {datasets: [{data}]},
+      options: {
+        responsive: false,
+        scales: {x: {type: 'linear'}, y: {min: 0, max: 5}},
+        animation: {duration: 0, onComplete},
+        transitions: {zoom: {animation: {duration: 500}}}
+      }
+    });
+    const point = chart.getDatasetMeta(0).data[0];
+    data[0].y = 3;
+    onComplete.mockClear();
+    chart.update();
+    expect(point.y).toBeCloseTo(chart.scales.y.getPixelForValue(3), 6);
+    expect(point.$animations).toBeUndefined();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+
+    data[0].y = 4;
+    chart.update('zoom');
+    const animation = point.$animations.y;
+    expect(animation.active()).toBe(true);
+
+    data[0].y = 2;
+    chart.update();
+    Chart.animator._update(Date.now() + 1000);
+    expect(point.y).toBeCloseTo(chart.scales.y.getPixelForValue(2), 6);
+  });
+
+  it.each([500, (ctx) => ctx.dataIndex === 1 ? 500 : 0])('keeps per-property durations (%s)', function(duration) {
+    const chart = acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]},
+      options: {
+        responsive: false,
+        animation: {duration: 0},
+        animations: {y: {duration}}
+      }
+    });
+    expect(chart.getDatasetMeta(0).data[1].$animations.y.active()).toBe(true);
+  });
+});
+
 describe('Chart.DatasetController update("none") during an animation', function() {
   const later = (ms) => Chart.animator._update(Date.now() + ms);
   const snapshot = (elements) => elements.map(({x, y, base, startAngle, endAngle}) => ({x, y, base, startAngle, endAngle}));
