@@ -107,6 +107,25 @@ describe('Time scale tests', function() {
     expect(scale._unit).toEqual('month');
   });
 
+  it('collects sorted unique timestamps across visible datasets on each layout', function() {
+    const scale = createScale({
+      datasets: [
+        {data: [{x: 30, y: 1}, {x: 10, y: 2}]},
+        {data: []},
+        {data: [{x: 20, y: 3}, {x: 30, y: 4}]},
+        {hidden: true, data: [{x: 40, y: 5}]}
+      ]
+    });
+    const timestamps = scale.getDataTimestamps();
+    expect(timestamps).toEqual([10, 20, 30]);
+    expect(scale.getDataTimestamps()).toBe(timestamps);
+
+    scale.chart.setDatasetVisibility(0, false);
+    scale.chart.update();
+    expect(scale.getDataTimestamps()).toEqual([20, 30]);
+    expect(timestamps).toEqual([10, 20, 30]);
+  });
+
   describe('when specifying limits', function() {
     var mockData = {
       labels: ['2015-01-01T20:00:00', '2015-01-02T20:00:00', '2015-01-03T20:00:00'],
