@@ -542,43 +542,41 @@ describe('Logarithmic Scale tests', function() {
     expect(scale.end).toEqual(80);
   });
 
-  [
+  it.each([
     {description: 'an explicit minimum of 0.3', scale: {min: 0.3}, data: [0.3, 10], firstTicks: [0.3, 0.4, 0.5]},
     {description: 'an explicit minimum of 7', scale: {min: 7}, data: [7, 10], firstTicks: [7, 7.1, 7.2]},
     {description: 'a data minimum of 7', data: [7, 10], firstTicks: [7, 7.1, 7.2]},
     {description: 'a data minimum of 8', data: [8, 9], firstTicks: [8, 8.1, 8.2]}
-  ].forEach(function(setup) {
-    it('should generate unique tick marks with ' + setup.description, function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: ['a', 'b'],
-          datasets: [{
-            data: setup.data
-          }]
-        },
-        options: {
-          scales: {
-            y: {
-              type: 'logarithmic',
-              ...setup.scale,
-              ticks: {
-                autoSkip: false,
-                callback: function(value) {
-                  return value;
-                }
+  ])('should generate unique tick marks with $description', function(setup) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{
+          data: setup.data
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'logarithmic',
+            ...setup.scale,
+            ticks: {
+              autoSkip: false,
+              callback: function(value) {
+                return value;
               }
             }
           }
         }
-      });
-
-      var scale = chart.scales.y;
-      var values = scale.ticks.map(tick => tick.value);
-      expect(new Set(values).size).toBe(values.length);
-      expect(values.slice(0, setup.firstTicks.length)).toEqual(setup.firstTicks);
-      expect(scale.min).toBe(setup.firstTicks[0]);
+      }
     });
+
+    var scale = chart.scales.y;
+    var values = scale.ticks.map(tick => tick.value);
+    expect(new Set(values).size).toBe(values.length);
+    expect(values.slice(0, setup.firstTicks.length)).toEqual(setup.firstTicks);
+    expect(scale.min).toBe(setup.firstTicks[0]);
   });
 
   it('should generate tick marks when 0 values are present', function() {
@@ -874,7 +872,7 @@ describe('Logarithmic Scale tests', function() {
         describe: 'not all stacks are defined and min: 0'
       },
     ];
-    config.forEach(function(setup) {
+    describe.each(config)('dataset has stack option and $describe and axis is "$axis";', function(setup) {
       var scaleConfig = {};
       var indexAxis, chartStart, chartEnd;
 
@@ -894,48 +892,44 @@ describe('Logarithmic Scale tests', function() {
       Object.assign(scaleConfig, setup.scale);
       scaleConfig[setup.axis].type = 'logarithmic';
 
-      var description = 'dataset has stack option and ' + setup.describe
-				+ ' and axis is "' + setup.axis + '";';
-      describe(description, function() {
-        it('should define the correct axis limits', function() {
-          var chart = window.acquireChart({
-            type: 'bar',
-            data: {
-              labels: ['category 1', 'category 2'],
-              datasets: setup.data || data,
-            },
-            options: {
-              indexAxis,
-              scales: scaleConfig
-            }
-          });
-
-          var axisID = setup.axis;
-          var scale = chart.scales[axisID];
-          var firstTick = setup.firstTick;
-          var lastTick = 80; // last tick (should be first available tick after: 2 * 39)
-          var start = chart.chartArea[chartStart];
-          var end = chart.chartArea[chartEnd];
-
-          expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
-          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
-
-          expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
-          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
-
-          chart.scales[axisID].options.reverse = true; // Reverse mode
-          chart.update();
-
-          // chartArea might have been resized in update
-          start = chart.chartArea[chartEnd];
-          end = chart.chartArea[chartStart];
-
-          expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
-          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
-
-          expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
-          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
+      it('should define the correct axis limits', function() {
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['category 1', 'category 2'],
+            datasets: setup.data || data,
+          },
+          options: {
+            indexAxis,
+            scales: scaleConfig
+          }
         });
+
+        var axisID = setup.axis;
+        var scale = chart.scales[axisID];
+        var firstTick = setup.firstTick;
+        var lastTick = 80; // last tick (should be first available tick after: 2 * 39)
+        var start = chart.chartArea[chartStart];
+        var end = chart.chartArea[chartEnd];
+
+        expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
+        expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+
+        expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
+        expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
+
+        chart.scales[axisID].options.reverse = true; // Reverse mode
+        chart.update();
+
+        // chartArea might have been resized in update
+        start = chart.chartArea[chartEnd];
+        end = chart.chartArea[chartStart];
+
+        expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
+        expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+
+        expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
+        expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
       });
     });
   });
@@ -995,7 +989,7 @@ describe('Logarithmic Scale tests', function() {
         describe: 'dataset min point {x: 1, y: 1}, max point {x:78, y:78}'
       },
     ];
-    config.forEach(function(setup) {
+    describe.each(config)('$describe; expect: min = $firstTick, max = $lastTick;', function(setup) {
       var axes = [
         {
           id: 'x', // horizontal scale
@@ -1008,68 +1002,65 @@ describe('Logarithmic Scale tests', function() {
           end: 'top'
         }
       ];
-      axes.forEach(function(axis) {
-        var expectation = 'min = ' + setup.firstTick + ', max = ' + setup.lastTick;
-        describe(setup.describe + ' and axis is "' + axis.id + '"; expect: ' + expectation + ';', function() {
-          let chart;
+      describe.each(axes)('and axis is "$id"', function(axis) {
+        let chart;
 
-          beforeEach(function() {
-            var xConfig = {
-              type: 'logarithmic',
-              position: 'bottom'
-            };
-            var yConfig = {
-              type: 'logarithmic',
-              position: 'left'
-            };
-            var data = setup.data || {
-              datasets: [{
-                data: setup.dataset
-              }],
-            };
-            Object.assign(xConfig, setup.scale);
-            Object.assign(yConfig, setup.scale);
-            Object.assign(data, setup.data || {});
-            chart = window.acquireChart({
-              type: 'line',
-              data: data,
-              options: {
-                scales: {
-                  x: xConfig,
-                  y: yConfig
-                }
+        beforeEach(function() {
+          var xConfig = {
+            type: 'logarithmic',
+            position: 'bottom'
+          };
+          var yConfig = {
+            type: 'logarithmic',
+            position: 'left'
+          };
+          var data = setup.data || {
+            datasets: [{
+              data: setup.dataset
+            }],
+          };
+          Object.assign(xConfig, setup.scale);
+          Object.assign(yConfig, setup.scale);
+          Object.assign(data, setup.data || {});
+          chart = window.acquireChart({
+            type: 'line',
+            data: data,
+            options: {
+              scales: {
+                x: xConfig,
+                y: yConfig
               }
-            });
+            }
           });
+        });
 
-          it('should get the correct pixel value for a point', function() {
-            var axisID = axis.id;
-            var scale = chart.scales[axisID];
-            var firstTick = setup.firstTick;
-            var lastTick = setup.lastTick;
-            var start = chart.chartArea[axis.start];
-            var end = chart.chartArea[axis.end];
+        it('should get the correct pixel value for a point', function() {
+          var axisID = axis.id;
+          var scale = chart.scales[axisID];
+          var firstTick = setup.firstTick;
+          var lastTick = setup.lastTick;
+          var start = chart.chartArea[axis.start];
+          var end = chart.chartArea[axis.end];
 
-            expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
-            expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
-            expect(scale.getPixelForValue(0)).toBeCloseToPixel(start); // 0 is invalid, put it at the start.
+          expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
+          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+          expect(scale.getPixelForValue(0)).toBeCloseToPixel(start); // 0 is invalid, put it at the start.
 
-            expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
-            expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
+          expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
+          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
 
-            chart.scales[axisID].options.reverse = true; // Reverse mode
-            chart.update();
+          chart.scales[axisID].options.reverse = true; // Reverse mode
+          chart.update();
 
-            // chartArea might have been resized in update
-            start = chart.chartArea[axis.end];
-            end = chart.chartArea[axis.start];
+          // chartArea might have been resized in update
+          start = chart.chartArea[axis.end];
+          end = chart.chartArea[axis.start];
 
-            expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
-            expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+          expect(scale.getPixelForValue(firstTick)).toBeCloseToPixel(start);
+          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
 
-            expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
-            expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
-          });
+          expect(scale.getValueForPixel(start)).toBeCloseTo(firstTick, 4);
+          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
         });
       });
     });
@@ -1118,7 +1109,7 @@ describe('Logarithmic Scale tests', function() {
         describe: 'dataset min point {x: 6.3, y: 6.3}, max point {x:78, y:78}, min: 0'
       },
     ];
-    config.forEach(function(setup) {
+    describe.each(config)('$describe; expect: min = 0, max = $lastTick;', function(setup) {
       var axes = [
         {
           id: 'x', // horizontal scale
@@ -1131,66 +1122,63 @@ describe('Logarithmic Scale tests', function() {
           end: 'top'
         }
       ];
-      axes.forEach(function(axis) {
-        var expectation = 'min = 0, max = ' + setup.lastTick;
-        describe(setup.describe + ' and axis is "' + axis.id + '"; expect: ' + expectation + ';', function() {
-          let chart;
+      describe.each(axes)('and axis is "$id"', function(axis) {
+        let chart;
 
-          beforeEach(function() {
-            var xConfig = {
-              type: 'logarithmic',
-              position: 'bottom'
-            };
-            var yConfig = {
-              type: 'logarithmic',
-              position: 'left'
-            };
-            var data = setup.data || {
-              datasets: [{
-                data: setup.dataset
-              }],
-            };
-            Object.assign(xConfig, setup.scale);
-            Object.assign(yConfig, setup.scale);
-            Object.assign(data, setup.data || {});
-            chart = window.acquireChart({
-              type: 'line',
-              data: data,
-              options: {
-                scales: {
-                  x: xConfig,
-                  y: yConfig
-                }
+        beforeEach(function() {
+          var xConfig = {
+            type: 'logarithmic',
+            position: 'bottom'
+          };
+          var yConfig = {
+            type: 'logarithmic',
+            position: 'left'
+          };
+          var data = setup.data || {
+            datasets: [{
+              data: setup.dataset
+            }],
+          };
+          Object.assign(xConfig, setup.scale);
+          Object.assign(yConfig, setup.scale);
+          Object.assign(data, setup.data || {});
+          chart = window.acquireChart({
+            type: 'line',
+            data: data,
+            options: {
+              scales: {
+                x: xConfig,
+                y: yConfig
               }
-            });
+            }
           });
+        });
 
-          it('should get the correct pixel value for a point', function() {
-            var axisID = axis.id;
-            var scale = chart.scales[axisID];
-            var lastTick = setup.lastTick;
-            var start = chart.chartArea[axis.start];
-            var end = chart.chartArea[axis.end];
+        it('should get the correct pixel value for a point', function() {
+          var axisID = axis.id;
+          var scale = chart.scales[axisID];
+          var lastTick = setup.lastTick;
+          var start = chart.chartArea[axis.start];
+          var end = chart.chartArea[axis.end];
 
-            expect(scale.getPixelForValue(0)).toBeCloseToPixel(start);
-            expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+          expect(scale.getPixelForValue(0)).toBeCloseToPixel(start);
+          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
 
-            expect(scale.getValueForPixel(start)).toBeCloseTo(scale.min, 4);
-            expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
+          expect(scale.getValueForPixel(start)).toBeCloseTo(scale.min, 4);
+          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
 
-            chart.scales[axisID].options.reverse = true; // Reverse mode
-            chart.update();
+          chart.scales[axisID].options.reverse = true; // Reverse mode
+          chart.update();
 
-            // chartArea might have been resized in update
-            start = chart.chartArea[axis.end];
-            end = chart.chartArea[axis.start];
+          // chartArea might have been resized in update
+          start = chart.chartArea[axis.end];
+          end = chart.chartArea[axis.start];
 
-            expect(scale.getPixelForValue(0)).toBeCloseToPixel(start);
-            expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
+          expect(scale.getPixelForValue(0)).toBeCloseToPixel(start);
+          expect(scale.getPixelForValue(lastTick)).toBeCloseToPixel(end);
 
-            expect(scale.getValueForPixel(start)).toBeCloseTo(scale.min, 4);
-            expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
-          });
+          expect(scale.getValueForPixel(start)).toBeCloseTo(scale.min, 4);
+          expect(scale.getValueForPixel(end)).toBeCloseTo(lastTick, 4);
         });
       });
     });

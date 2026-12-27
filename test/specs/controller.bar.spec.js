@@ -155,8 +155,8 @@ describe('Chart.controllers.bar', function() {
       });
     });
 
-    ['x', 'y'].forEach(function(indexAxis) {
-      it('should cycle short base arrays and retain minBarLength with indexAxis ' + indexAxis, function() {
+    describe.each(['x', 'y'])('with indexAxis %s', function(indexAxis) {
+      it('should cycle short base arrays and retain minBarLength', function() {
         var chart = window.acquireChart({
           type: 'bar',
           data: {
@@ -182,7 +182,7 @@ describe('Chart.controllers.bar', function() {
         });
       });
 
-      it('should resolve callback context and sibling options for floating bars with indexAxis ' + indexAxis, function() {
+      it('should resolve callback context and sibling options for floating bars', function() {
         var indices = [];
         var chart = window.acquireChart({
           type: 'bar',
@@ -254,36 +254,34 @@ describe('Chart.controllers.bar', function() {
       });
     });
 
-    ['x', 'y'].forEach(function(indexAxis) {
-      [false, true].forEach(function(scriptable) {
-        it('should resolve ' + (scriptable ? 'scriptable' : 'indexed') + ' bases with indexAxis ' + indexAxis, function() {
-          var bases = [2, 5, -3];
-          var chart = window.acquireChart({
-            type: 'bar',
-            data: {
-              labels: ['a', 'b', 'c'],
-              datasets: [{
-                data: [12, 19, 7],
-                base: scriptable ? (context) => bases[context.dataIndex] : bases
-              }]
-            },
-            options: {
-              animation: false,
-              indexAxis,
-              scales: {
-                [indexAxis === 'x' ? 'y' : 'x']: {min: -5, max: 20}
-              }
+    describe.each(['x', 'y'])('with indexAxis %s', function(indexAxis) {
+      it.each([false, true])('should resolve bases when scriptable is %s', function(scriptable) {
+        var bases = [2, 5, -3];
+        var chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            labels: ['a', 'b', 'c'],
+            datasets: [{
+              data: [12, 19, 7],
+              base: scriptable ? (context) => bases[context.dataIndex] : bases
+            }]
+          },
+          options: {
+            animation: false,
+            indexAxis,
+            scales: {
+              [indexAxis === 'x' ? 'y' : 'x']: {min: -5, max: 20}
             }
-          });
-          var meta = chart.getDatasetMeta(0);
-          bases.forEach(function(base, index) {
-            expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
-          });
-          chart.data.datasets[0].base = scriptable ? (context) => bases[context.dataIndex] + 1 : bases.map(base => base + 1);
-          chart.update();
-          bases.forEach(function(base, index) {
-            expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base + 1));
-          });
+          }
+        });
+        var meta = chart.getDatasetMeta(0);
+        bases.forEach(function(base, index) {
+          expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base));
+        });
+        chart.data.datasets[0].base = scriptable ? (context) => bases[context.dataIndex] + 1 : bases.map(base => base + 1);
+        chart.update();
+        bases.forEach(function(base, index) {
+          expect(meta.data[index].base).toBeCloseToPixel(meta.vScale.getPixelForValue(base + 1));
         });
       });
     });
@@ -1946,77 +1944,75 @@ describe('Chart.controllers.bar', function() {
   });
 
   describe('Bar thickness with a category scale', function() {
-    [undefined, 20].forEach(function(barThickness) {
-      describe('When barThickness is ' + barThickness, function() {
-        let chart;
+    describe.each([undefined, 20])('When barThickness is %s', function(barThickness) {
+      let chart;
 
-        beforeEach(function() {
-          chart = window.acquireChart({
-            type: 'bar',
-            data: {
-              datasets: [{
-                data: [1, 2]
-              }, {
-                data: [1, 2]
-              }],
-              labels: ['label1', 'label2', 'label3']
+      beforeEach(function() {
+        chart = window.acquireChart({
+          type: 'bar',
+          data: {
+            datasets: [{
+              data: [1, 2]
+            }, {
+              data: [1, 2]
+            }],
+            labels: ['label1', 'label2', 'label3']
+          },
+          options: {
+            legend: false,
+            title: false,
+            datasets: {
+              bar: {
+                barThickness: barThickness
+              }
             },
-            options: {
-              legend: false,
-              title: false,
-              datasets: {
-                bar: {
-                  barThickness: barThickness
-                }
+            scales: {
+              x: {
+                id: 'x',
+                type: 'category',
               },
-              scales: {
-                x: {
-                  id: 'x',
-                  type: 'category',
-                },
-                y: {
-                  type: 'linear',
-                }
+              y: {
+                type: 'linear',
               }
             }
-          });
-        });
-
-        it('should correctly set bar width', function() {
-          var expected, i, ilen, meta;
-
-          if (barThickness) {
-            expected = barThickness;
-          } else {
-            var scale = chart.scales.x;
-            var options = Chart.defaults.datasets.bar;
-            var categoryPercentage = options.categoryPercentage;
-            var barPercentage = options.barPercentage;
-            var tickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
-
-            expected = tickInterval * categoryPercentage / 2 * barPercentage;
-          }
-
-          for (i = 0, ilen = chart.data.datasets.length; i < ilen; ++i) {
-            meta = chart.getDatasetMeta(i);
-            expect(meta.data[0].width).toBeCloseToPixel(expected);
-            expect(meta.data[1].width).toBeCloseToPixel(expected);
           }
         });
+      });
 
-        it('should correctly set bar width if maxBarThickness is specified', function() {
-          var i, ilen, meta;
+      it('should correctly set bar width', function() {
+        var expected, i, ilen, meta;
 
-          chart.data.datasets[0].maxBarThickness = 10;
-          chart.data.datasets[1].maxBarThickness = 10;
-          chart.update();
+        if (barThickness) {
+          expected = barThickness;
+        } else {
+          var scale = chart.scales.x;
+          var options = Chart.defaults.datasets.bar;
+          var categoryPercentage = options.categoryPercentage;
+          var barPercentage = options.barPercentage;
+          var tickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
 
-          for (i = 0, ilen = chart.data.datasets.length; i < ilen; ++i) {
-            meta = chart.getDatasetMeta(i);
-            expect(meta.data[0].width).toBeCloseToPixel(10);
-            expect(meta.data[1].width).toBeCloseToPixel(10);
-          }
-        });
+          expected = tickInterval * categoryPercentage / 2 * barPercentage;
+        }
+
+        for (i = 0, ilen = chart.data.datasets.length; i < ilen; ++i) {
+          meta = chart.getDatasetMeta(i);
+          expect(meta.data[0].width).toBeCloseToPixel(expected);
+          expect(meta.data[1].width).toBeCloseToPixel(expected);
+        }
+      });
+
+      it('should correctly set bar width if maxBarThickness is specified', function() {
+        var i, ilen, meta;
+
+        chart.data.datasets[0].maxBarThickness = 10;
+        chart.data.datasets[1].maxBarThickness = 10;
+        chart.update();
+
+        for (i = 0, ilen = chart.data.datasets.length; i < ilen; ++i) {
+          meta = chart.getDatasetMeta(i);
+          expect(meta.data[0].width).toBeCloseToPixel(10);
+          expect(meta.data[1].width).toBeCloseToPixel(10);
+        }
       });
     });
   });

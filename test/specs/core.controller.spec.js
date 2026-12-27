@@ -3247,27 +3247,25 @@ describe('Chart', function() {
       expect(chart.getActiveElements()).toEqual([]);
     });
 
-    ['doughnut', 'polarArea'].forEach((type) => {
-      it(`should not leave the hover options on a ${type} arc hidden by toggleDataVisibility`, function() {
-        const chart = acquireChart({
-          type,
-          data: {
-            labels: ['a', 'b', 'c'],
-            datasets: [{data: [1, 2, 3], borderWidth: 1, hoverBorderWidth: 5}]
-          }
-        });
-        const arc = chart.getDatasetMeta(0).data[1];
-
-        chart.setActiveElements([{datasetIndex: 0, index: 1}]);
-        expect(arc.options.borderWidth).toBe(5);
-
-        chart.toggleDataVisibility(1);
-        chart.update();
-
-        expect(arc.active).toBe(false);
-        expect(arc.options.borderWidth).toBe(1);
-        expect(chart.getActiveElements()).toEqual([]);
+    it.each(['doughnut', 'polarArea'])('should not leave the hover options on a %s arc hidden by toggleDataVisibility', function(type) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3], borderWidth: 1, hoverBorderWidth: 5}]
+        }
       });
+      const arc = chart.getDatasetMeta(0).data[1];
+
+      chart.setActiveElements([{datasetIndex: 0, index: 1}]);
+      expect(arc.options.borderWidth).toBe(5);
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+
+      expect(arc.active).toBe(false);
+      expect(arc.options.borderWidth).toBe(1);
+      expect(chart.getActiveElements()).toEqual([]);
     });
 
     it('should not keep a data item hidden by hide(datasetIndex, dataIndex) active', function() {
@@ -3434,22 +3432,20 @@ describe('Chart', function() {
       expect(chart.getDatasetMeta(1).dataset.active).toBe(false);
     });
 
-    ['bar', 'polarArea'].forEach((type) => {
-      it(`should not keep a ${type} item hidden by hide(datasetIndex, dataIndex) active`, function() {
-        const chart = acquireChart({
-          type,
-          data: {
-            labels: ['a', 'b', 'c'],
-            datasets: [{data: [1, 2, 3]}]
-          }
-        });
-
-        chart.setActiveElements([{datasetIndex: 0, index: 1}]);
-        chart.hide(0, 1);
-
-        expect(chart.getActiveElements()).toEqual([]);
-        expect(chart.getDatasetMeta(0).data[1].active).toBe(false);
+    it.each(['bar', 'polarArea'])('should not keep a %s item hidden by hide(datasetIndex, dataIndex) active', function(type) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3]}]
+        }
       });
+
+      chart.setActiveElements([{datasetIndex: 0, index: 1}]);
+      chart.hide(0, 1);
+
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart.getDatasetMeta(0).data[1].active).toBe(false);
     });
 
     it('should fade a hovered point out when onClick hides its dataset and the click moves the active index', async function() {
