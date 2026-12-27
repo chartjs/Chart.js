@@ -287,7 +287,9 @@ class Chart {
     const canvas = this.canvas;
     const aspectRatio = options.maintainAspectRatio && this.aspectRatio;
     const newSize = this.platform.getMaximumSize(canvas, width, height, aspectRatio);
-    const newRatio = options.devicePixelRatio || this.platform.getDevicePixelRatio();
+    // The default is a function, and `options` keeps its result until the next update
+    const {devicePixelRatio} = options.setContext(this.getContext());
+    const newRatio = devicePixelRatio || this.platform.getDevicePixelRatio();
     const mode = this.width ? 'resize' : 'attach';
 
     this.width = newSize.width;

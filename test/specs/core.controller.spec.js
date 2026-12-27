@@ -1251,6 +1251,75 @@ describe('Chart', function() {
       await complete;
     });
 
+    // https://github.com/chartjs/Chart.js/issues/11702
+    describe('when the page is zoomed and the container keeps its size', function() {
+      const devicePixelRatio = window.devicePixelRatio;
+
+      afterEach(function() {
+        window.devicePixelRatio = devicePixelRatio;
+      });
+
+      async function createChart() {
+        const chart = acquireChart({
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        }, {
+          canvas: {
+            style: ''
+          },
+          wrapper: {
+            style: 'width: 400px; height: 200px; position: relative'
+          }
+        });
+        // The resize observer reports the initial size once
+        await new Promise((resolve) => {
+          waitForResize(chart, resolve);
+        });
+        return chart;
+      }
+
+      function zoom(chart, ratio) {
+        return new Promise((resolve) => {
+          waitForResize(chart, resolve);
+          window.devicePixelRatio = ratio;
+          window.dispatchEvent(new Event('resize'));
+        });
+      }
+
+      it('should resize the canvas', async function() {
+        const chart = await createChart();
+
+        await zoom(chart, 2);
+        expect(chart).toBeChartOfSize({
+          dw: 400, dh: 200,
+          rw: 800, rh: 400,
+        });
+
+        await zoom(chart, 1);
+        expect(chart).toBeChartOfSize({
+          dw: 400, dh: 200,
+          rw: 400, rh: 200,
+        });
+      });
+
+      it('should resize the canvas of a chart created after the last one was destroyed', async function() {
+        const first = await createChart();
+        await zoom(first, 2);
+        releaseChart(first);
+
+        window.devicePixelRatio = 1;
+        const chart = await createChart();
+
+        await zoom(chart, 2);
+        expect(chart).toBeChartOfSize({
+          dw: 400, dh: 200,
+          rw: 800, rh: 400,
+        });
+      });
+    });
+
     // https://github.com/chartjs/Chart.js/issues/3790
     it('should resize the canvas if attached to the DOM after construction', async function() {
       let done;
