@@ -1,6 +1,6 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {log10} from '../helpers/helpers.math.js';
+import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -108,14 +108,47 @@ const formatters = {
 function calculateDelta(tickValue, ticks) {
   // Figure out how many digits to show
   // The space between the first two ticks might be smaller than normal spacing
-  let delta = ticks.length > 3 ? ticks[2].value - ticks[1].value : ticks[1].value - ticks[0].value;
+  const [low, high] = ticks.length > 3 ? [ticks[1], ticks[2]] : [ticks[0], ticks[1]];
+  const delta = difference(high.value, low.value);
 
   // If we have a number like 2.5 as the delta, figure out how many decimal places we need
   if (Math.abs(delta) >= 1 && tickValue !== Math.floor(tickValue)) {
     // not an integer
-    delta = tickValue - Math.floor(tickValue);
+    return difference(tickValue, Math.floor(tickValue));
   }
-  return delta;
+
+  // Only a tick on the grid gets the shorter label. With a step below 1, any other tick, like an
+  // explicit min or max, is labelled from the plain subtraction, as before. With a step of 1 or
+  // more, a non-integer tick took the branch above and follows its own decimals
+  return isOnGrid(tickValue, Math.abs(delta)) ? delta : high.value - low.value;
+}
+
+/**
+ * Whether a value is a multiple of the power of ten the step is in: 0.1 for a step of 0.1 or 0.5
+ * @param {number} value
+ * @param {number} step
+ * @return {boolean}
+ */
+function isOnGrid(value, step) {
+  const factor = Math.pow(10, -Math.floor(log10(step)));
+  const tolerance = Math.max(step * 1e-6, Math.abs(value) * Number.EPSILON);
+  // NaN, from a step of zero, counts as on the grid
+  return !(Math.abs(value - Math.round(value * factor) / factor) > tolerance);
+}
+
+/**
+ * Returns a - b without the floating point error of the subtraction. The difference of two numbers
+ * with at most n decimal places has at most n decimal places, so 1.4 - 1.3 is 0.1 here, not
+ * 0.09999999999999987, which would ask for one more decimal than the ticks have.
+ * @param {number} a
+ * @param {number} b
+ * @return {number}
+ */
+function difference(a, b) {
+  // 20 is the most decimals the numeric formatter shows. An undefined count makes this NaN,
+  // which falls back to the plain subtraction
+  const places = Math.max(_decimalPlaces(a), _decimalPlaces(b));
+  return places <= 20 ? Math.round((a - b) * 10 ** places) / 10 ** places : a - b;
 }
 
 /**

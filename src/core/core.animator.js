@@ -167,7 +167,8 @@ export class Animator {
       return;
     }
     anims.running = true;
-    anims.start = Date.now();
+    // Dataset animations can already be underway when the chart starts rendering.
+    anims.start = anims.items.reduce((acc, cur) => cur._active ? Math.min(acc, cur._start) : acc, Date.now());
     anims.duration = anims.items.reduce((acc, cur) => Math.max(acc, cur._duration), 0);
     this._refresh();
   }

@@ -1240,6 +1240,23 @@ describe('Chart.DatasetController', function() {
     expect(meta._parsed[0]._stacks).toEqual(expect.objectContaining({y: {0: 10, 1: 20, _top: 1, _bottom: null, _visualValues: {0: 10, 1: 20}}}));
   });
 
+  it('should not draw a point hidden by hide(datasetIndex, dataIndex)', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      }
+    });
+    const draw = vi.spyOn(chart.getDatasetMeta(0).data[1], 'draw');
+
+    chart.hide(0, 1);
+    draw.mockClear();
+    chart.draw();
+
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   describe('resolveDataElementOptions', function() {
     it('should cache options when possible', function() {
       const chart = acquireChart({

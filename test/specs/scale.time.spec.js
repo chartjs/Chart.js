@@ -1165,6 +1165,41 @@ describe('Time scale tests', function() {
     expect(scale.getPixelForDecimal(1.0)).toBeCloseToPixel(512);
   });
 
+  ['timeseries', 'time'].forEach(function(type) {
+    it('should skip points without a time on a "' + type + '" scale', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data: [{x: '2015-01-01', y: 1}, {x: null, y: 2}, {x: '2015-01-02', y: 3}]
+          }]
+        },
+        options: {
+          scales: {
+            x: {type}
+          }
+        }
+      });
+
+      expect(chart.scales.x.getPixelForValue(null)).toBeNaN();
+      expect(chart.getDatasetMeta(0).data.map(point => point.skip)).toEqual([false, true, false]);
+    });
+  });
+
+  ['timeseries', 'time'].forEach(function(type) {
+    it('should draw the dated bars with a null label on a "' + type + '" scale', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['2015-01-01', null, '2015-01-02'], datasets: [{data: [1, 2, 3]}]},
+        options: {scales: {x: {type}}}
+      });
+      const points = chart.getDatasetMeta(0).data;
+
+      expect(Number.isFinite(points[0].x)).toBe(true);
+      expect(Number.isFinite(points[2].x)).toBe(true);
+    });
+  });
+
   it('should invert getPixelForValue when the axis has asymmetric offsets', function() {
     // Irregularly spaced labels so the first and last gaps differ, giving
     // offsets.start !== offsets.end once offset is enabled.

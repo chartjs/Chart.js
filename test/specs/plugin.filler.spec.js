@@ -191,6 +191,58 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('stack', function() {
+    it('should keep the fill of a dataset whose point x differs from the dataset below by a tiny amount', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [
+            {data: [1, 2, 1, 2, 1], fill: 'stack', backgroundColor: 'rgb(0, 0, 255)', pointRadius: 0},
+            {data: [1, 1, 1, 1, 1], fill: 'stack', backgroundColor: 'rgb(255, 128, 0)', pointRadius: 0},
+          ],
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+
+      chart.draw();
+      const before = chart.canvas.toDataURL();
+
+      chart.getDatasetMeta(1).data[2].x += 1e-9;
+      chart.draw();
+      const after = chart.canvas.toDataURL();
+
+      expect(after).toBe(before);
+    });
+  });
+
+  describe('relative dataset fill', function() {
+    it('should draw the fill corner when the target matches two segments', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [
+            {data: [4, 5, 2, 6, 4], pointRadius: 0},
+            {data: [null, 1, 4, 2, null], fill: '-1', backgroundColor: 'orange', pointRadius: 0},
+          ],
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+
+      const point = chart.getDatasetMeta(1).data[1];
+      point.x += 1e-9;
+      const matches = chart.getDatasetMeta(0).dataset.interpolate(point, 'x');
+      expect(matches.length).toBeGreaterThan(1);
+
+      const lineTo = vi.spyOn(chart.ctx, 'lineTo');
+      chart.draw();
+
+      expect(lineTo).toHaveBeenCalledWith(matches[0].x, matches[0].y);
+      expect(lineTo).not.toHaveBeenCalledWith(undefined, undefined);
+    });
+  });
+
   describe('options.plugins.filler.propagate', function() {
     it('should compute propagated fill targets if true', function() {
       var chart = window.acquireChart({

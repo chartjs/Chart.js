@@ -72,7 +72,7 @@ export default class Animations {
     const animations = [];
     const running = target.$animations || (target.$animations = {});
     const props = Object.keys(values);
-    const date = Date.now();
+    const date = this._chart._animationDate || Date.now();
     let i;
 
     for (i = props.length - 1; i >= 0; --i) {
@@ -104,7 +104,7 @@ export default class Animations {
         continue;
       }
 
-      running[prop] = animation = new Animation(cfg, target, prop, value);
+      running[prop] = animation = new Animation(cfg, target, prop, value, date);
       animations.push(animation);
     }
     return animations;
