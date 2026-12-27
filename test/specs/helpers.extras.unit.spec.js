@@ -1,15 +1,15 @@
 describe('Chart.helpers.extras', function() {
-  it('should pass all arguments to a debounced function', async function() {
-    var received;
+  it('should pass the calling context and all arguments to a debounced function', async function() {
+    var context = {};
     var debounced = Chart.helpers.debounce(function(first, second) {
-      received = [first, second];
+      this.received = [first, second];
     }, 10);
 
-    debounced('a', 'b');
+    debounced.call(context, 'a', 'b');
     await new Promise(function(resolve) {
       setTimeout(resolve, 50);
     });
 
-    expect(received).toEqual(['a', 'b']);
+    expect(context.received).toEqual(['a', 'b']);
   });
 });
