@@ -1670,7 +1670,7 @@ export interface CoreChartOptions<TType extends ChartType> extends ParsingOption
    * base background color
    * @see Defaults.backgroundColor
    */
-  backgroundColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
+  backgroundColor: Scriptable<Color | readonly Color[], ScriptableContext<TType>>;
   /**
    * base hover background color
    * @see Defaults.hoverBackgroundColor

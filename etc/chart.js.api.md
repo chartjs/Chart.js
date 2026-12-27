@@ -1577,7 +1577,7 @@ export { controllers }
 // @public (undocumented)
 export interface CoreChartOptions<TType extends ChartType> extends ParsingOptions, AnimationOptions<TType> {
     aspectRatio: number;
-    backgroundColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
+    backgroundColor: Scriptable<Color | readonly Color[], ScriptableContext<TType>>;
     borderColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
     clip: number | ChartArea | false;
     color: Scriptable<Color, ScriptableContext<TType>>;

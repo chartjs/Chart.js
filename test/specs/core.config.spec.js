@@ -5,6 +5,21 @@ function pointsAreFinite(chart, datasetIndex, prop) {
 }
 
 describe('Chart.Config', function() {
+  it('should resolve a scriptable array background color', function() {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 1]}]
+      },
+      options: {
+        backgroundColor: () => ['blue', 'grey']
+      }
+    });
+
+    expect(chart.getDatasetMeta(0).data.map((arc) => arc.options.backgroundColor)).toEqual(['blue', 'grey']);
+  });
+
   describe('axis of a scale', function() {
     // https://github.com/chartjs/Chart.js/issues/11640
     it('should take the axis of the dataset that binds an id starting with r', function() {

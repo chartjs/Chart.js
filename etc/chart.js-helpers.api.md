@@ -1196,7 +1196,7 @@ interface ControllerDatasetOptions extends ParsingOptions {
 // @public (undocumented)
 interface CoreChartOptions<TType extends ChartType> extends ParsingOptions, AnimationOptions<TType> {
     aspectRatio: number;
-    backgroundColor: ScriptableAndArray<Color_2, ScriptableContext<TType>>;
+    backgroundColor: Scriptable<Color_2 | readonly Color_2[], ScriptableContext<TType>>;
     borderColor: ScriptableAndArray<Color_2, ScriptableContext<TType>>;
     clip: number | ChartArea | false;
     color: Scriptable<Color_2, ScriptableContext<TType>>;

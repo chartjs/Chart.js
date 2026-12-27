@@ -12,3 +12,15 @@ const getConfig = (): ChartConfiguration<'bar'> => {
   };
 };
 
+const getDoughnutConfigWithScriptableBackgroundColor = (): ChartConfiguration<'doughnut'> => {
+  return {
+    type: 'doughnut',
+    data: {
+      datasets: []
+    },
+    options: {
+      backgroundColor: () => ['blue', 'grey']
+    }
+  };
+};
+
