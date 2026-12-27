@@ -378,6 +378,7 @@ class BarController_2 extends DatasetController_2 {
     protected parsePrimitiveData(meta: BarMeta, data: unknown[], start: number, count: number): BarParsed[];
     // @internal
     _resolveBase(index: number): number | undefined;
+    protected _stackValue(item: BarParsed, axis: BarAxis): number;
     // (undocumented)
     update(mode: UpdateMode): void;
     // (undocumented)
@@ -1852,6 +1853,8 @@ class DatasetController_2 {
     setHoverStyle(element: any, datasetIndex: any, index: any): void;
     // (undocumented)
     _sharedOptions: any;
+    // (undocumented)
+    protected _stackValue(item: any, axis: any): any;
     // (undocumented)
     supportsDecimation: boolean;
     // (undocumented)

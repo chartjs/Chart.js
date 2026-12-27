@@ -457,7 +457,10 @@ export default class BarController extends DatasetController {
     return parsed;
   }
 
-  override _stackValue(item: BarParsed, axis: BarAxis) {
+  /**
+   * Floating bars keep their own endpoints and take no space in the stack.
+   */
+  protected override _stackValue(item: BarParsed, axis: BarAxis) {
     return isFloatBar(item._custom) ? NaN : item[axis];
   }
 
