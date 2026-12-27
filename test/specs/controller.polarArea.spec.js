@@ -1,4 +1,20 @@
 describe('Chart.controllers.polarArea', function() {
+  it('should ignore skipped values when determining the radial scale range', function() {
+    const chart = window.acquireChart({
+      type: 'polarArea',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [10, null, 20]}]},
+      options: {scales: {r: {beginAtZero: false, bounds: 'data'}}}
+    });
+
+    expect(chart.scales.r.min).toBe(10);
+    expect(chart.scales.r.max).toBe(20);
+
+    chart.data.datasets[0].data[1] = 0;
+    chart.update();
+
+    expect(chart.scales.r.min).toBe(0);
+  });
+
   it('should update the scale correctly when data visibility is changed', function() {
     var expectedScaleMax = 1;
     var chart = window.acquireChart({
