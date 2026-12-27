@@ -473,6 +473,32 @@ describe('Chart.controllers.doughnut', function() {
     });
   });
 
+  it('should keep an arc hovered up to the edge that hoverOffset moves outward', async() => {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 1, 2], hoverOffset: 60}]
+      },
+      options: {animation: false, radius: 150}
+    });
+    const arc = chart.getDatasetMeta(0).data[2];
+    const pointAt = (radius) => ({x: arc.x - radius, y: arc.y});
+    const {innerRadius, outerRadius} = arc;
+
+    await triggerMouseEvent(chart, 'mousemove', pointAt(outerRadius + 10));
+    expect(chart.getActiveElements()).toEqual([]);
+
+    // The hovered arc is drawn from innerRadius + 30 to outerRadius + 30.
+    for (const radius of [outerRadius - 5, outerRadius + 10, outerRadius + 25, innerRadius + 5]) {
+      await triggerMouseEvent(chart, 'mousemove', pointAt(radius));
+      expect(chart.getActiveElements(), `${radius}`).toEqual([expect.objectContaining({index: 2})]);
+    }
+
+    await triggerMouseEvent(chart, 'mousemove', pointAt(outerRadius + 35));
+    expect(chart.getActiveElements()).toEqual([]);
+  });
+
   it('should not override tooltip title and label callbacks', async() => {
     const chart = window.acquireChart({
       type: 'doughnut',

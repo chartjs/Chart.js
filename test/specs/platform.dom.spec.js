@@ -328,6 +328,25 @@ describe('Platform.dom', function() {
       wrapper.parentNode.removeChild(wrapper);
     });
 
+    ['', 'content-box', 'border-box'].forEach(function(boxSizing) {
+      it('should restore the initial box-sizing "' + boxSizing + '" and the size of the canvas', function() {
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = 'width: 300px; height: 150px; padding: 20px';
+        canvas.style.boxSizing = boxSizing;
+        document.body.appendChild(canvas);
+        const {width, height} = canvas.getBoundingClientRect();
+
+        const chart = new Chart(canvas, {type: 'line', options: {responsive: false}});
+        chart.destroy();
+
+        const rect = canvas.getBoundingClientRect();
+        expect(canvas.style.boxSizing).toBe(boxSizing);
+        expect([rect.width, rect.height]).toEqual([width, height]);
+
+        canvas.remove();
+      });
+    });
+
     it('should restore canvas initial values', async function() {
       var wrapper = document.createElement('div');
       var canvas = document.createElement('canvas');

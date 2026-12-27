@@ -7,6 +7,7 @@ Welcome to Chart.js!
 * Join the community on [Discord](https://discord.gg/HxEguTK6av) and [Twitter](https://twitter.com/chartjs)
 * Post a question tagged with `chart.js` on [Stack Overflow](https://stackoverflow.com/questions/tagged/chart.js)
 * [Contribute to Chart.js](./developers/contributing.md)
+* Read our [Code of Conduct](https://github.com/chartjs/Chart.js/blob/master/CODE_OF_CONDUCT.md)
 
 ## Why Chart.js
 
@@ -45,3 +46,5 @@ In the end, the canvas rendering that Chart.js uses reduces the toll on your DOM
 ### Community
 
 Chart.js is [actively developed](https://github.com/chartjs/Chart.js/pulls?q=is%3Apr+is%3Aclosed) and maintained by the community. With minor [releases](https://github.com/chartjs/Chart.js/releases) on an approximately bi-monthly basis and major releases with breaking changes every couple of years, Chart.js keeps the balance between adding new features and making it a hassle to keep up with them.
+
+Documentation previews are powered by [Netlify](https://www.netlify.com/).
