@@ -52,6 +52,7 @@ function initCanvas(canvas, aspectRatio) {
       height: renderHeight,
       width: renderWidth,
       style: {
+        boxSizing: style.boxSizing,
         display: style.display,
         height: style.height,
         width: style.width
