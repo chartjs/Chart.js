@@ -1245,6 +1245,47 @@ describe('Logarithmic Scale tests', function() {
     expect(chart.scales.y.max).toEqual(99);
   });
 
+  describe('bounds: data', function() {
+    function acquireLogChart(data, options) {
+      return window.acquireChart({
+        type: 'line',
+        data: {labels: data.map((value, index) => index), datasets: [{data}]},
+        options: {scales: {y: {type: 'logarithmic', bounds: 'data', ...options}}}
+      }, {canvas: {width: 300, height: 400}});
+    }
+
+    it('should not have ticks outside the data', function() {
+      var values = acquireLogChart([12, 60, 980]).scales.y.ticks.map((tick) => tick.value);
+
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
+      expect(Math.max(...values)).toBeLessThanOrEqual(980);
+    });
+
+    it('should remove a tick just outside the data', function() {
+      var {ticks} = acquireLogChart([10.05, 980]).scales.y;
+
+      expect(ticks[0].value).toBeGreaterThan(10);
+    });
+
+    it('should keep a tick that differs from the data bound by floating point error', function() {
+      var {ticks} = acquireLogChart([0.1 + 0.2, 0.9]).scales.y;
+
+      expect(ticks[0].value).toEqual(0.3);
+    });
+
+    it('should not call the tick callback for values outside the data', function() {
+      var values = [];
+      var callback = (value) => {
+        values.push(value);
+        return '' + value;
+      };
+      acquireLogChart([12, 60, 980], {ticks: {callback}});
+
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(12);
+      expect(Math.max(...values)).toBeLessThanOrEqual(980);
+    });
+  });
+
   // The value range of a logarithmic scale is in decades, not in tick values.
   it('should fit the labels over the decades its ticks cover', function() {
     var chart = window.acquireChart({
