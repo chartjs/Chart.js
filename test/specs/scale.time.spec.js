@@ -1127,6 +1127,31 @@ describe('Time scale tests', function() {
     });
   });
 
+  it('should offset a reversed time scale from the ticks left after auto-skip', function() {
+    const labels = [1, 2, 3, 4, 5, 7, 9].map(day => Date.UTC(2025, 0, day));
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels, datasets: [{data: [1, 2, 3, 4, 5, 6, 7]}]},
+      options: {
+        scales: {
+          x: {
+            type: 'time',
+            reverse: true,
+            offset: true,
+            offsetAfterAutoskip: true,
+            time: {unit: 'day'},
+            ticks: {source: 'labels', maxTicksLimit: 4}
+          }
+        }
+      }
+    });
+    const scale = chart.scales.x;
+    expect(scale.ticks.map(tick => tick.value)).toEqual([labels[6], labels[4], labels[2], labels[0]]);
+    const pixels = scale.ticks.map((tick, i) => scale.getPixelForTick(i));
+    expect(pixels[0] - scale.left).toBeCloseToPixel((pixels[1] - pixels[0]) / 2);
+    expect(scale.right - pixels[3]).toBeCloseToPixel((pixels[3] - pixels[2]) / 2);
+  });
+
   it ('should handle offset when there are more data points than ticks', function() {
     const chart = window.acquireChart({
       type: 'bar',
