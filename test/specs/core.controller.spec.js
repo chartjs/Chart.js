@@ -2791,6 +2791,23 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(1)).toBe(false);
     });
 
+    it('should discard changes made before any data index was hidden', function() {
+      const chart = acquireChart({
+        type: 'pie',
+        data: {datasets: [{data: [1, 2]}, {data: [3, 4]}]}
+      });
+
+      for (const dataset of chart.data.datasets) {
+        dataset.data.unshift(0);
+      }
+      chart.update();
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+      expect(chart.getDataVisibility(1)).toBe(false);
+      expect(chart.getDataVisibility(2)).toBe(true);
+    });
+
     it('should maintain data visibility indices when data changes', function() {
       var chart = acquireChart({
         type: 'pie',
