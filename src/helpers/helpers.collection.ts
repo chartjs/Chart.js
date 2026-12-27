@@ -213,11 +213,14 @@ export function unlistenArrayEvents(array, listener) {
 
   const listeners = stub.listeners;
   const index = listeners.indexOf(listener);
-  if (index !== -1) {
-    listeners.splice(index, 1);
+  if (index === -1) {
+    return;
   }
 
-  if (listeners.length > 0) {
+  if (listeners.length > 1) {
+    // Keep the list stable for any notification already in progress.
+    stub.listeners = listeners.slice();
+    stub.listeners.splice(index, 1);
     return;
   }
 
