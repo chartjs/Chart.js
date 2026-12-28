@@ -69,6 +69,27 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const {datasetIndex, element} of lastActive) {
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const {controller, data} = chart.getDatasetMeta(datasetIndex);
+    const index = data.indexOf(element);
+    if (index === -1) {
+      element.active = false;
+    } else {
+      controller.removeHoverStyle(element, datasetIndex, index);
+    }
+  }
+}
+
 function moveNumericKeys(obj, start, move) {
   const keys = Object.keys(obj);
   for (const key of keys) {
@@ -1272,6 +1293,10 @@ class Chart {
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
+    }
+
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
     }
 
     if (activated.length && hoverOptions.mode) {
