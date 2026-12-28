@@ -1,6 +1,22 @@
-const {_filterBetween, _lookup, _lookupByKey, _rlookupByKey} = Chart.helpers;
+const {_filterBetween, _lookup, _lookupByKey, _rlookupByKey, listenArrayEvents, unlistenArrayEvents} = Chart.helpers;
 
 describe('helpers.collection', function() {
+  it('notifies the next listener when a listener removes itself during a push', function() {
+    const data = [];
+    const once = {_onDataPush: vi.fn(() => unlistenArrayEvents(data, once))};
+    const other = {_onDataPush: vi.fn()};
+    listenArrayEvents(data, once);
+    listenArrayEvents(data, other);
+
+    data.push(1);
+    data.push(2);
+
+    expect(once._onDataPush).toHaveBeenCalledTimes(1);
+    expect(other._onDataPush.mock.calls).toEqual([[1], [2]]);
+    unlistenArrayEvents(data, other);
+    expect(data.push).toBe(Array.prototype.push);
+  });
+
   it('Should do binary search', function() {
     const data = [0, 2, 6, 9];
     expect(_lookup(data, 0)).toEqual({lo: 0, hi: 1});

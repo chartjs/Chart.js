@@ -980,7 +980,7 @@ interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -1404,6 +1404,8 @@ class DatasetController_2 {
     draw(): void;
     // (undocumented)
     _drawCount: any;
+    // (undocumented)
+    _drawHidden: boolean;
     // (undocumented)
     _drawStart: any;
     // (undocumented)
@@ -2212,7 +2214,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
-    interpolate(point: PointElement_3, property: string): PointElement_3 | undefined;
+    interpolate(point: PointElement_3, property: string): PointElement_3 | PointElement_3[] | undefined;
     last(): PointElement_3 | undefined;
     // @internal (undocumented)
     _loop: boolean;
@@ -2947,7 +2949,7 @@ interface RenderTextOpts {
 }
 
 // @public
-export const requestAnimFrame: (((callback: FrameRequestCallback) => number) & typeof requestAnimationFrame) | ((callback: any) => any);
+export const requestAnimFrame: (callback: FrameRequestCallback) => any;
 
 // @public
 export function resolve(inputs: Array<unknown>, context?: object, index?: number, info?: {

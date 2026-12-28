@@ -25,7 +25,7 @@ categories:
       - 'dependencies'
 exclude-labels:
   - 'type: infrastructure'
-change-template: '- #$NUMBER $TITLE'
+change-template: '- $CHANGE_REFERENCE $CHANGE_TITLE'
 change-title-escapes: '\<*_&`#@'
 version-resolver:
   major:
