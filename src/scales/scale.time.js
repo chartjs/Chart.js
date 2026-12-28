@@ -430,7 +430,9 @@ export default class TimeScale extends Scale {
     // Offsets for bar charts need to be handled with the auto skipped
     // ticks. Once ticks have been skipped, we re-compute the offsets.
     if (this.options.offsetAfterAutoskip) {
-      this.initOffsets(this.ticks.map(tick => +tick.value));
+      // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
+      const timestamps = this.ticks.map(tick => +tick.value).sort(sorter);
+      this.initOffsets(timestamps);
     }
   }
 
