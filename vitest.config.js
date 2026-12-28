@@ -104,6 +104,7 @@ export default defineConfig({
           fileParallelism: false,
           browser: {
             enabled: true,
+            headless: true,
             // Named, so that `--project chromium` selects one browser.
             instances: updating
               ? [{browser: 'chromium', name: 'chromium'}]

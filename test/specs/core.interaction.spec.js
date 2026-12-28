@@ -533,6 +533,69 @@ describe('Core.Interaction', function() {
           var elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false}).map(item => item.element);
           expect(elements).toEqual([meta0.data[0]]);
         });
+
+        it ('should return an arc that covers the full circle', function() {
+          var chart = window.acquireChart({
+            type: 'polarArea',
+            data: {
+              datasets: [{
+                data: [5]
+              }],
+              labels: ['Point 1']
+            },
+            options: {
+              plugins: {
+                legend: {
+                  display: false
+                },
+              },
+            }
+          });
+          var meta0 = chart.getDatasetMeta(0);
+
+          var evt = {
+            type: 'click',
+            chart: chart,
+            native: true, // Needed, otherwise assumed to be a DOM event
+            x: chart.width,
+            y: 0,
+          };
+
+          var elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false}).map(item => item.element);
+          expect(elements).toEqual([meta0.data[0]]);
+        });
+
+        it ('should return the full circle arc of a doughnut, but not its empty arcs', function() {
+          var chart = window.acquireChart({
+            type: 'doughnut',
+            data: {
+              datasets: [{
+                data: [0, 5, 0]
+              }],
+              labels: ['Point 1', 'Point 2', 'Point 3']
+            },
+            options: {
+              plugins: {
+                legend: {
+                  display: false
+                },
+              },
+            }
+          });
+          var meta0 = chart.getDatasetMeta(0);
+          var arc = meta0.data[1];
+
+          var evt = {
+            type: 'click',
+            chart: chart,
+            native: true, // Needed, otherwise assumed to be a DOM event
+            x: arc.x + (arc.innerRadius + arc.outerRadius) / 2,
+            y: arc.y,
+          };
+
+          var elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false}).map(item => item.element);
+          expect(elements).toEqual([arc]);
+        });
       });
     });
 

@@ -158,10 +158,12 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
    - resetting on a new array, because wrappers would lose state on every render;
    - keying everything by label, because it breaks charts without labels or with duplicate labels.
 9. **The legend callbacks use a no-infer alias** (`[T][T extends any ? 0 : never]`) for `TType` in `this` and `legend`. The built-in `NoInfer` needs TypeScript 5.4, and the repository supports `^4.7.4`.
-10. **Hidden bars leave the value axis.**
-    - A protected controller hook says whether a data item is left out of bounds. It is false in the base class. In the bar controller it is `!getDataVisibility(i) || meta.data[i]?.hidden`, so both kinds of hidden item count.
+10. **Hidden bars leave the value axis and the stack totals.**
+    - A protected controller hook, `_isDataVisibleForValueScale`, says whether a data item counts. It is true in the base class. The bar controller answers with `_isDataVisible(i)`, so both kinds of hidden item are left out.
     - `getMinMax()` checks it only for the value axis. The index axis' sorted fast path would trim only the first and last categories.
-    - This matches polarArea. Line and scatter do not hide such points, so they are unchanged.
+    - `updateStacks` stores `null` for such an item. Without that, a hidden bar under a visible one would still stretch the value axis. Bars stacked on it move toward the base, and so does a line on the same stack.
+    - A hidden bar collapses inside the scale's pixel range, also when its own value is now outside it.
+    - This matches polarArea for `toggleDataVisibility`; polarArea still counts items hidden with `hide()`. Line and scatter do not hide their own points this way.
 11. **The legend symbol offset is `labels.boxYOffset`.** #12242 calls it `pointStyleYOffset`, and its types declare `datasetRadiusBuffer`, but it moves box symbols too. The name sits next to `boxWidth` and `boxHeight`. #11884 is answered by the option, not by moving the text: measured, the ink sits 0.4–0.8 px above the symbol's centre at 12–24 px, and moving it would change every legend image.
 12. **Text decoration is a legend item property.** `LegendItem.textDecoration` (`'line-through' | 'underline' | 'none'`), with the hidden default kept, plus `labels.decorationWidth` (default 2).
     - `renderText` already supports `underline` and `decorationWidth`, and the types already declare them. Only the legend changes.
@@ -181,7 +183,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
     - It goes after P1 to P6, because those PRs and pieces edit `plugin.legend.js`, and converting first would make every open PR conflict.
     - It goes before P9, so that the refactor and every later legend piece are written and type-checked in TypeScript, and the private hit-box fields get an interface from the start.
     - It is a refactor with no behaviour change, done like the earlier conversions of the config helpers (#11121) and the canvas helpers (#11100): the file is renamed in the same commit as its annotations, so git still sees a rename.
-    - The public types stay in `src/types/index.d.ts` (`LegendElement`, `LegendItem`, `LegendOptions`), which is copied to `dist/types`. The `.ts` file imports them as types and adds an interface only for its own internal shapes.
+    - The public types stay in `src/types/index.ts` (`LegendElement`, `LegendItem`, `LegendOptions`), which is copied to `dist/types`. The `.ts` file imports them as types and adds an interface only for its own internal shapes.
     - Renaming the file on master gives 124 errors, all in that file: 121 are TS2339 (fields assigned in the constructor and not declared) and 3 are TS2345.
     - #11825 and #12242 rebase onto it; #12242 is ported by its author when it becomes P14.
 
@@ -245,8 +247,8 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 | P14 | feat: `labels.boxYOffset` (#12242 renamed) | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/point-style.md`, fixture | #12242's spec (the symbol moves, the text does not) | ~60 | P11 (same file); the author's rename; 4.7.0 | | #11884 |
 | P15 | feat: `LegendItem.textDecoration`, `labels.decorationWidth`; a legend item styling sample | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/item-style.md` | underline drawn; strike width 1 with `decorationWidth: 1` (master always 2); `'none'` on a hidden item draws no line | ~80 | P14 (same file); 4.7.0 | #11571, #11941 | #11692, #11725 |
 | P16 | feat: legend `padding` | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md` | the gap between a top legend and the chart area grows by `padding.bottom`; `align: 'start'` with `padding.left: 20` moves the first item 20 px right | ~60 | P15 (same file); 4.7.0 | | #11740, #11280 |
-| P17 | feat: hidden state follows replaced labels | `src/core/core.controller.js`, `test/specs/core.controller.tests.js`, `docs/developers/api.md` | hide `a`, replace with `[b, c]`: `b` visible (master hidden); equal new array keeps it; splice plus replaced labels hides the right item; existing mutation specs stay green | ~150 | P13 (same file); 4.7.0 | | #10120 |
-| P18 | feat: hidden bars leave the value axis | `src/core/core.datasetController.js`, `src/controllers/controller.bar.js`, `test/specs/controller.bar.tests.js`, `docs/developers/api.md` | bar `[10, 100]`: `toggleDataVisibility(1)` and `hide(0, 1)` each give y max below 100 (master 100) | ~100 | P17 (same doc); #12332, #12241 and the 4.6.3 bar PRs (#12335, #12334, #12331, #12263) on the same files; 4.7.0 | #11949 | |
+| P17 | feat: hidden state follows replaced labels | `src/core/core.controller.js`, `test/specs/core.controller.spec.js`, `docs/developers/api.md` | hide `a`, replace with `[b, c]`: `b` visible (master hidden); equal new array keeps it; splice plus replaced labels hides the right item; existing mutation specs stay green | ~150 | P13 (same file); 4.7.0 | | #10120 |
+| P18 | feat: hidden bars leave the value axis and stack totals | `src/core/core.datasetController.js`, `src/controllers/controller.bar.ts`, `test/specs/controller.bar.spec.js`, `docs/developers/api.md`, `etc/chart.js.api.md`, `etc/chart.js-helpers.api.md` | bar `[10, 100]`: `toggleDataVisibility(1)` and `hide(0, 1)` each give y max below 100 (master 100) | ~100 | P17 (same doc); #12332, #12241 and the 4.6.3 bar PRs (#12335, #12334, #12331, #12263) on the same files; 4.7.0 | #11949 | |
 
 **In parallel:**
 - P7 needs only P6's line in `index.d.ts`.

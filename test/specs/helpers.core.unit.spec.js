@@ -511,6 +511,27 @@ describe('Chart.helpers.core', function() {
       expect(helpers.setsEqual(a, b)).toBe(false);
       expect(helpers.setsEqual(a, c)).toBe(true);
     });
+
+    it('should compare empty sets as equal', function() {
+      expect(helpers.setsEqual(new Set(), new Set())).toBe(true);
+    });
+
+    it('should detect a match followed by a difference', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([1, 3]))).toBe(false);
+    });
+
+    it('should ignore insertion order', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([2, 1]))).toBe(true);
+    });
+
+    it('should not equate a set with its subset', function() {
+      expect(helpers.setsEqual(new Set([1]), new Set([1, 2]))).toBe(false);
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([1]))).toBe(false);
+    });
+
+    it('should detect a difference followed by a match', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([3, 2]))).toBe(false);
+    });
   });
 
   describe('_isClickEvent', function() {

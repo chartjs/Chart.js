@@ -980,7 +980,7 @@ interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -1404,6 +1404,8 @@ class DatasetController_2 {
     draw(): void;
     // (undocumented)
     _drawCount: any;
+    // (undocumented)
+    _drawHidden: boolean;
     // (undocumented)
     _drawStart: any;
     // (undocumented)
@@ -1935,10 +1937,10 @@ interface GridLineOptions {
     // (undocumented)
     tickBorderDashOffset: Scriptable<number, ScriptableScaleContext>;
     tickColor: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    // (undocumented)
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;
-    // (undocumented)
     z: number;
 }
 
@@ -2147,7 +2149,7 @@ interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 
@@ -2212,7 +2214,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
-    interpolate(point: PointElement_3, property: string): PointElement_3 | undefined;
+    interpolate(point: PointElement_3, property: string): PointElement_3 | PointElement_3[] | undefined;
     last(): PointElement_3 | undefined;
     // @internal (undocumented)
     _loop: boolean;
@@ -2947,7 +2949,7 @@ interface RenderTextOpts {
 }
 
 // @public
-export const requestAnimFrame: (((callback: FrameRequestCallback) => number) & typeof requestAnimationFrame) | ((callback: any) => any);
+export const requestAnimFrame: (callback: FrameRequestCallback) => any;
 
 // @public
 export function resolve(inputs: Array<unknown>, context?: object, index?: number, info?: {
@@ -3991,9 +3993,9 @@ export function unlistenArrayEvents<T>(array: T[], listener: ArrayListener<T>): 
 export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y'): void;
 
 // @public (undocumented)
-type UpdateMode = keyof typeof UpdateModeEnum;
+type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 enum UpdateModeEnum {
     // (undocumented)
     active = "active",
@@ -4009,6 +4011,24 @@ enum UpdateModeEnum {
     resize = "resize",
     // (undocumented)
     show = "show"
+}
+
+// @public (undocumented)
+interface UpdateModeRegistry {
+    // (undocumented)
+    active: unknown;
+    // (undocumented)
+    default: unknown;
+    // (undocumented)
+    hide: unknown;
+    // (undocumented)
+    none: unknown;
+    // (undocumented)
+    reset: unknown;
+    // (undocumented)
+    resize: unknown;
+    // (undocumented)
+    show: unknown;
 }
 
 // @public

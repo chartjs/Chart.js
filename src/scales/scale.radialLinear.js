@@ -548,12 +548,13 @@ export default class RadialLinearScale extends LinearScaleBase {
 	 * @protected
 	 */
   drawBackground() {
-    const {backgroundColor, grid: {circular}} = this.options;
+    const {backgroundColor, grid: {circular}, reverse} = this.options;
     if (backgroundColor) {
       const ctx = this.ctx;
+      const radius = this.getDistanceFromCenterForValue(reverse ? this._startValue : this._endValue);
       ctx.save();
       ctx.beginPath();
-      pathRadiusLine(this, this.getDistanceFromCenterForValue(this._endValue), circular, this._pointLabels.length);
+      pathRadiusLine(this, radius, circular, this._pointLabels.length);
       ctx.closePath();
       ctx.fillStyle = backgroundColor;
       ctx.fill();

@@ -165,12 +165,19 @@ export default class LogarithmicScale extends Scale {
       min: this._userMin,
       max: this._userMax
     };
-    const ticks = generateTicks(generationOptions, this);
+    let ticks = generateTicks(generationOptions, this);
 
     // At this point, we need to update our max and min given the tick values,
     // since we probably have expanded the range of the scale
     if (opts.bounds === 'ticks') {
       _setMinAndMaxByKey(ticks, this, 'value');
+    }
+
+    if (opts.bounds === 'data') {
+      // Drop the ticks outside the data, allowing for floating point error at the bounds
+      const min = this.min * (1 - 1e-12);
+      const max = this.max * (1 + 1e-12);
+      ticks = ticks.filter(tick => tick.value >= min && tick.value <= max);
     }
 
     if (opts.reverse) {

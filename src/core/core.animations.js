@@ -50,11 +50,12 @@ export default class Animations {
 
     const animations = this._createAnimations(options, newOptions);
     if (newOptions.$shared) {
-      // Going to shared options:
-      // After all animations are done, assign the shared options object to the element
-      // So any new updates to the shared options are observed
-      awaitAll(target.options.$animations, newOptions).then(() => {
-        target.options = newOptions;
+      // A direct update can replace the element's options while these
+      // animations are running. Only share the result if it still applies.
+      awaitAll(options.$animations, newOptions).then(() => {
+        if (target.options === options) {
+          target.options = newOptions;
+        }
       }, () => {
         // rejected, noop
       });
@@ -71,7 +72,7 @@ export default class Animations {
     const animations = [];
     const running = target.$animations || (target.$animations = {});
     const props = Object.keys(values);
-    const date = Date.now();
+    const date = this._chart._animationDate || Date.now();
     let i;
 
     for (i = props.length - 1; i >= 0; --i) {
@@ -103,7 +104,7 @@ export default class Animations {
         continue;
       }
 
-      running[prop] = animation = new Animation(cfg, target, prop, value);
+      running[prop] = animation = new Animation(cfg, target, prop, value, date);
       animations.push(animation);
     }
     return animations;

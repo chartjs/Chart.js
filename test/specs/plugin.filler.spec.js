@@ -191,6 +191,58 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('stack', function() {
+    it('should keep the fill of a dataset whose point x differs from the dataset below by a tiny amount', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [
+            {data: [1, 2, 1, 2, 1], fill: 'stack', backgroundColor: 'rgb(0, 0, 255)', pointRadius: 0},
+            {data: [1, 1, 1, 1, 1], fill: 'stack', backgroundColor: 'rgb(255, 128, 0)', pointRadius: 0},
+          ],
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+
+      chart.draw();
+      const before = chart.canvas.toDataURL();
+
+      chart.getDatasetMeta(1).data[2].x += 1e-9;
+      chart.draw();
+      const after = chart.canvas.toDataURL();
+
+      expect(after).toBe(before);
+    });
+  });
+
+  describe('relative dataset fill', function() {
+    it('should draw the fill corner when the target matches two segments', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [
+            {data: [4, 5, 2, 6, 4], pointRadius: 0},
+            {data: [null, 1, 4, 2, null], fill: '-1', backgroundColor: 'orange', pointRadius: 0},
+          ],
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+
+      const point = chart.getDatasetMeta(1).data[1];
+      point.x += 1e-9;
+      const matches = chart.getDatasetMeta(0).dataset.interpolate(point, 'x');
+      expect(matches.length).toBeGreaterThan(1);
+
+      const lineTo = vi.spyOn(chart.ctx, 'lineTo');
+      chart.draw();
+
+      expect(lineTo).toHaveBeenCalledWith(matches[0].x, matches[0].y);
+      expect(lineTo).not.toHaveBeenCalledWith(undefined, undefined);
+    });
+  });
+
   describe('options.plugins.filler.propagate', function() {
     it('should compute propagated fill targets if true', function() {
       var chart = window.acquireChart({
@@ -291,6 +343,174 @@ describe('Plugin.filler', function() {
         false, // 2 - 1 -> 1 (hidden) -> 0 (hidden) -> 2 (loop)
         false, // 3 - 2 -> 1 (hidden) -> 0 (hidden) -> 2 (hidden) -> 1 (loop)
       ]);
+    });
+  });
+
+  describe('boundary line', function() {
+    function boundaryPointCount(xValues, xOptions) {
+      const interpolate = vi.spyOn(Chart.elements.LineElement.prototype, 'interpolate');
+      window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data: xValues.map((x, i) => ({x, y: i + 1})),
+            fill: true,
+            segment: {
+              borderColor: (ctx) => (ctx.p0DataIndex % 2 ? 'red' : 'blue')
+            }
+          }]
+        },
+        options: {
+          scales: {
+            x: {type: 'linear', ...xOptions}
+          }
+        }
+      });
+      return interpolate.mock.contexts.at(-1).points.length;
+    }
+
+    it('should only keep the ends when the line moves forward', function() {
+      expect(boundaryPointCount([0, 1, 2, 3])).toBe(2);
+    });
+
+    it('should keep a pair of points for each segment when the line turns back', function() {
+      expect(boundaryPointCount([0, 2, 1, 3])).toBe(6);
+    });
+
+    it('should keep a pair of points for each segment on a reversed scale', function() {
+      expect(boundaryPointCount([0, 1, 2, 3], {reverse: true})).toBe(6);
+    });
+  });
+
+  describe('stack fill', function() {
+    it('should fill to the stepped line below', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [0, 10], stepped: true},
+            {data: [10, 10], stepped: true, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'},
+          ]
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 20}}
+        }
+      });
+
+      const x = Math.round(chart.scales.x.getPixelForValue(0.75));
+      const y = Math.round(chart.scales.y.getPixelForValue(2));
+      const [r, g, b, a] = chart.ctx.getImageData(x, y, 1, 1).data;
+
+      expect([r, g, b, a]).toEqual([255, 0, 0, 255]);
+    });
+
+    function stackAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: datasets[0].data.map((value, index) => String(index)),
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 25}}
+        }
+      });
+
+      return (index, value) => {
+        const x = Math.round(chart.scales.x.getPixelForValue(index));
+        const y = Math.round(chart.scales.y.getPixelForValue(value));
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+    }
+
+    [
+      {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
+      {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
+      {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
+    ].forEach(({stepped, filled, empty}) => {
+      it(`should follow the nearest line below with stepped: ${stepped}`, function() {
+        const alpha = stackAlpha([
+          {data: [0, 0]},
+          {data: [0, 10], stepped},
+          {data: [10, 10]},
+        ]);
+
+        expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
+        expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
+      });
+    });
+
+    it('should follow the straight line below a stepped line without points', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2]},
+        {data: [null, null, null], stepped: true},
+        {data: [5, 5, 5]},
+      ]);
+
+      expect(alpha(0.5, 9)).toBe(255);
+      expect(alpha(0.5, 5)).toBe(0);
+    });
+
+    it('should follow the straight line below a gap in a stepped line', function() {
+      const alpha = stackAlpha([
+        {data: [2, 12, 2, 12, 2]},
+        {data: [3, 3, null, 3, 3], stepped: true},
+        {data: [5, 5, 5, 5, 5]},
+      ]);
+
+      expect(alpha(1.5, 9)).toBe(255);
+      expect(alpha(1.5, 5)).toBe(0);
+    });
+
+    function linearAlpha(datasets) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: datasets.map((dataset, index) => index === datasets.length - 1
+            ? {...dataset, fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+            : dataset)
+        },
+        options: {
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            x: {type: 'linear', display: false, min: 0, max: 2},
+            y: {display: false, min: 0, max: 25}
+          }
+        }
+      });
+
+      return (x, y) => chart.ctx.getImageData(
+        Math.round(chart.scales.x.getPixelForValue(x)),
+        Math.round(chart.scales.y.getPixelForValue(y)), 1, 1).data[3];
+    }
+
+    it('should not move the step of a stepped line on a different x grid', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 2, y: 10}], stepped: 'middle'},
+        {data: [{x: 0, y: 20}, {x: 0.5, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(1.1, 3)).toBe(0);
+    });
+
+    it('should not move the step of a stepped line spanning a gap', function() {
+      const alpha = linearAlpha([
+        {data: [{x: 0, y: 0}, {x: 1, y: null}, {x: 2, y: 10}], stepped: 'middle', spanGaps: true},
+        {data: [{x: 0, y: 20}, {x: 1, y: 20}, {x: 2, y: 20}]},
+      ]);
+
+      expect(alpha(0.6, 8)).toBe(255);
     });
   });
 });

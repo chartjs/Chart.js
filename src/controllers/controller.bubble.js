@@ -56,7 +56,8 @@ export default class BubbleController extends DatasetController {
   parseArrayData(meta, data, start, count) {
     const parsed = super.parseArrayData(meta, data, start, count);
     for (let i = 0; i < parsed.length; i++) {
-      const radius = data[start + i][2];
+      const item = data[start + i] || [];
+      const radius = item[2];
       parsed[i]._custom = radius === null ? 0 : radius;
     }
     return parsed;

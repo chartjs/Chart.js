@@ -1,5 +1,7 @@
 # Contributing
 
+Everyone taking part in the project is expected to follow our [Code of Conduct](https://github.com/chartjs/Chart.js/blob/master/CODE_OF_CONDUCT.md).
+
 New contributions to the library are welcome, but we ask that you please follow these guidelines:
 
 - Before opening a PR for major additions or changes, please discuss the expected API and/or implementation by [filing an issue](https://github.com/chartjs/Chart.js/issues) or asking about it in the [Chart.js Discord](https://discord.gg/HxEguTK6av) #dev channel. This will save you development time by getting feedback upfront and make reviews faster by giving the maintainers more context and details.
@@ -45,11 +47,13 @@ The files `etc/chart.js.api.md` and `etc/chart.js-helpers.api.md` record the pub
 
 The specs, `test/specs/*.spec.js`, run in [Vitest](https://vitest.dev/): the unit specs in Node, and the browser specs in Vitest browser mode, in Chromium and Firefox through Playwright (see [Unit specs and browser specs](#unit-specs-and-browser-specs)). They run against the source in `src/` with no build step and use Vitest's API (`vi.spyOn`, `expect.objectContaining`, ...). The suite no longer offers local Safari or Edge runs, and watch mode no longer stops at the first failing spec; pass `--bail=1` to stop a run after the first failure.
 
-A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures and creates a chart in a web worker (`test/umd/worker.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
+A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures, creates a chart in a web worker (`test/umd/worker.js`) and animates one in another (`test/umd/worker-animation.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
 
 The TypeScript packages in `test/integration` compile the published types as a consumer does, with `skipLibCheck` off. `typescript-node` and `typescript-node-next` pin TypeScript 4.7.4, the oldest version the published types support; `typescript-latest` follows the newest TypeScript release. A declaration that needs newer syntax than 4.7 fails the first two.
 
 `pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:unit`, `pnpm run test-unit` and `pnpm run test-ci-vitest` can be appended with a string that is used to match the spec filenames. For example: `pnpm run dev plugin` will start watch mode for the `*.spec.js` files whose path contains `plugin`, each in the project it belongs to. `pnpm test` takes no such string.
+
+Browser tests run headless by default. To open a browser window for debugging, run `pnpm run dev --browser.headless=false` for Chromium or `pnpm run dev:ff --browser.headless=false` for Firefox.
 
 All image-based tests run from the one file `test/specs/fixtures.spec.js`, so a file name does not select them. Filter by test name with `-t` instead. Each fixture test is named after its path under `test/fixtures` without the extension (`scale.time/ticks-round`), in a group named after its top-level directory. `-t` takes a regular expression and runs every test whose full name contains a match, so `-t scale.time` runs `scale.timeseries` too. Include the slash to select one directory: `pnpm run dev fixtures -t "scale\.time/"` runs the fixtures in `test/fixtures/scale.time` and its subdirectories, and `-t "controller\.bar/stacking/"` only those in `test/fixtures/controller.bar/stacking`. End with `$` to select one fixture: `-t "scale\.time/ticks-round$"`.
 
@@ -126,7 +130,7 @@ Only `pnpm run fixtures:update` writes images; every other run compares, and a f
 
 Tests should pass in both browsers, and on macOS as well as on Linux: CI checks the images on Linux, but contributors also run them on macOS. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. When the text is what the test is about, set `spriteText: true` in the fixture's `options`: the text is then drawn from a fixed bitmap rather than the system font, which differs from one operating system to another. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**. Rotated text is antialiased slightly differently on each operating system, even when it is drawn from sprites, so a fixture with rotated labels may need a `threshold` closer to the default 0.1 to pass on both.
 
-When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
+When a test fails, the actual, expected and difference images are logged to the browser console. Run `pnpm run dev --browser.headless=false` to see them in the Vitest UI. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
 
 ## Bugs and Issues
 

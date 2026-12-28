@@ -100,6 +100,28 @@ function determineLastEvent(e, lastEvent, inChartArea, isClick) {
   return e;
 }
 
+// Match by dataset and data index, even if an update replaced the elements.
+function getUnsharedItems(items, other) {
+  // Avoid allocating a lookup for the usual single-point hover.
+  if (items.length <= 1 || other.length <= 1) {
+    return items.filter(x => !other.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
+  }
+
+  const byDataset = new Map();
+  for (const {datasetIndex, index} of other) {
+    let indices = byDataset.get(datasetIndex);
+    if (!indices) {
+      indices = new Set();
+      byDataset.set(datasetIndex, indices);
+    }
+    indices.add(index);
+  }
+  return items.filter(({datasetIndex, index}) => {
+    const indices = byDataset.get(datasetIndex);
+    return !indices || !indices.has(index);
+  });
+}
+
 class Chart {
 
   static defaults = defaults;
@@ -172,23 +194,26 @@ class Chart {
     this._plugins = new PluginService();
     this.$proxies = {};
     this._hiddenIndices = {};
+    /** @private */
+    this._animationDate = undefined;
     this.attached = false;
     this._animationsDisabled = undefined;
     this.$context = undefined;
     this._doResize = debounce(mode => this.update(mode), options.resizeDelay || 0);
     this._dataChanges = [];
 
-    // Add the chart instance to the global namespace
-    instances[this.id] = this;
-
     if (!context || !canvas) {
       // The given item is not a compatible context2d element, let's return before finalizing
       // the chart initialization but after setting basic chart / controller properties that
       // can help to figure out that the chart is not valid (e.g chart.canvas !== null);
       // https://github.com/chartjs/Chart.js/issues/2807
+      // The chart is not registered, so it does not block a later chart or show up in Chart.instances.
       console.error("Failed to create chart: can't acquire context from the given item");
       return;
     }
+
+    // Add the chart instance to the global namespace
+    instances[this.id] = this;
 
     animator.listen(this, 'complete', onAnimationsComplete);
     animator.listen(this, 'progress', onAnimationProgress);
@@ -542,7 +567,7 @@ class Chart {
   }
 
   /**
-   * Drops the hidden data from the active elements before the datasets update, so
+   * Drops the hidden and removed data from the active elements before the datasets update, so
    * the update resolves their normal options. Their hover style ends without the
    * un-hover animation: the update animates them in its own mode, such as 'hide'.
    * @private
@@ -733,8 +758,14 @@ class Chart {
       this.getDatasetMeta(i).controller.configure();
     }
 
-    for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
-      this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+    // The datasets update one after another, but their animations start together.
+    this._animationDate = Date.now();
+    try {
+      for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+        this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+      }
+    } finally {
+      this._animationDate = undefined;
     }
 
     this.notifyPlugins('afterDatasetsUpdate', {mode});
@@ -1011,7 +1042,7 @@ class Chart {
     this.stop();
     animator.remove(this);
 
-    for (i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+    for (i = 0, ilen = this._metasets.length; i < ilen; ++i) {
       this._destroyDatasetMeta(i);
     }
   }
@@ -1229,9 +1260,8 @@ class Chart {
 	 */
   _updateHoverStyles(active, lastActive, replay) {
     const hoverOptions = this.options.hover;
-    const diff = (a, b) => a.filter(x => !b.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
-    const deactivated = diff(lastActive, active);
-    const activated = replay ? active : diff(active, lastActive);
+    const deactivated = getUnsharedItems(lastActive, active);
+    const activated = replay ? active : getUnsharedItems(active, lastActive);
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
