@@ -4325,7 +4325,7 @@ export type ScatterDataPoint = Point;
 export type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) => T | undefined);
 
 // @public (undocumented)
-export type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T, TContext>;
+export type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T | readonly T[], TContext>;
 
 // @public (undocumented)
 export type ScriptableAndArrayOptions<T, TContext> = {

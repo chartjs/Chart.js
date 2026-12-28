@@ -1,4 +1,4 @@
-import type { ChartConfiguration } from '../../src/types.js';
+import type { ChartConfiguration, ChartDataset } from '../../src/types.js';
 
 const getConfig = (): ChartConfiguration<'bar'> => {
   return {
@@ -12,11 +12,21 @@ const getConfig = (): ChartConfiguration<'bar'> => {
   };
 };
 
+const assignCoreBackgroundColorToDataset = (
+  dataset: ChartDataset<'doughnut'>,
+  options: NonNullable<ChartConfiguration<'doughnut'>['options']>,
+) => {
+  dataset.backgroundColor = options.backgroundColor;
+};
+
 const getDoughnutConfigWithScriptableBackgroundColor = (): ChartConfiguration<'doughnut'> => {
   return {
     type: 'doughnut',
     data: {
-      datasets: []
+      datasets: [{
+        data: [],
+        backgroundColor: () => ['blue', 'grey']
+      }]
     },
     options: {
       backgroundColor: () => ['blue', 'grey']

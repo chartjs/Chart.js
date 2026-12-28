@@ -3382,7 +3382,7 @@ type ScatterDataPoint = Point;
 type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) => T | undefined);
 
 // @public (undocumented)
-type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T, TContext>;
+type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T | readonly T[], TContext>;
 
 // @public (undocumented)
 type ScriptableAndArrayOptions<T, TContext> = {
