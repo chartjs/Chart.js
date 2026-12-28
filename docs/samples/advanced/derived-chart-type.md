@@ -46,7 +46,8 @@ module.exports = {
 The docs sample runner registers the built-in components before creating the chart in this
 example. If you copy it into an app that imports from `chart.js`, register
 `PointElement` and `LinearScale` along with `Custom` before creating the chart.
-Register `Title` as well to display the title configured in this example.
+Register `Title`, `Legend`, and `Tooltip` as well to display the title, legend,
+and tooltip shown in this example.
 Components already registered in the same chart registry can be reused.
 
 If you import `Chart` from `chart.js/auto`, the built-in components are already
