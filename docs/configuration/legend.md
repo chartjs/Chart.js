@@ -219,13 +219,10 @@ const newLegendClickHandler = function (e, legendItem, legend) {
         // Do the original logic
         defaultLegendClickHandler(e, legendItem, legend);
     } else {
-        let ci = legend.chart;
-        [
-            ci.getDatasetMeta(0),
-            ci.getDatasetMeta(1)
-        ].forEach(function(meta) {
-            meta.hidden = meta.hidden === null ? !ci.data.datasets[index].hidden : null;
-        });
+        const ci = legend.chart;
+        const visible = !ci.isDatasetVisible(index);
+        ci.setDatasetVisibility(0, visible);
+        ci.setDatasetVisibility(1, visible);
         ci.update();
     }
 };
@@ -243,7 +240,7 @@ const chart = new Chart(ctx, {
 });
 ```
 
-Now when you click the legend in this chart, the visibility of the first two datasets will be linked together.
+Clicking either of the first two legend items toggles that dataset and sets the other one to the same visibility, even if one starts hidden. The other legend items still toggle independently.
 
 In a doughnut, pie or polar area chart, a custom handler works on data items. This one keeps at least one slice of a pie chart visible, and otherwise does what the built-in handler does. `Chart.overrides.pie` holds the handler once the pie controller is registered.
 

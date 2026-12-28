@@ -69,15 +69,39 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
-// A dataset can be removed or moved before update(). End hover on its rendered
-// elements without resolving their options against a different dataset.
-function clearDetachedHover(meta, element, dataset) {
-  element.active = false;
-  if (meta.controller._sharedOptions) {
-    element.options = meta.controller._sharedOptions;
+/**
+ * The datasets can be removed or moved after an item became active, so its
+ * `datasetIndex` may name another dataset. Find the meta that owns the element.
+ * @private
+ */
+function getActiveMeta(chart, {datasetIndex, index, element}) {
+  const metasets = chart._metasets;
+  const meta = metasets[datasetIndex];
+  if (meta && meta.data[index] === element) {
+    return meta;
   }
-  if (dataset && meta.dataset) {
-    meta.dataset.active = false;
+  return metasets.find((m) => m && m.data.includes(element)) || meta;
+}
+
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const item of lastActive) {
+    const {datasetIndex, element} = item;
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const meta = getActiveMeta(chart, item);
+    const index = meta ? meta.data.indexOf(element) : -1;
+    if (index === -1) {
+      element.active = false;
+    } else {
+      meta.controller.removeHoverStyle(element, datasetIndex, index);
+    }
   }
 }
 
@@ -110,6 +134,28 @@ function determineLastEvent(e, lastEvent, inChartArea, isClick) {
     return lastEvent;
   }
   return e;
+}
+
+// Match by dataset and data index, even if an update replaced the elements.
+function getUnsharedItems(items, other) {
+  // Avoid allocating a lookup for the usual single-point hover.
+  if (items.length <= 1 || other.length <= 1) {
+    return items.filter(x => !other.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
+  }
+
+  const byDataset = new Map();
+  for (const {datasetIndex, index} of other) {
+    let indices = byDataset.get(datasetIndex);
+    if (!indices) {
+      indices = new Set();
+      byDataset.set(datasetIndex, indices);
+    }
+    indices.add(index);
+  }
+  return items.filter(({datasetIndex, index}) => {
+    const indices = byDataset.get(datasetIndex);
+    return !indices || !indices.has(index);
+  });
 }
 
 class Chart {
@@ -299,7 +345,9 @@ class Chart {
     const canvas = this.canvas;
     const aspectRatio = options.maintainAspectRatio && this.aspectRatio;
     const newSize = this.platform.getMaximumSize(canvas, width, height, aspectRatio);
-    const newRatio = options.devicePixelRatio || this.platform.getDevicePixelRatio();
+    // The default is a function, and `options` keeps its result until the next update
+    const {devicePixelRatio} = options.setContext(this.getContext());
+    const newRatio = devicePixelRatio || this.platform.getDevicePixelRatio();
     const mode = this.width ? 'resize' : 'attach';
 
     this.width = newSize.width;
@@ -578,9 +626,11 @@ class Chart {
       }
       if (item.datasetIndex !== datasetIndex) {
         datasetIndex = item.datasetIndex;
-        dropped.add(datasetIndex);
-        // A removed dataset has no meta left, and getDatasetMeta would make one.
-        controller = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex).controller;
+        const meta = getActiveMeta(this, item);
+        controller = meta && meta.controller;
+        if (meta) {
+          dropped.add(meta.index);
+        }
       }
       if (controller) {
         controller._clearHoverStyle(item.element, item.index);
@@ -662,6 +712,11 @@ class Chart {
    */
   _updateHiddenIndices() {
     const {_hiddenIndices} = this;
+    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
+      this._dataChanges = [];
+      return;
+    }
+
     const changes = this._getUniformDataChanges() || [];
     for (const {method, start, count} of changes) {
       const move = method === '_removeElements' ? -count : count;
@@ -692,7 +747,7 @@ class Chart {
         return;
       }
     }
-    return Array.from(changeSet)
+    return [...changeSet]
       .map(c => c.split(','))
       .map(a => ({method: a[1], start: +a[2], count: +a[3]}));
   }
@@ -1170,23 +1225,17 @@ class Chart {
   updateHoverStyle(items, mode, enabled) {
     const prefix = enabled ? 'set' : 'remove';
 
-    for (let i = 0, ilen = items.length; i < ilen; ++i) {
-      const item = items[i];
-      const meta = item && this._metasets[item.datasetIndex];
-      if (!meta || !meta.controller) {
-        continue;
+    items.forEach((item, i) => {
+      const meta = item && getActiveMeta(this, item);
+      const controller = meta && meta.controller;
+      if (!controller) {
+        return;
       }
-      const {controller} = meta;
-      const dataset = mode === 'dataset' && i === 0;
-      if (meta._dataset === this.data.datasets[item.datasetIndex]) {
-        if (dataset) {
-          controller['_' + prefix + 'DatasetHoverStyle']();
-        }
-        controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
-      } else if (!enabled) {
-        clearDetachedHover(meta, item.element, dataset);
+      if (mode === 'dataset' && i === 0) {
+        controller['_' + prefix + 'DatasetHoverStyle']();
       }
-    }
+      controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    });
   }
 
   /**
@@ -1254,12 +1303,15 @@ class Chart {
 	 */
   _updateHoverStyles(active, lastActive, replay) {
     const hoverOptions = this.options.hover;
-    const diff = (a, b) => a.filter(x => !b.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
-    const deactivated = diff(lastActive, active);
-    const activated = replay ? active : diff(active, lastActive);
+    const deactivated = getUnsharedItems(lastActive, active);
+    const activated = replay ? active : getUnsharedItems(active, lastActive);
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
+    }
+
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
     }
 
     if (activated.length && hoverOptions.mode) {

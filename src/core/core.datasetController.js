@@ -1,7 +1,7 @@
 import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
+import {_hasOwn, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {createContext, sign} from '../helpers/index.js';
 
@@ -348,7 +348,7 @@ export default class DatasetController {
   }
 
   getDataset() {
-    return this.chart.data.datasets[this.index];
+    return this._cachedMeta._dataset;
   }
 
   getMeta() {
@@ -493,9 +493,12 @@ export default class DatasetController {
       meta._sorted = true;
       parsed = data;
     } else {
-      if (isArray(data[start])) {
+      const sample = isNullOrUndef(data[start])
+        ? data.find(value => !isNullOrUndef(value))
+        : data[start];
+      if (isArray(sample)) {
         parsed = this.parseArrayData(meta, data, start, count);
-      } else if (isObject(data[start])) {
+      } else if (isObject(sample)) {
         parsed = this.parseObjectData(meta, data, start, count);
       } else {
         parsed = this.parsePrimitiveData(meta, data, start, count);
@@ -571,7 +574,7 @@ export default class DatasetController {
 
     for (i = 0, ilen = count; i < ilen; ++i) {
       index = i + start;
-      item = data[index];
+      item = data[index] || [];
       parsed[i] = {
         x: xScale.parse(item[0], index),
         y: yScale.parse(item[1], index)
@@ -692,6 +695,29 @@ export default class DatasetController {
       }
     }
     return range;
+  }
+
+  /**
+   * `LogarithmicScale` parses a zero to `undefined`, so `getMinMax` skips it.
+   * @private
+   */
+  _hasParsedZero(scale) {
+    if (this._parsing === false) {
+      return false;
+    }
+    const {_parsed} = this._cachedMeta;
+    const axis = scale.axis;
+    const otherScale = this._getOtherScale(scale);
+    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+
+    for (let i = 0, ilen = _parsed.length; i < ilen; ++i) {
+      const parsed = _parsed[i];
+      const otherValue = parsed[otherScale.axis];
+      if (parsed[axis] === undefined && _hasOwn(parsed, axis) && !(otherMin > otherValue || otherMax < otherValue)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   getAllParsedValues(scale) {
@@ -823,7 +849,14 @@ export default class DatasetController {
       context = this.$context ||
         (this.$context = createDatasetContext(this.chart.getContext(), this.index));
       context.dataset = dataset;
-      context.index = context.datasetIndex = this.index;
+    }
+    // Point contexts inherit the dataset index. Keep it in sync even if the
+    // datasets moved before update() could change the controller's index.
+    const {datasets} = this.chart.data;
+    const datasetContext = this.$context;
+    if (datasets[datasetContext.datasetIndex] !== dataset) {
+      const current = datasets[this.index] === dataset ? this.index : datasets.indexOf(dataset);
+      datasetContext.index = datasetContext.datasetIndex = current;
     }
 
     context.active = !!active;
@@ -982,6 +1015,13 @@ export default class DatasetController {
 	 */
   _setStyle(element, index, mode, active) {
     element.active = active;
+    // A scriptable option may look up the dataset by index. Once removed,
+    // it has no index and only the active flag needs clearing.
+    const {datasets} = this.chart.data;
+    const dataset = this.getDataset();
+    if (!active && datasets[this.index] !== dataset && !datasets.includes(dataset)) {
+      return;
+    }
     const options = this.getStyle(index, active);
     this._resolveAnimations(index, mode, active).update(element, {
       // When going from active to inactive, we need to update to the shared options.
