@@ -783,143 +783,141 @@ describe('Time scale tests', function() {
     });
   });
 
-  [true, false].forEach(function(normalized) {
-    describe('when normalized is ' + normalized + ' and scale type', function() {
-      describe('is "timeseries"', function() {
-        let chart;
+  describe.each([true, false])('when normalized is %s and scale type', function(normalized) {
+    describe('is "timeseries"', function() {
+      let chart;
 
-        beforeEach(function() {
-          chart = window.acquireChart({
-            type: 'line',
-            data: {
-              labels: ['2017', '2019', '2020', '2025', '2042'],
-              datasets: [{data: [0, 1, 2, 3, 4]}]
-            },
-            options: {
-              normalized,
-              scales: {
-                x: {
-                  type: 'timeseries',
-                  time: {
-                    parser: 'YYYY'
-                  },
-                  ticks: {
-                    source: 'labels'
-                  }
+      beforeEach(function() {
+        chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['2017', '2019', '2020', '2025', '2042'],
+            datasets: [{data: [0, 1, 2, 3, 4]}]
+          },
+          options: {
+            normalized,
+            scales: {
+              x: {
+                type: 'timeseries',
+                time: {
+                  parser: 'YYYY'
                 },
-                y: {
-                  display: false
+                ticks: {
+                  source: 'labels'
                 }
+              },
+              y: {
+                display: false
               }
             }
-          });
-        });
-
-        it ('should space data out with the same gap, whatever their time values', function() {
-          var scale = chart.scales.x;
-          var start = scale.left;
-          var slice = scale.width / 4;
-
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
-          expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice);
-          expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * 2);
-          expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * 3);
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * 4);
-        });
-        it ('should add a step before if scale.min is before the first data', function() {
-          var scale = chart.scales.x;
-          var options = chart.options.scales.x;
-
-          options.min = '2012';
-          chart.update();
-
-          var start = scale.left;
-          var slice = scale.width / 5;
-
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 1)).toBeCloseToPixel(86);
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 5)).toBeCloseToPixel(start + slice * 5);
-        });
-        it ('should add a step after if scale.max is after the last data', function() {
-          var scale = chart.scales.x;
-          var options = chart.options.scales.x;
-
-          options.max = '2050';
-          chart.update();
-
-          var start = scale.left;
-
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(388);
-        });
-        it ('should add steps before and after if scale.min/max are outside the data range', function() {
-          var scale = chart.scales.x;
-          var options = chart.options.scales.x;
-
-          options.min = '2012';
-          options.max = '2050';
-          chart.update();
-
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 1)).toBeCloseToPixel(71);
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 5)).toBeCloseToPixel(401);
+          }
         });
       });
-      describe('is "time"', function() {
-        let chart;
 
-        beforeEach(function() {
-          chart = window.acquireChart({
-            type: 'line',
-            data: {
-              labels: ['2017', '2019', '2020', '2025', '2042'],
-              datasets: [{data: [0, 1, 2, 3, 4, 5]}]
-            },
-            options: {
-              scales: {
-                x: {
-                  type: 'time',
-                  time: {
-                    parser: 'YYYY'
-                  },
-                  ticks: {
-                    source: 'labels'
-                  }
+      it ('should space data out with the same gap, whatever their time values', function() {
+        var scale = chart.scales.x;
+        var start = scale.left;
+        var slice = scale.width / 4;
+
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
+        expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice);
+        expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * 2);
+        expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * 3);
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * 4);
+      });
+      it ('should add a step before if scale.min is before the first data', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
+
+        options.min = '2012';
+        chart.update();
+
+        var start = scale.left;
+        var slice = scale.width / 5;
+
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 1)).toBeCloseToPixel(86);
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 5)).toBeCloseToPixel(start + slice * 5);
+      });
+      it ('should add a step after if scale.max is after the last data', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
+
+        options.max = '2050';
+        chart.update();
+
+        var start = scale.left;
+
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(388);
+      });
+      it ('should add steps before and after if scale.min/max are outside the data range', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
+
+        options.min = '2012';
+        options.max = '2050';
+        chart.update();
+
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 1)).toBeCloseToPixel(71);
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 5)).toBeCloseToPixel(401);
+      });
+    });
+    describe('is "time"', function() {
+      let chart;
+
+      beforeEach(function() {
+        chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['2017', '2019', '2020', '2025', '2042'],
+            datasets: [{data: [0, 1, 2, 3, 4, 5]}]
+          },
+          options: {
+            scales: {
+              x: {
+                type: 'time',
+                time: {
+                  parser: 'YYYY'
                 },
-                y: {
-                  display: false
+                ticks: {
+                  source: 'labels'
                 }
+              },
+              y: {
+                display: false
               }
             }
-          });
+          }
         });
+      });
 
-        it ('should space data out with a gap relative to their time values', function() {
-          var scale = chart.scales.x;
-          var start = scale.left;
-          var slice = scale.width / (2042 - 2017);
+      it ('should space data out with a gap relative to their time values', function() {
+        var scale = chart.scales.x;
+        var start = scale.left;
+        var slice = scale.width / (2042 - 2017);
 
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
-          expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice * (2019 - 2017));
-          expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * (2020 - 2017));
-          expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * (2025 - 2017));
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * (2042 - 2017));
-        });
-        it ('should take in account scale min and max if outside the ticks range', function() {
-          var scale = chart.scales.x;
-          var options = chart.options.scales.x;
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start);
+        expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice * (2019 - 2017));
+        expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * (2020 - 2017));
+        expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * (2025 - 2017));
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * (2042 - 2017));
+      });
+      it ('should take in account scale min and max if outside the ticks range', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
 
-          options.min = '2012';
-          options.max = '2050';
-          chart.update();
+        options.min = '2012';
+        options.max = '2050';
+        chart.update();
 
-          var start = scale.left;
-          var slice = scale.width / (2050 - 2012);
+        var start = scale.left;
+        var slice = scale.width / (2050 - 2012);
 
-          expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start + slice * (2017 - 2012));
-          expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice * (2019 - 2012));
-          expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * (2020 - 2012));
-          expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * (2025 - 2012));
-          expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * (2042 - 2012));
-        });
+        expect(scale.getPixelForValue(moment('2017').valueOf(), 0)).toBeCloseToPixel(start + slice * (2017 - 2012));
+        expect(scale.getPixelForValue(moment('2019').valueOf(), 1)).toBeCloseToPixel(start + slice * (2019 - 2012));
+        expect(scale.getPixelForValue(moment('2020').valueOf(), 2)).toBeCloseToPixel(start + slice * (2020 - 2012));
+        expect(scale.getPixelForValue(moment('2025').valueOf(), 3)).toBeCloseToPixel(start + slice * (2025 - 2012));
+        expect(scale.getPixelForValue(moment('2042').valueOf(), 4)).toBeCloseToPixel(start + slice * (2042 - 2012));
       });
     });
   });
@@ -1000,147 +998,79 @@ describe('Time scale tests', function() {
   });
 
   describe('when min and/or max are defined', function() {
-    ['auto', 'data', 'labels'].forEach(function(source) {
-      ['data', 'ticks'].forEach(function(bounds) {
-        describe('and ticks.source is "' + source + '" and bounds "' + bounds + '"', function() {
-          let chart;
-
-          beforeEach(function() {
-            chart = window.acquireChart({
-              type: 'line',
-              data: {
-                labels: ['02/20 08:00', '02/21 09:00', '02/22 10:00', '02/23 11:00'],
-                datasets: [{data: [0, 1, 2, 3, 4, 5]}]
-              },
-              options: {
-                scales: {
-                  x: {
-                    type: 'time',
-                    bounds: bounds,
-                    time: {
-                      parser: 'MM/DD HH:mm',
-                      unit: 'day'
-                    },
-                    ticks: {
-                      source: source
-                    }
-                  },
-                  y: {
-                    display: false
-                  }
-                }
-              }
-            });
-          });
-
-          it ('should expand scale to the min/max range', function() {
-            var scale = chart.scales.x;
-            var options = chart.options.scales.x;
-            var min = '02/19 07:00';
-            var max = '02/24 08:00';
-            var minMillis = +moment(min, 'MM/DD HH:mm');
-            var maxMillis = +moment(max, 'MM/DD HH:mm');
-
-            options.min = min;
-            options.max = max;
-            chart.update();
-
-            expect(scale.min).toEqual(minMillis);
-            expect(scale.max).toEqual(maxMillis);
-            expect(scale.getPixelForValue(minMillis)).toBeCloseToPixel(scale.left);
-            expect(scale.getPixelForValue(maxMillis)).toBeCloseToPixel(scale.left + scale.width);
-            scale.getTicks().forEach(function(tick) {
-              expect(tick.value >= minMillis).toBeTruthy();
-              expect(tick.value <= maxMillis).toBeTruthy();
-            });
-          });
-          it ('should shrink scale to the min/max range', function() {
-            var scale = chart.scales.x;
-            var options = chart.options.scales.x;
-            var min = '02/21 07:00';
-            var max = '02/22 20:00';
-            var minMillis = +moment(min, 'MM/DD HH:mm');
-            var maxMillis = +moment(max, 'MM/DD HH:mm');
-
-            options.min = min;
-            options.max = max;
-            chart.update();
-
-            expect(scale.min).toEqual(minMillis);
-            expect(scale.max).toEqual(maxMillis);
-            expect(scale.getPixelForValue(minMillis)).toBeCloseToPixel(scale.left);
-            expect(scale.getPixelForValue(maxMillis)).toBeCloseToPixel(scale.left + scale.width);
-            scale.getTicks().forEach(function(tick) {
-              expect(tick.value >= minMillis).toBeTruthy();
-              expect(tick.value <= maxMillis).toBeTruthy();
-            });
-          });
-        });
-      });
-    });
-  });
-
-  ['auto', 'data', 'labels'].forEach(function(source) {
-    ['timeseries', 'time'].forEach(function(type) {
-      describe('when ticks.source is "' + source + '" and scale type is "' + type + '"', function() {
+    describe.each(['auto', 'data', 'labels'])('and ticks.source is "%s"', function(source) {
+      describe.each(['data', 'ticks'])('and bounds "%s"', function(bounds) {
         let chart;
 
         beforeEach(function() {
           chart = window.acquireChart({
             type: 'line',
             data: {
-              labels: ['2017', '2018', '2019', '2020', '2021'],
-              datasets: [{data: [0, 1, 2, 3, 4]}]
+              labels: ['02/20 08:00', '02/21 09:00', '02/22 10:00', '02/23 11:00'],
+              datasets: [{data: [0, 1, 2, 3, 4, 5]}]
             },
             options: {
               scales: {
                 x: {
-                  type: type,
+                  type: 'time',
+                  bounds: bounds,
                   time: {
-                    parser: 'YYYY',
-                    unit: 'year'
+                    parser: 'MM/DD HH:mm',
+                    unit: 'day'
                   },
                   ticks: {
                     source: source
                   }
+                },
+                y: {
+                  display: false
                 }
               }
             }
           });
         });
 
-        it ('should not add offset from the edges', function() {
-          var scale = chart.scales.x;
-
-          expect(scale.getPixelForValue(moment('2017').valueOf())).toBeCloseToPixel(scale.left);
-          expect(scale.getPixelForValue(moment('2021').valueOf())).toBeCloseToPixel(scale.left + scale.width);
-        });
-
-        it ('should add offset from the edges if offset is true', function() {
+        it ('should expand scale to the min/max range', function() {
           var scale = chart.scales.x;
           var options = chart.options.scales.x;
+          var min = '02/19 07:00';
+          var max = '02/24 08:00';
+          var minMillis = +moment(min, 'MM/DD HH:mm');
+          var maxMillis = +moment(max, 'MM/DD HH:mm');
 
-          options.offset = true;
+          options.min = min;
+          options.max = max;
           chart.update();
 
-          var numTicks = scale.ticks.length;
-          var firstTickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
-          var lastTickInterval = scale.getPixelForTick(numTicks - 1) - scale.getPixelForTick(numTicks - 2);
-
-          expect(scale.getPixelForValue(moment('2017').valueOf())).toBeCloseToPixel(scale.left + firstTickInterval / 2);
-          expect(scale.getPixelForValue(moment('2021').valueOf())).toBeCloseToPixel(scale.left + scale.width - lastTickInterval / 2);
+          expect(scale.min).toEqual(minMillis);
+          expect(scale.max).toEqual(maxMillis);
+          expect(scale.getPixelForValue(minMillis)).toBeCloseToPixel(scale.left);
+          expect(scale.getPixelForValue(maxMillis)).toBeCloseToPixel(scale.left + scale.width);
+          scale.getTicks().forEach(function(tick) {
+            expect(tick.value >= minMillis).toBeTruthy();
+            expect(tick.value <= maxMillis).toBeTruthy();
+          });
         });
-
-        it ('should not add offset if min and max extend the labels range', function() {
+        it ('should shrink scale to the min/max range', function() {
           var scale = chart.scales.x;
           var options = chart.options.scales.x;
+          var min = '02/21 07:00';
+          var max = '02/22 20:00';
+          var minMillis = +moment(min, 'MM/DD HH:mm');
+          var maxMillis = +moment(max, 'MM/DD HH:mm');
 
-          options.min = '2012';
-          options.max = '2051';
+          options.min = min;
+          options.max = max;
           chart.update();
 
-          expect(scale.getPixelForValue(moment('2012').valueOf())).toBeCloseToPixel(scale.left);
-          expect(scale.getPixelForValue(moment('2051').valueOf())).toBeCloseToPixel(scale.left + scale.width);
+          expect(scale.min).toEqual(minMillis);
+          expect(scale.max).toEqual(maxMillis);
+          expect(scale.getPixelForValue(minMillis)).toBeCloseToPixel(scale.left);
+          expect(scale.getPixelForValue(maxMillis)).toBeCloseToPixel(scale.left + scale.width);
+          scale.getTicks().forEach(function(tick) {
+            expect(tick.value >= minMillis).toBeTruthy();
+            expect(tick.value <= maxMillis).toBeTruthy();
+          });
         });
       });
     });
@@ -1184,6 +1114,70 @@ describe('Time scale tests', function() {
     expect(Math.abs(end - last)).toBeCloseToPixel(Math.abs(last - previous) / 2);
   });
 
+  describe.each(['auto', 'data', 'labels'])('when ticks.source is "%s"', function(source) {
+    describe.each(['timeseries', 'time'])('and scale type is "%s"', function(type) {
+      let chart;
+
+      beforeEach(function() {
+        chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['2017', '2018', '2019', '2020', '2021'],
+            datasets: [{data: [0, 1, 2, 3, 4]}]
+          },
+          options: {
+            scales: {
+              x: {
+                type: type,
+                time: {
+                  parser: 'YYYY',
+                  unit: 'year'
+                },
+                ticks: {
+                  source: source
+                }
+              }
+            }
+          }
+        });
+      });
+
+      it ('should not add offset from the edges', function() {
+        var scale = chart.scales.x;
+
+        expect(scale.getPixelForValue(moment('2017').valueOf())).toBeCloseToPixel(scale.left);
+        expect(scale.getPixelForValue(moment('2021').valueOf())).toBeCloseToPixel(scale.left + scale.width);
+      });
+
+      it ('should add offset from the edges if offset is true', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
+
+        options.offset = true;
+        chart.update();
+
+        var numTicks = scale.ticks.length;
+        var firstTickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
+        var lastTickInterval = scale.getPixelForTick(numTicks - 1) - scale.getPixelForTick(numTicks - 2);
+
+        expect(scale.getPixelForValue(moment('2017').valueOf())).toBeCloseToPixel(scale.left + firstTickInterval / 2);
+        expect(scale.getPixelForValue(moment('2021').valueOf())).toBeCloseToPixel(scale.left + scale.width - lastTickInterval / 2);
+      });
+
+      it ('should not add offset if min and max extend the labels range', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
+
+        options.min = '2012';
+        options.max = '2051';
+        chart.update();
+
+        expect(scale.getPixelForValue(moment('2012').valueOf())).toBeCloseToPixel(scale.left);
+        expect(scale.getPixelForValue(moment('2051').valueOf())).toBeCloseToPixel(scale.left + scale.width);
+      });
+    });
+  });
+
   it ('should handle offset when there are more data points than ticks', function() {
     const chart = window.acquireChart({
       type: 'bar',
@@ -1222,39 +1216,35 @@ describe('Time scale tests', function() {
     expect(scale.getPixelForDecimal(1.0)).toBeCloseToPixel(512);
   });
 
-  ['timeseries', 'time'].forEach(function(type) {
-    it('should skip points without a time on a "' + type + '" scale', function() {
-      const chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: [{x: '2015-01-01', y: 1}, {x: null, y: 2}, {x: '2015-01-02', y: 3}]
-          }]
-        },
-        options: {
-          scales: {
-            x: {type}
-          }
+  it.each(['timeseries', 'time'])('should skip points without a time on a "%s" scale', function(type) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: [{x: '2015-01-01', y: 1}, {x: null, y: 2}, {x: '2015-01-02', y: 3}]
+        }]
+      },
+      options: {
+        scales: {
+          x: {type}
         }
-      });
-
-      expect(chart.scales.x.getPixelForValue(null)).toBeNaN();
-      expect(chart.getDatasetMeta(0).data.map(point => point.skip)).toEqual([false, true, false]);
+      }
     });
+
+    expect(chart.scales.x.getPixelForValue(null)).toBeNaN();
+    expect(chart.getDatasetMeta(0).data.map(point => point.skip)).toEqual([false, true, false]);
   });
 
-  ['timeseries', 'time'].forEach(function(type) {
-    it('should draw the dated bars with a null label on a "' + type + '" scale', function() {
-      const chart = window.acquireChart({
-        type: 'bar',
-        data: {labels: ['2015-01-01', null, '2015-01-02'], datasets: [{data: [1, 2, 3]}]},
-        options: {scales: {x: {type}}}
-      });
-      const points = chart.getDatasetMeta(0).data;
-
-      expect(Number.isFinite(points[0].x)).toBe(true);
-      expect(Number.isFinite(points[2].x)).toBe(true);
+  it.each(['timeseries', 'time'])('should draw the dated bars with a null label on a "%s" scale', function(type) {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['2015-01-01', null, '2015-01-02'], datasets: [{data: [1, 2, 3]}]},
+      options: {scales: {x: {type}}}
     });
+    const points = chart.getDatasetMeta(0).data;
+
+    expect(Number.isFinite(points[0].x)).toBe(true);
+    expect(Number.isFinite(points[2].x)).toBe(true);
   });
 
   it('should invert getPixelForValue when the axis has asymmetric offsets', function() {
@@ -1296,50 +1286,48 @@ describe('Time scale tests', function() {
     });
   });
 
-  ['data', 'labels'].forEach(function(source) {
-    ['timeseries', 'time'].forEach(function(type) {
-      describe('when ticks.source is "' + source + '" and scale type is "' + type + '"', function() {
-        let chart;
+  describe.each(['data', 'labels'])('when ticks.source is "%s"', function(source) {
+    describe.each(['timeseries', 'time'])('and scale type is "%s"', function(type) {
+      let chart;
 
-        beforeEach(function() {
-          chart = window.acquireChart({
-            type: 'line',
-            data: {
-              labels: ['2017', '2019', '2020', '2025', '2042'],
-              datasets: [{data: [0, 1, 2, 3, 4, 5]}]
-            },
-            options: {
-              scales: {
-                x: {
-                  id: 'x',
-                  type: type,
-                  time: {
-                    parser: 'YYYY'
-                  },
-                  ticks: {
-                    source: source
-                  }
+      beforeEach(function() {
+        chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['2017', '2019', '2020', '2025', '2042'],
+            datasets: [{data: [0, 1, 2, 3, 4, 5]}]
+          },
+          options: {
+            scales: {
+              x: {
+                id: 'x',
+                type: type,
+                time: {
+                  parser: 'YYYY'
+                },
+                ticks: {
+                  source: source
                 }
               }
             }
-          });
+          }
         });
+      });
 
-        it ('should add offset if min and max extend the labels range and offset is true', function() {
-          var scale = chart.scales.x;
-          var options = chart.options.scales.x;
+      it ('should add offset if min and max extend the labels range and offset is true', function() {
+        var scale = chart.scales.x;
+        var options = chart.options.scales.x;
 
-          options.min = '2012';
-          options.max = '2051';
-          options.offset = true;
-          chart.update();
+        options.min = '2012';
+        options.max = '2051';
+        options.offset = true;
+        chart.update();
 
-          var numTicks = scale.ticks.length;
-          var firstTickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
-          var lastTickInterval = scale.getPixelForTick(numTicks - 1) - scale.getPixelForTick(numTicks - 2);
-          expect(scale.getPixelForValue(moment('2012').valueOf())).toBeCloseToPixel(scale.left + firstTickInterval / 2);
-          expect(scale.getPixelForValue(moment('2051').valueOf())).toBeCloseToPixel(scale.left + scale.width - lastTickInterval / 2);
-        });
+        var numTicks = scale.ticks.length;
+        var firstTickInterval = scale.getPixelForTick(1) - scale.getPixelForTick(0);
+        var lastTickInterval = scale.getPixelForTick(numTicks - 1) - scale.getPixelForTick(numTicks - 2);
+        expect(scale.getPixelForValue(moment('2012').valueOf())).toBeCloseToPixel(scale.left + firstTickInterval / 2);
+        expect(scale.getPixelForValue(moment('2051').valueOf())).toBeCloseToPixel(scale.left + scale.width - lastTickInterval / 2);
       });
     });
   });
