@@ -148,6 +148,19 @@ function getUnsharedItems(items, other) {
   });
 }
 
+/**
+ * `hide` and `show` animate `meta.visible`. If the visibility was changed back
+ * in the meantime, the end of that animation would overwrite it.
+ * @private
+ */
+function setVisible(meta, visible) {
+  const animation = meta.$animations && meta.$animations.visible;
+  if (animation && animation._to !== visible) {
+    animation.cancel();
+  }
+  meta.visible = visible;
+}
+
 class Chart {
 
   static defaults = defaults;
@@ -496,7 +509,7 @@ class Chart {
       meta.order = dataset.order || 0;
       meta.index = i;
       meta.label = '' + dataset.label;
-      meta.visible = this.isDatasetVisible(i);
+      setVisible(meta, this.isDatasetVisible(i));
 
       if (meta.controller) {
         meta.controller.updateIndex(i);

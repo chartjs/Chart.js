@@ -3234,6 +3234,38 @@ describe('Chart', function() {
     });
   });
 
+  describe('changing the visibility of a dataset while it is animated', function() {
+    const finishAnimations = () => Chart.animator._update(Date.now() + 5000);
+
+    it.each([
+      ['hide', true],
+      ['show', false]
+    ])('should not be undone by the end of the animation of %s()', function(method, visible) {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2], hidden: method === 'show'}, {data: [2, 1]}]
+        },
+        options: {
+          animation: {duration: 1000},
+          transitions: {
+            show: {animations: {visible: {type: 'boolean', duration: 1000}}}
+          }
+        }
+      });
+      const meta = chart.getDatasetMeta(0);
+
+      chart[method](0);
+      chart.setDatasetVisibility(0, visible);
+      chart.update();
+      finishAnimations();
+
+      expect(chart.isDatasetVisible(0)).toBe(visible);
+      expect(meta.visible).toBe(visible);
+    });
+  });
+
   describe('isDatasetVisible', function() {
     it('should return false if index is out of bounds', function() {
       var chart = acquireChart({
