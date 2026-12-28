@@ -1,3 +1,4 @@
+import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {_limitValue, _lookupByKey, isNullOrUndef, resolve} from '../helpers/index.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
@@ -155,6 +156,96 @@ function minMaxDecimation(data, start, count, availableWidth) {
   return decimated;
 }
 
+const chartSamples = new WeakMap();
+
+function wrapEndpointRemoval(decimated, method, getRaw, getTargetIndex, isActive) {
+  const hasOwn = Object.prototype.hasOwnProperty.call(decimated, method);
+  const base = decimated[method];
+
+  Object.defineProperty(decimated, method, {
+    configurable: true,
+    enumerable: false,
+    value() {
+      const hadItem = this.length > 0;
+      const removed = base.apply(this, arguments);
+      const data = getRaw();
+      if (isActive() && hadItem && data && data.length && removed === data[getTargetIndex(data)]) {
+        data[method]();
+      }
+      return removed;
+    }
+  });
+
+  return () => {
+    if (!decimated._chartjs && !hasOwn) {
+      delete decimated[method];
+    }
+  };
+}
+
+// Reads must stay aligned with the drawn points. Mirror pushes/unshifts directly,
+// and mirror pop/shift only when the removed sample item is the matching raw endpoint.
+function attachSampleForwarding(dataset, decimated) {
+  let active = true;
+  const isActive = () => active;
+  const getRaw = () => dataset._data;
+  const listener = {
+    _onDataPush: (...items) => {
+      if (items.length) {
+        getRaw().push(...items);
+      }
+    },
+    _onDataUnshift: (...items) => {
+      if (items.length) {
+        getRaw().unshift(...items);
+      }
+    },
+  };
+
+  const cleanupPop = wrapEndpointRemoval(decimated, 'pop', getRaw, data => data.length - 1, isActive);
+  const cleanupShift = wrapEndpointRemoval(decimated, 'shift', getRaw, () => 0, isActive);
+
+  listenArrayEvents(decimated, listener);
+
+  return () => {
+    active = false;
+    unlistenArrayEvents(decimated, listener);
+    cleanupPop();
+    cleanupShift();
+  };
+}
+
+function detachSample(samples, dataset) {
+  const detach = samples && samples.get(dataset);
+  if (detach) {
+    detach();
+    samples.delete(dataset);
+  }
+}
+
+function detachChartSamples(chart) {
+  const samples = chartSamples.get(chart);
+  if (samples) {
+    samples.forEach(detach => detach());
+    chartSamples.delete(chart);
+  }
+}
+
+function cleanupRemovedSamples(chart, chartMap, activeDatasets) {
+  if (!chartMap) {
+    return;
+  }
+  for (const [dataset, detach] of chartMap) {
+    if (!activeDatasets.has(dataset)) {
+      detach();
+      chartMap.delete(dataset);
+    }
+  }
+  if (!chartMap.size) {
+    chartSamples.delete(chart);
+  }
+}
+
 function cleanDecimatedDataset(dataset) {
   if (dataset._decimated && !Object.isSealed(dataset)) {
     const data = dataset._data;
@@ -170,6 +261,7 @@ function cleanDecimatedDataset(dataset) {
 }
 
 function cleanDecimatedData(chart) {
+  detachChartSamples(chart);
   chart.data.datasets.forEach((dataset) => {
     cleanDecimatedDataset(dataset);
   });
@@ -213,6 +305,8 @@ export default {
 
     // Assume the entire chart is available to show a few more points than needed
     const availableWidth = chart.width;
+    const activeDatasets = new Set();
+    let chartMap = chartSamples.get(chart);
 
     chart.data.datasets.forEach((dataset, datasetIndex) => {
       const {_data, indexAxis} = dataset;
@@ -248,6 +342,7 @@ export default {
       const threshold = options.threshold || 4 * availableWidth;
       if (count <= threshold) {
         // No decimation is required until we are above this threshold
+        detachSample(chartMap, dataset);
         cleanDecimatedDataset(dataset);
         return;
       }
@@ -283,8 +378,17 @@ export default {
         throw new Error(`Unsupported decimation algorithm '${options.algorithm}'`);
       }
 
+      detachSample(chartMap, dataset);
+      if (!chartMap) {
+        chartMap = new Map();
+        chartSamples.set(chart, chartMap);
+      }
+      chartMap.set(dataset, attachSampleForwarding(dataset, decimated));
+      activeDatasets.add(dataset);
       dataset._decimated = decimated;
     });
+
+    cleanupRemovedSamples(chart, chartMap, activeDatasets);
   },
 
   stop(chart) {

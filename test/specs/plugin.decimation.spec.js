@@ -131,6 +131,243 @@ describe('Plugin.decimation', function() {
       expect(chart.data.datasets[0].data.length).toBe(5);
     });
 
+    it('should append data after decimation', function() {
+      const data = originalData.slice();
+      const point = {x: 10, y: 10};
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data,
+            label: 'dataset1'
+          }]
+        },
+        options: {
+          parsing: false,
+          scales: {
+            x: {
+              type: 'linear'
+            }
+          },
+          plugins: {
+            decimation: {
+              enabled: true,
+              algorithm: 'lttb',
+              samples: 5,
+              threshold: 7
+            }
+          }
+        }
+      }, {
+        canvas: {
+          height: 100,
+          width: 100
+        },
+        wrapper: {
+          height: 100,
+          width: 100
+        }
+      });
+
+      const sample = chart.data.datasets[0].data;
+      expect(sample.length).toBe(5);
+      sample.unshift({x: -1, y: -1});
+      expect(data[0].x).toBe(-1);
+      sample.shift();
+      sample.push(point, {x: 11, y: 11});
+      sample.pop();
+      chart.update();
+
+      // A previous sample must stop forwarding after the chart updates.
+      sample.pop();
+      expect(data).toEqual([...originalData, point]);
+      expect(chart.data.datasets[0].data.length).toBe(5);
+      const meta = chart.getDatasetMeta(0);
+      const parsed = meta._parsed;
+      expect(parsed[parsed.length - 1]).toBe(point);
+      expect(meta.controller.getContext(parsed.length - 1).raw).toBe(point);
+
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: parsed.length - 1}], {x: 0, y: 0});
+      chart.update();
+      expect(chart.tooltip.dataPoints[0].raw).toBe(point);
+    });
+
+    it('should not remove a different raw point on a bounded axis', function() {
+      const data = Array.from({length: 20}, (_, x) => ({x, y: x}));
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data,
+            label: 'dataset1'
+          }]
+        },
+        options: {
+          parsing: false,
+          scales: {
+            x: {
+              type: 'linear',
+              min: 4,
+              max: 13
+            }
+          },
+          plugins: {
+            decimation: {
+              enabled: true,
+              algorithm: 'lttb',
+              samples: 5,
+              threshold: 7
+            }
+          }
+        }
+      });
+
+      const sample = chart.data.datasets[0].data;
+      const firstX = sample[0].x;
+      expect(firstX).toBeGreaterThan(0);
+      expect(sample[sample.length - 1].x).toBe(13);
+
+      expect(sample.pop().x).toBe(13);
+      expect(data.length).toBe(20);
+      expect(data[data.length - 1].x).toBe(19);
+
+      chart.update();
+      expect(chart.data.datasets[0].data[chart.data.datasets[0].data.length - 1].x).toBe(13);
+
+      expect(chart.data.datasets[0].data.shift().x).toBe(firstX);
+      expect(data.length).toBe(20);
+      expect(data[0].x).toBe(0);
+
+      chart.update();
+      expect(chart.data.datasets[0].data[0].x).toBe(firstX);
+    });
+
+    it('should not forward pop or shift when the removed sample point is not the raw endpoint', function() {
+      // Use spikes away from the raw endpoints so the adjacent LTTB samples are interior points.
+      const data = Array.from({length: 12}, (_, x) => ({x, y: x === 2 || x === 9 ? 10 : 0}));
+      const first = data[0];
+      const last = data[11];
+      const chart = window.acquireChart(decimatedConfig({data, label: 'dataset1'}));
+      const sample = chart.data.datasets[0].data;
+
+      expect(sample.length).toBe(5);
+      expect(sample.pop()).toBe(last);
+      expect(data.length).toBe(11);
+      expect(data[10].x).toBe(10);
+
+      const interiorTail = sample.pop();
+      expect(interiorTail.x).toBeLessThan(10);
+      expect(data.length).toBe(11);
+      expect(data[10].x).toBe(10);
+
+      expect(sample.shift()).toBe(first);
+      expect(data.length).toBe(10);
+      expect(data[0].x).toBe(1);
+
+      const interiorHead = sample.shift();
+      expect(interiorHead.x).toBeGreaterThan(1);
+      expect(data.length).toBe(10);
+      expect(data[0].x).toBe(1);
+    });
+
+    it('should detach sample forwarding when a dataset is removed and updated', function() {
+      const data = originalData.slice();
+      const dataset = {data, label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const sample = dataset.data;
+
+      expect(sample.length).toBe(5);
+      chart.data.datasets.splice(0, 1);
+      chart.update();
+
+      sample.pop();
+      sample.shift();
+      sample.push({x: 10, y: 10});
+      sample.unshift({x: -1, y: -1});
+      expect(data).toEqual(originalData);
+      expect(sample._chartjs).toBeUndefined();
+      expect(sample.pop).toBe(Array.prototype.pop);
+      expect(sample.shift).toBe(Array.prototype.shift);
+
+      chart.destroy();
+      sample.pop();
+      expect(data).toEqual(originalData);
+    });
+
+    it('should detach sample forwarding when a dataset is removed before destroy', function() {
+      const data = originalData.slice();
+      const dataset = {data, label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const sample = dataset.data;
+
+      expect(sample.length).toBe(5);
+      chart.data.datasets.splice(0, 1);
+      chart.destroy();
+
+      sample.pop();
+      sample.shift();
+      sample.push({x: 10, y: 10});
+      sample.unshift({x: -1, y: -1});
+      expect(data).toEqual(originalData);
+      expect(sample._chartjs).toBeUndefined();
+      expect(sample.pop).toBe(Array.prototype.pop);
+      expect(sample.shift).toBe(Array.prototype.shift);
+    });
+
+    it('should detach sample forwarding when a dataset becomes ineligible', function() {
+      const data = originalData.slice();
+      const dataset = {data, label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const sample = dataset.data;
+
+      expect(sample.length).toBe(5);
+      chart.options.parsing = true;
+      chart.update();
+
+      sample.pop();
+      sample.shift();
+      sample.push({x: 10, y: 10});
+      expect(data).toEqual(originalData);
+    });
+
+    it('should keep scriptable contexts aligned with the decimated sample', function() {
+      const seen = [];
+      window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{
+            data: originalData.slice(),
+            label: 'dataset1',
+            pointRadius: (ctx) => {
+              if (ctx.type === 'data') {
+                seen.push(ctx.dataset.data[ctx.dataIndex] === ctx.raw);
+              }
+              return 3;
+            }
+          }]
+        },
+        options: {
+          parsing: false,
+          scales: {
+            x: {
+              type: 'linear'
+            }
+          },
+          plugins: {
+            decimation: {
+              enabled: true,
+              algorithm: 'lttb',
+              samples: 5,
+              threshold: 7
+            }
+          }
+        }
+      });
+
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every(Boolean)).toBe(true);
+    });
+
     it('should draw all element only in range', function() {
       var chart = window.acquireChart({
         type: 'line',
