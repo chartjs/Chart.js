@@ -755,8 +755,8 @@ describe('Core.scale', function() {
     ];
     const positions = [{x: 'bottom', y: 'left'}, {x: 'top', y: 'right'}];
 
-    cases.forEach(({name, grid, border}) => positions.forEach((position) => {
-      function createChart() {
+    describe.each(cases)('with $name', function({grid, border}) {
+      function createChart(position) {
         const scale = {type: 'linear', min: 0, max: 10, grid, border: {color: '#ff0000', width: 4, ...border}};
         return window.acquireChart({
           type: 'scatter',
@@ -770,17 +770,17 @@ describe('Core.scale', function() {
         }, {canvas: {width: 300, height: 200}});
       }
 
-      it(`should place the ${position.x} and ${position.y} borders on the first draw with ${name}`, function() {
-        expectBorders(createChart());
+      it.each(positions)('should place the $x and $y borders on the first draw', function(position) {
+        expectBorders(createChart(position));
       });
 
-      it(`should move the ${position.x} and ${position.y} borders on resize with ${name}`, function() {
-        const chart = createChart();
+      it.each(positions)('should move the $x and $y borders on resize', function(position) {
+        const chart = createChart(position);
         chart.draw();
         chart.resize(400, 280);
         expectBorders(chart);
       });
-    }));
+    });
   });
 
   describe('min and max', function() {
