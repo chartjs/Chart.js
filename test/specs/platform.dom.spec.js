@@ -420,6 +420,29 @@ describe('Platform.dom', function() {
       expect(chart.tooltip.getActiveElements()).toHaveLength(active);
     });
 
+    it('should keep the event order of each canvas apart', async function() {
+      const seen = [];
+      const [first, second] = ['first', 'second'].map((name) => acquireChart({
+        type: 'doughnut',
+        data: {datasets: [{data: [1, 1]}]},
+        plugins: [{
+          id: 'events',
+          afterEvent(_chart, {event}) {
+            seen.push(name + ' ' + event.native.type);
+          }
+        }]
+      }));
+      const send = (chart, type) => chart.canvas.dispatchEvent(new MouseEvent(type));
+
+      send(first, 'mouseout');
+      send(first, 'mousemove');
+      send(second, 'mouseout');
+      send(first, 'mouseout');
+      await new Promise(requestAnimationFrame);
+
+      expect(seen.filter(s => s.startsWith('first'))).toEqual(['first mousemove', 'first mouseout']);
+    });
+
     it('should notify plugins about events', async function() {
       var notifiedEvent;
       var plugin = {

@@ -4,7 +4,7 @@
 
 import BasePlatform from './platform.base.js';
 import {_getParentNode, getRelativePosition, supportsEventListenerOptions, readUsedSize, getMaximumSize} from '../helpers/helpers.dom.js';
-import {throttled} from '../helpers/helpers.extras.js';
+import {requestAnimFrame, throttled} from '../helpers/helpers.extras.js';
 import {isNullOrUndef} from '../helpers/helpers.core.js';
 
 /**
@@ -240,30 +240,17 @@ function releaseObserver(chart, type, observer) {
 
 function createProxyAndListen(chart, type, listener) {
   const canvas = chart.canvas;
-  const state = canvas[EXPANDO_KEY];
-  let frame = null;
-  let latest;
-  const dispatch = () => {
-    frame = null;
-    const event = latest;
-    latest = null;
-    // The chart may have been destroyed while waiting for the frame.
-    if (chart.ctx !== null) {
-      listener(fromNativeEvent(event, chart));
-    }
-  };
+  let count = 0;
+  // Every event asks for a frame callback and only the latest of its type acts,
+  // so the types are dispatched in the order of their latest events.
   const proxy = (event) => {
-    latest = event;
-    if (frame !== null) {
-      if (state.lastEventType === type) {
-        return;
+    const id = ++count;
+    requestAnimFrame(() => {
+      // The chart may have been destroyed while waiting for the frame.
+      if (id === count && chart.ctx !== null) {
+        listener(fromNativeEvent(event, chart));
       }
-      // Another type intervened. Move this callback behind it so a move
-      // between two mouseouts cannot restore hover after leaving.
-      window.cancelAnimationFrame(frame);
-    }
-    state.lastEventType = type;
-    frame = window.requestAnimationFrame(dispatch);
+    });
   };
 
   addListener(canvas, type, proxy);
