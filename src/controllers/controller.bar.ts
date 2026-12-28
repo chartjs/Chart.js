@@ -304,7 +304,9 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
   }
-  return (vScale.isHorizontal() ? 1 : -1) * (vScale.min >= actualBase ? 1 : -1);
+  // The direction in which values increase, in pixels: it depends on `reverse`
+  const direction = sign(vScale.getPixelForDecimal(1) - vScale.getPixelForDecimal(0));
+  return direction * (vScale.min >= actualBase ? 1 : -1);
 }
 
 function borderProps(properties: BarProperties) {
@@ -612,8 +614,8 @@ export default class BarController extends DatasetController {
 
   getFirstScaleIdForIndexAxis(): string {
     const scales = this.chart.scales;
-    const indexScaleId = this.chart.options.indexAxis;
-    return Object.keys(scales).filter(key => scales[key].axis === indexScaleId).shift();
+    const indexAxis = this._cachedMeta.indexAxis;
+    return Object.keys(scales).filter(key => scales[key].axis === indexAxis).shift();
   }
 
   /**
@@ -630,7 +632,7 @@ export default class BarController extends DatasetController {
         continue;
       }
       axis[valueOrDefault(
-        this.chart.options.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
+        this._cachedMeta.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
       )] = true;
     }
     return Object.keys(axis);
@@ -672,7 +674,7 @@ export default class BarController extends DatasetController {
     const barThickness = opts.barThickness;
     const min = barThickness || computeMinSampleSize(meta);
     const {xAxisID, yAxisID} = this.getDataset();
-    const axisID = this.chart.options.indexAxis === 'x' ? xAxisID : yAxisID;
+    const axisID = meta.indexAxis === 'x' ? xAxisID : yAxisID;
 
     return {
       min,

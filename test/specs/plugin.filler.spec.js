@@ -432,21 +432,19 @@ describe('Plugin.filler', function() {
       };
     }
 
-    [
+    it.each([
       {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
       {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
       {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
-    ].forEach(({stepped, filled, empty}) => {
-      it(`should follow the nearest line below with stepped: ${stepped}`, function() {
-        const alpha = stackAlpha([
-          {data: [0, 0]},
-          {data: [0, 10], stepped},
-          {data: [10, 10]},
-        ]);
+    ])('should follow the nearest line below with stepped: $stepped', function({stepped, filled, empty}) {
+      const alpha = stackAlpha([
+        {data: [0, 0]},
+        {data: [0, 10], stepped},
+        {data: [10, 10]},
+      ]);
 
-        expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
-        expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
-      });
+      expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
+      expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
     });
 
     it('should follow the straight line below a stepped line without points', function() {

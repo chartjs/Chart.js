@@ -304,6 +304,18 @@ describe('Plugin.decimation', function() {
       };
     }
 
+    it.each([
+      {indexAxis: 'x', lineIndexAxis: 'y', expectedCount: 10},
+      {indexAxis: 'y', lineIndexAxis: 'x', expectedCount: 5},
+    ])('should use the line index axis $lineIndexAxis instead of the chart index axis $indexAxis', function({indexAxis, lineIndexAxis, expectedCount}) {
+      const config = decimatedConfig({data: originalData});
+      config.options.indexAxis = indexAxis;
+      config.options.datasets = {line: {indexAxis: lineIndexAxis}};
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(expectedCount);
+    });
+
     it('should leave a frozen dataset undecimated', function() {
       const dataset = Object.freeze({data: originalData, label: 'dataset1'});
       let chart;
