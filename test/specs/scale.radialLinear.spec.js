@@ -439,6 +439,35 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r.yCenter).toBe(280);
   });
 
+  it('should keep the chart inside the canvas when a point label is wider than it', function() {
+    const longLabel = 'x'.repeat(200);
+
+    for (let i = 0; i < 4; i++) {
+      const labels = ['a', 'b', 'c', 'd'];
+      labels[i] = longLabel;
+
+      const chart = window.acquireChart({
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [{data: [1, 2, 3, 4]}]
+        }
+      });
+      const {xCenter, yCenter, drawingArea} = chart.scales.r;
+
+      expect(drawingArea).toBeGreaterThan(0);
+      expect(xCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(xCenter + drawingArea).toBeLessThanOrEqual(chart.width);
+      expect(yCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(yCenter + drawingArea).toBeLessThanOrEqual(chart.height);
+
+      // The labels above and below the chart overflow both sides equally
+      if (i % 2 === 0) {
+        expect(xCenter).toBe(chart.width / 2);
+      }
+    }
+  });
+
   it('should correctly get the label for a given data index', function() {
     var chart = window.acquireChart({
       type: 'radar',

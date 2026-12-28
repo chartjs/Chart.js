@@ -123,7 +123,8 @@ function updateLimits(limits, orig, angle, hLimits, vLimits) {
   if (hLimits.start < orig.l) {
     x = (orig.l - hLimits.start) / sin;
     limits.l = Math.min(limits.l, orig.l - x);
-  } else if (hLimits.end > orig.r) {
+  }
+  if (hLimits.end > orig.r) {
     x = (hLimits.end - orig.r) / sin;
     limits.r = Math.max(limits.r, orig.r + x);
   }
@@ -474,9 +475,13 @@ export default class RadialLinearScale extends LinearScaleBase {
   }
 
   setCenterPoint(leftMovement, rightMovement, topMovement, bottomMovement) {
-    this.xCenter += Math.floor((leftMovement - rightMovement) / 2);
-    this.yCenter += Math.floor((topMovement - bottomMovement) / 2);
-    this.drawingArea -= Math.min(this.drawingArea / 2, Math.max(leftMovement, rightMovement, topMovement, bottomMovement));
+    // A label almost straight above or below the center asks for a huge, or infinite, horizontal movement
+    const maxMovement = this.drawingArea / 2;
+    const [left, right, top, bottom] = [leftMovement, rightMovement, topMovement, bottomMovement].map(movement => Math.min(maxMovement, movement));
+
+    this.xCenter += Math.floor((left - right) / 2);
+    this.yCenter += Math.floor((top - bottom) / 2);
+    this.drawingArea -= Math.max(left, right, top, bottom);
   }
 
   getIndexAngle(index) {
