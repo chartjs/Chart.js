@@ -350,15 +350,15 @@ export function _splitKey(key: string) {
   const parts = key.split('.');
   const keys: string[] = [];
   let tmp = '';
-  for (const part of parts) {
+  parts.forEach((part, index) => {
     tmp += part;
-    if (tmp.endsWith('\\')) {
+    if (index < parts.length - 1 && tmp.endsWith('\\')) {
       tmp = tmp.slice(0, -1) + '.';
     } else {
       keys.push(tmp);
       tmp = '';
     }
-  }
+  });
   return keys;
 }
 
