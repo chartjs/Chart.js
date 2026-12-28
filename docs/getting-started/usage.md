@@ -23,7 +23,7 @@ In a new folder, create the `package.json` file with the following contents:
     "parcel": "^2.6.2"
   },
   "dependencies": {
-    "@cubejs-client/core": "^0.31.0",
+    "@cubejs-client/core": "^1.0.0",
     "chart.js": "^4.0.0"
   }
 }
