@@ -2202,6 +2202,45 @@ describe('Chart.controllers.bar', function() {
 
       expect(chart.scales.y.getMinMax()).toEqual({min: -10, max: 10});
     });
+
+    describe('formatted value', function() {
+      function getFormattedValue(data, options) {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['a'], datasets: [{data: [data]}]},
+          options
+        });
+        chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+        return chart.tooltip.dataPoints[0].formattedValue;
+      }
+
+      it('should format both ends with the locale', function() {
+        expect(getFormattedValue([1234.5, 5678], {locale: 'de-DE'})).toBe('[1.234,5, 5.678]');
+      });
+
+      it('should format both ends with ticks.format of the value scale', function() {
+        const format = {minimumFractionDigits: 2};
+
+        expect(getFormattedValue([1.5, 3], {locale: 'en-US', scales: {y: {ticks: {format}}}})).toBe('[1.50, 3.00]');
+      });
+
+      it('should format both ends with the tooltipFormat of a time scale', function() {
+        const x = {type: 'time', min: '2026-01-01', time: {unit: 'day', tooltipFormat: 'YYYY-MM-DD'}};
+
+        expect(getFormattedValue(['2026-01-05', '2026-01-09'], {indexAxis: 'y', scales: {x}})).toBe('[2026-01-05, 2026-01-09]');
+      });
+
+      it('should keep the order of the data', function() {
+        expect(getFormattedValue([5678, 1234], {locale: 'en-US'})).toBe('[5,678, 1,234]');
+      });
+
+      it('should not format a missing end', function() {
+        const x = {type: 'time', min: '2026-01-01', time: {unit: 'day', tooltipFormat: 'YYYY-MM-DD'}};
+
+        expect(getFormattedValue([null, 5], {locale: 'en-US'})).toBe('[null, 5]');
+        expect(getFormattedValue(['2026-01-05', null], {indexAxis: 'y', scales: {x}})).toBe('[2026-01-05, null]');
+      });
+    });
   });
 
   describe('clip', function() {
