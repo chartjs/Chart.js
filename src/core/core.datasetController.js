@@ -1009,6 +1009,13 @@ export default class DatasetController {
   _setStyle(element, index, mode, active) {
     element.active = active;
     const options = this.getStyle(index, active);
+    if (element === this._cachedMeta.dataset) {
+      // Keep what `update` of the controller sets on the line in addition to the resolved options
+      options.segment = element.options.segment;
+      if (this.options.showLine === false) {
+        options.borderWidth = 0;
+      }
+    }
     this._resolveAnimations(index, mode, active).update(element, {
       // When going from active to inactive, we need to update to the shared options.
       // This way the once hovered element will end up with the same original shared options instance, after animation.
