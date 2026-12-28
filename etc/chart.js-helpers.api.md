@@ -980,7 +980,7 @@ interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -2952,7 +2952,7 @@ interface RenderTextOpts {
 }
 
 // @public
-export const requestAnimFrame: (((callback: FrameRequestCallback) => number) & typeof requestAnimationFrame) | ((callback: any) => any);
+export const requestAnimFrame: (callback: FrameRequestCallback) => any;
 
 // @public
 export function resolve(inputs: Array<unknown>, context?: object, index?: number, info?: {
