@@ -674,6 +674,11 @@ class Chart {
    */
   _updateHiddenIndices() {
     const {_hiddenIndices} = this;
+    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
+      this._dataChanges = [];
+      return;
+    }
+
     const changes = this._getUniformDataChanges() || [];
     for (const {method, start, count} of changes) {
       const move = method === '_removeElements' ? -count : count;
