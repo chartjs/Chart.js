@@ -2240,6 +2240,14 @@ describe('Chart.controllers.bar', function() {
         expect(getFormattedValue([null, 5], {locale: 'en-US'})).toBe('[null, 5]');
         expect(getFormattedValue(['2026-01-05', null], {indexAxis: 'y', scales: {x}})).toBe('[2026-01-05, null]');
       });
+
+      it('should format an end of 0', function() {
+        const format = {minimumFractionDigits: 2};
+
+        expect(getFormattedValue([0, 3], {locale: 'en-US', scales: {y: {ticks: {format}}}})).toBe('[0.00, 3.00]');
+        // a logarithmic scale parses 0 as undefined
+        expect(getFormattedValue([0, 3], {locale: 'en-US', scales: {y: {type: 'logarithmic'}}})).toBe('[0, 3]');
+      });
     });
   });
 
