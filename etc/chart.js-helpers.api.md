@@ -2214,6 +2214,8 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
+    // @internal (undocumented)
+    _indexAxis: 'x' | 'y';
     interpolate(point: PointElement_3, property: string): PointElement_3 | PointElement_3[] | undefined;
     last(): PointElement_3 | undefined;
     // @internal (undocumented)
@@ -3544,7 +3546,7 @@ export function _steppedInterpolation(p1: Point, p2: Point, t: number, mode: 'mi
 };
 
 // @public (undocumented)
-export function _steppedLineTo(ctx: CanvasRenderingContext2D, previous: Point, target: Point, flip?: boolean, mode?: string): void;
+export function _steppedLineTo(ctx: CanvasRenderingContext2D, previous: Point, target: Point, flip?: boolean, mode?: string, indexAxis?: 'x' | 'y'): void;
 
 // @public
 export const supportsEventListenerOptions: boolean;

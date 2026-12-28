@@ -101,7 +101,7 @@ function pathSegment(ctx: CanvasRenderingContext2D | Path2D, line: LineElement, 
       ctx.moveTo(point.x, point.y);
       move = false;
     } else {
-      lineMethod(ctx, prev, point, reverse, options.stepped);
+      lineMethod(ctx, prev, point, reverse, options.stepped, line._indexAxis);
     }
 
     prev = point;
@@ -109,7 +109,7 @@ function pathSegment(ctx: CanvasRenderingContext2D | Path2D, line: LineElement, 
 
   if (loop) {
     point = points[(start + (reverse ? ilen : 0)) % count];
-    lineMethod(ctx, prev, point, reverse, options.stepped);
+    lineMethod(ctx, prev, point, reverse, options.stepped, line._indexAxis);
   }
 
   return !!loop;
@@ -307,6 +307,8 @@ export default class LineElement<
   declare _pointsUpdated: boolean;
   /** @internal */
   declare _datasetIndex: number;
+  /** @internal */
+  declare _indexAxis: 'x' | 'y';
 
   constructor(cfg?: AnyObject) {
     super();
@@ -322,6 +324,7 @@ export default class LineElement<
     this._decimated = false;
     this._pointsUpdated = false;
     this._datasetIndex = undefined;
+    this._indexAxis = undefined;
 
     if (cfg) {
       Object.assign(this, cfg);

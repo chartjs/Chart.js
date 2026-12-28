@@ -84,4 +84,56 @@ describe('Chart.elements.LineElement', function() {
       expect(recordPath((ctx) => line.pathSegment(ctx, segment, {reverse: true, move: false}))[0]).toEqual(['lineTo', 10, 15]);
     });
   });
+
+  describe('stepped', function() {
+    // The corners of the drawn line as [index, value] pairs
+    function corners(type, indexAxis, stepped, params) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const points = [[0, 2], [2, 8], [4, 4]];
+      const chart = window.acquireChart({
+        type,
+        data: {
+          datasets: [{
+            data: points.map(([index, value]) => ({[indexAxis]: index, [valueAxis]: value})),
+            showLine: true,
+            stepped
+          }]
+        },
+        options: {
+          indexAxis,
+          scales: {
+            [indexAxis]: {type: 'linear', min: 0, max: 4},
+            [valueAxis]: {type: 'linear', min: 0, max: 10}
+          }
+        }
+      });
+      const line = chart.getDatasetMeta(0).dataset;
+      const result = [];
+      const add = (x, y) => result.push([indexAxis, valueAxis].map((axis) =>
+        Math.round(chart.scales[axis].getValueForPixel(axis === 'x' ? x : y) * 100) / 100));
+
+      line.pathSegment({moveTo: add, lineTo: add}, line.segments[0], params);
+      return result;
+    }
+
+    const before = [[0, 2], [2, 2], [2, 8], [4, 8], [4, 4]];
+    const middle = [[0, 2], [1, 2], [1, 8], [2, 8], [3, 8], [3, 4], [4, 4]];
+    const after = [[0, 2], [0, 8], [2, 8], [2, 4], [4, 4]];
+
+    describe.each(['line', 'scatter'])('in a %s chart', function(type) {
+      it.each([
+        ['x', true, before],
+        ['x', 'before', before],
+        ['x', 'middle', middle],
+        ['x', 'after', after],
+        ['y', true, before],
+        ['y', 'before', before],
+        ['y', 'middle', middle],
+        ['y', 'after', after],
+      ])('should step along index axis %s with %s', function(indexAxis, stepped, expected) {
+        expect(corners(type, indexAxis, stepped)).toEqual(expected);
+        expect(corners(type, indexAxis, stepped, {reverse: true})).toEqual(expected.slice().reverse());
+      });
+    });
+  });
 });

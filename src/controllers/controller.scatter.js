@@ -89,6 +89,7 @@ export default class ScatterController extends DatasetController {
       // Update Line
       line._chart = this.chart;
       line._datasetIndex = this.index;
+      line._indexAxis = meta.iScale.axis;
       line._decimated = !!_dataset._decimated;
       line.points = points;
 
