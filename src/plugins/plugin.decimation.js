@@ -1,4 +1,4 @@
-import {_limitValue, _lookupByKey, isNullOrUndef, resolve} from '../helpers/index.js';
+import {_limitValue, _lookupByKey, isNullOrUndef} from '../helpers/index.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
   /**
@@ -215,7 +215,7 @@ export default {
     const availableWidth = chart.width;
 
     chart.data.datasets.forEach((dataset, datasetIndex) => {
-      const {_data, indexAxis} = dataset;
+      const {_data} = dataset;
       const meta = chart.getDatasetMeta(datasetIndex);
       const data = _data || dataset.data;
 
@@ -223,7 +223,7 @@ export default {
         return;
       }
 
-      if (resolve([indexAxis, chart.options.indexAxis]) === 'y') {
+      if (meta.indexAxis !== 'x') {
         // Decimation is only supported for lines that have an X indexAxis
         return;
       }

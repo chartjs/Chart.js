@@ -1083,56 +1083,54 @@ describe('Plugin.Tooltip', function() {
     });
   });
 
-  ['line', 'bar'].forEach(function(type) {
-    it('Should have dataPoints in a ' + type + ' chart', async function() {
-      var chart = window.acquireChart({
-        type: type,
-        data: {
-          datasets: [{
-            label: 'Dataset 1',
-            data: [10, 20, 30],
-            pointHoverBorderColor: 'rgb(255, 0, 0)',
-            pointHoverBackgroundColor: 'rgb(0, 255, 0)'
-          }, {
-            label: 'Dataset 2',
-            data: [40, 40, 40],
-            pointHoverBorderColor: 'rgb(0, 0, 255)',
-            pointHoverBackgroundColor: 'rgb(0, 255, 255)'
-          }],
-          labels: ['Point 1', 'Point 2', 'Point 3']
-        },
-        options: {
-          plugins: {
-            tooltip: {
-              mode: 'nearest',
-              intersect: true
-            }
+  it.each(['line', 'bar'])('Should have dataPoints in a %s chart', async function(type) {
+    var chart = window.acquireChart({
+      type: type,
+      data: {
+        datasets: [{
+          label: 'Dataset 1',
+          data: [10, 20, 30],
+          pointHoverBorderColor: 'rgb(255, 0, 0)',
+          pointHoverBackgroundColor: 'rgb(0, 255, 0)'
+        }, {
+          label: 'Dataset 2',
+          data: [40, 40, 40],
+          pointHoverBorderColor: 'rgb(0, 0, 255)',
+          pointHoverBackgroundColor: 'rgb(0, 255, 255)'
+        }],
+        labels: ['Point 1', 'Point 2', 'Point 3']
+      },
+      options: {
+        plugins: {
+          tooltip: {
+            mode: 'nearest',
+            intersect: true
           }
         }
-      });
-
-      // Trigger an event over top of the element
-      var pointIndex = 1;
-      var datasetIndex = 0;
-      var point = chart.getDatasetMeta(datasetIndex).data[pointIndex];
-
-      await triggerMouseEvent(chart, 'mousemove', point);
-      // Check and see if tooltip was displayed
-      var tooltip = chart.tooltip;
-
-      expect(tooltip instanceof Object).toBe(true);
-      expect(tooltip.dataPoints instanceof Array).toBe(true);
-      expect(tooltip.dataPoints.length).toBe(1);
-
-      var tooltipItem = tooltip.dataPoints[0];
-
-      expect(tooltipItem.dataIndex).toBe(pointIndex);
-      expect(tooltipItem.datasetIndex).toBe(datasetIndex);
-      expect(typeof tooltipItem.label).toBe('string');
-      expect(tooltipItem.label).toBe(chart.data.labels[pointIndex]);
-      expect(typeof tooltipItem.formattedValue).toBe('string');
-      expect(tooltipItem.formattedValue).toBe('' + chart.data.datasets[datasetIndex].data[pointIndex]);
+      }
     });
+
+    // Trigger an event over top of the element
+    var pointIndex = 1;
+    var datasetIndex = 0;
+    var point = chart.getDatasetMeta(datasetIndex).data[pointIndex];
+
+    await triggerMouseEvent(chart, 'mousemove', point);
+    // Check and see if tooltip was displayed
+    var tooltip = chart.tooltip;
+
+    expect(tooltip instanceof Object).toBe(true);
+    expect(tooltip.dataPoints instanceof Array).toBe(true);
+    expect(tooltip.dataPoints.length).toBe(1);
+
+    var tooltipItem = tooltip.dataPoints[0];
+
+    expect(tooltipItem.dataIndex).toBe(pointIndex);
+    expect(tooltipItem.datasetIndex).toBe(datasetIndex);
+    expect(typeof tooltipItem.label).toBe('string');
+    expect(tooltipItem.label).toBe(chart.data.labels[pointIndex]);
+    expect(typeof tooltipItem.formattedValue).toBe('string');
+    expect(tooltipItem.formattedValue).toBe('' + chart.data.datasets[datasetIndex].data[pointIndex]);
   });
 
   it('Should not update if active element has not changed', async function() {
@@ -2259,32 +2257,30 @@ describe('Plugin.Tooltip', function() {
       expect(chart.getActiveElements()).toEqual([]);
     });
 
-    [false, true].forEach((withTooltip) => {
-      it(`should end the elements a chart onHover re-sets to the pointer's${withTooltip ? ', also in the tooltip,' : ''} when the pointer leaves`, async function() {
-        const chart = window.acquireChart({
-          type: 'pie',
-          data: {
-            labels: ['Red', 'Green', 'Blue'],
-            datasets: [{data: [1, 2, 3]}]
-          },
-          options: {
-            onHover: (e, elements, c) => {
-              const items = elements.map(({datasetIndex, index}) => ({datasetIndex, index}));
-              c.setActiveElements(items);
-              if (withTooltip && items.length) {
-                c.tooltip.setActiveElements(items, sliceCenter(c, items[0].index));
-              }
+    it.each([false, true])("should end the elements a chart onHover re-sets to the pointer's when the pointer leaves, also set in the tooltip: %s", async function(withTooltip) {
+      const chart = window.acquireChart({
+        type: 'pie',
+        data: {
+          labels: ['Red', 'Green', 'Blue'],
+          datasets: [{data: [1, 2, 3]}]
+        },
+        options: {
+          onHover: (e, elements, c) => {
+            const items = elements.map(({datasetIndex, index}) => ({datasetIndex, index}));
+            c.setActiveElements(items);
+            if (withTooltip && items.length) {
+              c.tooltip.setActiveElements(items, sliceCenter(c, items[0].index));
             }
           }
-        });
-
-        await triggerMouseEvent(chart, 'mousemove', sliceCenter(chart, 0));
-        expect(chart.getActiveElements().map(({index}) => index)).toEqual([0]);
-        expect(chart.tooltip.getActiveElements().map(({index}) => index)).toEqual([0]);
-
-        await triggerMouseEvent(chart, 'mousemove', {x: 1, y: 1});
-        expectNothingActive(chart);
+        }
       });
+
+      await triggerMouseEvent(chart, 'mousemove', sliceCenter(chart, 0));
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([0]);
+      expect(chart.tooltip.getActiveElements().map(({index}) => index)).toEqual([0]);
+
+      await triggerMouseEvent(chart, 'mousemove', {x: 1, y: 1});
+      expectNothingActive(chart);
     });
 
     it('should keep the elements code sets over the pointer\'s when an update replays the pointer\'s event', async function() {
@@ -2301,36 +2297,34 @@ describe('Plugin.Tooltip', function() {
       expect(chart.tooltip.getActiveElements().map(({index}) => index)).toEqual([0]);
     });
 
-    ['chart', 'tooltip'].forEach((owner) => {
-      it(`should give the ${owner}'s elements to the pointer when a replay changes them`, async function() {
-        const chart = window.acquireChart({
-          type: 'pie',
-          data: {
-            labels: ['Red', 'Green', 'Blue'],
-            datasets: [{data: [10, 1, 1]}]
-          }
-        });
-        const slice = chart.getDatasetMeta(0).data[0];
-
-        await triggerMouseEvent(chart, 'mousemove', slice.getCenterPoint());
-        expect(chart.getActiveElements().map(({index}) => index)).toEqual([0]);
-
-        // Code sets the slice the pointer already made active: equal, so nothing else changes.
-        if (owner === 'chart') {
-          chart.setActiveElements([{datasetIndex: 0, index: 0}]);
-        } else {
-          chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], chart.tooltip._eventPosition);
+    it.each(['chart', 'tooltip'])("should give the %s's elements to the pointer when a replay changes them", async function(owner) {
+      const chart = window.acquireChart({
+        type: 'pie',
+        data: {
+          labels: ['Red', 'Green', 'Blue'],
+          datasets: [{data: [10, 1, 1]}]
         }
-
-        // The replayed event now finds another slice under the pointer.
-        chart.data.datasets[0].data = [1, 1, 10];
-        chart.update('none');
-        expect(chart.getActiveElements().map(({index}) => index)).not.toEqual([0]);
-
-        await triggerMouseEvent(chart, 'mousemove', legendItemCenter(chart, 2));
-        expect(chart.getActiveElements()).toEqual([]);
-        expect(chart.tooltip.getActiveElements()).toEqual([]);
       });
+      const slice = chart.getDatasetMeta(0).data[0];
+
+      await triggerMouseEvent(chart, 'mousemove', slice.getCenterPoint());
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([0]);
+
+      // Code sets the slice the pointer already made active: equal, so nothing else changes.
+      if (owner === 'chart') {
+        chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      } else {
+        chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], chart.tooltip._eventPosition);
+      }
+
+      // The replayed event now finds another slice under the pointer.
+      chart.data.datasets[0].data = [1, 1, 10];
+      chart.update('none');
+      expect(chart.getActiveElements().map(({index}) => index)).not.toEqual([0]);
+
+      await triggerMouseEvent(chart, 'mousemove', legendItemCenter(chart, 2));
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart.tooltip.getActiveElements()).toEqual([]);
     });
 
     it('should drop a tooltip element set by code whose data item is removed', function() {
@@ -2353,7 +2347,7 @@ describe('Plugin.Tooltip', function() {
       expect(chart.tooltip.opacity).toBe(0);
     });
 
-    ['pointer', 'code'].forEach((source) => it(`should not build a disabled tooltip when the update drops some of the elements the ${source} set`, async function() {
+    it.each(['pointer', 'code'])('should not build a disabled tooltip when the update drops some of the elements the %s set', async function(source) {
       // Plain functions: the options resolver cannot wrap a vi.fn.
       const calls = {title: 0, label: 0};
       const title = () => {
@@ -2390,7 +2384,7 @@ describe('Plugin.Tooltip', function() {
 
       expect(calls).toEqual({title: 0, label: 0});
       expect(chart.tooltip.getActiveElements().map(({datasetIndex}) => datasetIndex)).toEqual([1]);
-    }));
+    });
 
     it('should tell an external tooltip when the update drops its elements', function() {
       const opacities = [];
