@@ -142,7 +142,7 @@ export function _getStartAndCountOfVisiblePoints(meta: ChartMeta<'line' | 'scatt
 }
 
 /**
- * Checks if the scale ranges have changed.
+ * Checks if the scale ranges, or the pixels they are drawn at, have changed.
  * @param {object} meta - dataset meta.
  * @returns {boolean}
  * @private
@@ -153,16 +153,19 @@ export function _scaleRangesChanged(meta) {
     xmin: xScale.min,
     xmax: xScale.max,
     ymin: yScale.min,
-    ymax: yScale.max
+    ymax: yScale.max,
+    // The pixels can change without the range, e.g. when the chart is resized
+    xminPixel: xScale.getPixelForValue(xScale.min),
+    xmaxPixel: xScale.getPixelForValue(xScale.max),
+    yminPixel: yScale.getPixelForValue(yScale.min),
+    ymaxPixel: yScale.getPixelForValue(yScale.max)
   };
   if (!_scaleRanges) {
     meta._scaleRanges = newRanges;
     return true;
   }
-  const changed = _scaleRanges.xmin !== xScale.min
-		|| _scaleRanges.xmax !== xScale.max
-		|| _scaleRanges.ymin !== yScale.min
-		|| _scaleRanges.ymax !== yScale.max;
+  // The pixels are NaN when min equals max
+  const changed = Object.keys(newRanges).some((key) => !Object.is(newRanges[key], _scaleRanges[key]));
 
   Object.assign(_scaleRanges, newRanges);
   return changed;
