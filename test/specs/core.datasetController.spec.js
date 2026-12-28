@@ -270,6 +270,31 @@ describe('Chart.DatasetController', function() {
     expect(parsedYValues).toEqual([20, 30]);
   });
 
+  it('should skip missing nested values but keep explicit zeros', function() {
+    const chart = acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: [
+            {x: 1, metrics: {sales: 10}},
+            {x: 2, metrics: 0},
+            {x: 3, metrics: false},
+            {x: 4, metrics: ''},
+            {x: 5, metrics: {sales: 0}}
+          ]
+        }]
+      },
+      options: {
+        parsing: {yAxisKey: 'metrics.sales'},
+        scales: {x: {type: 'linear'}}
+      }
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    expect(meta._parsed.map(p => p.y)).toEqual([10, null, null, null, 0]);
+    expect(meta.data.map(p => p.skip)).toEqual([false, true, true, true, false]);
+  });
+
   describe('labels array synchronization', function() {
     const data1 = [
       {x: 'One', name: 'One', y: 1, value: 1},
