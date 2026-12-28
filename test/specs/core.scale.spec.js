@@ -767,6 +767,43 @@ describe('Core.scale', function() {
     });
   });
 
+  it.each(['x', 'y'])('should size sampled tick label backdrops on the %s axis', function(axis) {
+    function getBackdrops(options) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data: []}]},
+        options: {
+          scales: {
+            [axis]: {
+              type: 'category',
+              labels: ['A', ['BBBB', 'B'], 'CC', 'DDD'],
+              afterBuildTicks(scale) {
+                scale.ticks[1].major = true;
+              },
+              ticks: {
+                autoSkip: false,
+                showLabelBackdrop: true,
+                font: ({index, tick}) => ({size: tick.major ? 24 : 10 + index}),
+                ...options
+              }
+            }
+          }
+        }
+      });
+
+      return chart.scales[axis].getLabelItems().map(({options: {backdrop}}) => ({
+        width: backdrop.width,
+        height: backdrop.height
+      }));
+    }
+
+    const expected = getBackdrops();
+
+    expect(expected).toHaveLength(4);
+    expect(getBackdrops({sampleSize: 2})).toEqual(expected);
+    expect(getBackdrops({maxTicksLimit: 2})).toEqual(expected);
+  });
+
   describe('overrides', () => {
     it('should create new scale', () => {
       const chart = window.acquireChart({
