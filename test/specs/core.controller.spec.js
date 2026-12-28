@@ -3185,8 +3185,9 @@ describe('Chart', function() {
       expect(slice.active).toBe(false);
     });
 
-    function acquirePointChart() {
+    function acquirePointChart(plugins) {
       return acquireChart({
+        plugins,
         type: 'line',
         data: {
           labels: ['a', 'b', 'c'],
@@ -3223,6 +3224,74 @@ describe('Chart', function() {
       expect(points.map(point => point.options.radius)).toEqual([0, 0, 8]);
       expect(points.map(point => point.active)).toEqual([false, false, true]);
       expect(chart.getActiveElements()[0].element).toBe(points[2]);
+    });
+
+    function shiftPoint(chart) {
+      chart.data.labels.shift();
+      chart.data.labels.push('d');
+      chart.data.datasets[0].data.shift();
+      chart.data.datasets[0].data.push(4);
+      chart.update();
+    }
+
+    for (const source of ['code', 'click']) {
+      it('keeps the point and tooltip selected by ' + source + ' after a shift', async function() {
+        const chart = acquirePointChart();
+        const point = chart.getDatasetMeta(0).data[2];
+        if (source === 'click') {
+          chart.options.events = ['click'];
+          chart.update();
+          await triggerMouseEvent(chart, 'click', point);
+        } else {
+          const items = [{datasetIndex: 0, index: 2}];
+          chart.setActiveElements(items);
+          chart.tooltip.setActiveElements(items, {x: point.x, y: point.y});
+        }
+        expect(point.active).toBe(true);
+        shiftPoint(chart);
+        expect(point.active).toBe(true);
+        expect(point.options.radius).toBe(8);
+        expect(chart.tooltip.opacity).toBe(1);
+        expect(chart.tooltip.title).toEqual(['c']);
+      });
+    }
+
+    it('keeps a programmatic tooltip that ignores the chart pointer replay', async function() {
+      const chart = acquirePointChart();
+      const points = chart.getDatasetMeta(0).data;
+      await triggerMouseEvent(chart, 'mousemove', points[1]);
+      const point = points[2];
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 2}], point);
+      shiftPoint(chart);
+      expect(chart.tooltip.getActiveElements()[0].element).toBe(point);
+      expect(chart.tooltip.title).toEqual(['c']);
+    });
+
+    it('drops the moved point and tooltip even if a plugin cancels replay', async function() {
+      const chart = acquirePointChart([{id: 'stopReplay', beforeEvent: (_, args) => !args.replay}]);
+      const point = chart.getDatasetMeta(0).data[2];
+      await triggerMouseEvent(chart, 'mousemove', point);
+      chart.setActiveElements([{datasetIndex: 0, index: 2}]);
+      expect(chart.tooltip.opacity).toBe(1);
+      shiftPoint(chart);
+      expect(point.active).toBe(false);
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart.tooltip.opacity).toBe(0);
+    });
+
+    it('allows a custom interaction mode to return its own point', async function() {
+      const chart = acquirePointChart();
+      const point = chart.getDatasetMeta(0).data[1];
+      const custom = Object.create(point);
+      Chart.Interaction.modes.interpolated = () => [{datasetIndex: 0, index: 1, element: custom}];
+      try {
+        chart.options.hover.mode = 'interpolated';
+        chart.update();
+        await triggerMouseEvent(chart, 'mousemove', point);
+        expect(chart.getActiveElements()[0].element).toBe(custom);
+      } finally {
+        delete Chart.Interaction.modes.interpolated;
+      }
     });
 
     it('should not leave the hover options on a hovered point of a hidden dataset', async function() {

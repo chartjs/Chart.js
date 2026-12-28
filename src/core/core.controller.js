@@ -545,6 +545,20 @@ class Chart {
   }
 
   /**
+   * Before replaying a pointer event, clear hover on an element that moved to
+   * another index. The replay will find the new element under the pointer.
+   * Without a replay, a click or programmatic selection stays on the element.
+   * @private
+   */
+  _activeUpdateFilter(ignoreReplay = false) {
+    const isShown = this._activeFilter();
+    if (!this._lastEvent || ignoreReplay) {
+      return isShown;
+    }
+    return item => isShown(item) && this.getDatasetMeta(item.datasetIndex).data[item.index] === item.element;
+  }
+
+  /**
    * Drops the hidden and removed data from the active elements before the datasets update, so
    * the update resolves their normal options. Their hover style ends without the
    * un-hover animation: the update animates them in its own mode, such as 'hide'.
@@ -555,7 +569,7 @@ class Chart {
     if (!lastActive.length) {
       return;
     }
-    const isShown = this._activeFilter();
+    const isShown = this._activeUpdateFilter();
     const active = [];
     const dropped = new Set();
     let datasetIndex, controller;
@@ -1254,7 +1268,7 @@ class Chart {
   /**
    * Returns a test of whether an active item may stay active: its dataset is visible, and
    * its data item still exists and is not hidden. The dataset is checked once for each run of its items.
-   * @returns {(item: import('../types/index.js').ActiveElement) => boolean}
+   * @returns {(item: {datasetIndex: number, index: number}) => boolean}
    * @private
    */
   _activeFilter() {
@@ -1264,8 +1278,8 @@ class Chart {
         datasetIndex = item.datasetIndex;
         controller = this.isDatasetVisible(datasetIndex) && this.getDatasetMeta(datasetIndex).controller;
       }
-      // A shift or splice can leave the index in range but put a different element there.
-      return !!controller && controller._cachedMeta.data[item.index] === item.element && controller._isDataVisible(item.index);
+      // An index past the data has no element left: its data item was removed.
+      return !!controller && !!controller._cachedMeta.data[item.index] && controller._isDataVisible(item.index);
     };
   }
 
