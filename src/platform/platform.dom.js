@@ -177,6 +177,8 @@ function onWindowResize() {
 
 function listenDevicePixelRatioChanges(chart, resize) {
   if (!drpListeningCharts.size) {
+    // The ratio can have changed while there was no chart to listen for it
+    oldDevicePixelRatio = window.devicePixelRatio;
     window.addEventListener('resize', onWindowResize);
   }
   drpListeningCharts.set(chart, resize);
