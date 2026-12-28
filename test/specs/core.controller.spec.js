@@ -3267,16 +3267,57 @@ describe('Chart', function() {
       expect(chart.tooltip.title).toEqual(['c']);
     });
 
-    it('drops the moved point and tooltip even if a plugin cancels replay', async function() {
+    it('keeps a tooltip that only listens to clicks after a shift', async function() {
+      const chart = acquirePointChart();
+      chart.options.plugins.tooltip.events = ['click'];
+      chart.update();
+      const point = chart.getDatasetMeta(0).data[2];
+      await triggerMouseEvent(chart, 'mousemove', point);
+      await triggerMouseEvent(chart, 'click', point);
+      shiftPoint(chart);
+      expect(chart.tooltip.opacity).toBe(1);
+      expect(chart.tooltip.title).toEqual(['c']);
+    });
+
+    it('keeps the active elements for scriptable options during an update', async function() {
+      const chart = acquirePointChart();
+      const seen = [];
+      chart.options.elements.point.borderWidth = ({chart: c}) => {
+        seen.push(c.getActiveElements().length);
+        return 1;
+      };
+      chart.update();
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[2]);
+      seen.length = 0;
+      shiftPoint(chart);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen).not.toContain(0);
+    });
+
+    it('keeps the hover style of the points that stay hovered', async function() {
+      const chart = acquirePointChart();
+      chart.options.interaction = {mode: 'dataset', intersect: false};
+      chart.update();
+      const points = chart.getDatasetMeta(0).data;
+      await triggerMouseEvent(chart, 'mousemove', points[1]);
+      const [, second, third] = points;
+      const clearHoverStyle = vi.spyOn(chart.getDatasetMeta(0).controller, '_clearHoverStyle');
+      shiftPoint(chart);
+      expect(clearHoverStyle).not.toHaveBeenCalled();
+      expect([second.active, third.active, points[2].active]).toEqual([true, true, true]);
+    });
+
+    it('keeps the moved point and tooltip if a plugin cancels replay', async function() {
       const chart = acquirePointChart([{id: 'stopReplay', beforeEvent: (_, args) => !args.replay}]);
       const point = chart.getDatasetMeta(0).data[2];
       await triggerMouseEvent(chart, 'mousemove', point);
       chart.setActiveElements([{datasetIndex: 0, index: 2}]);
       expect(chart.tooltip.opacity).toBe(1);
       shiftPoint(chart);
-      expect(point.active).toBe(false);
-      expect(chart.getActiveElements()).toEqual([]);
-      expect(chart.tooltip.opacity).toBe(0);
+      expect(point.active).toBe(true);
+      expect(chart.getActiveElements()[0].element).toBe(point);
+      expect(chart.tooltip.getActiveElements()[0].element).toBe(point);
+      expect(chart.tooltip.opacity).toBe(1);
     });
 
     it('allows a custom interaction mode to return its own point', async function() {

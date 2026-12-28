@@ -69,6 +69,27 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const {datasetIndex, element} of lastActive) {
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const {controller, data} = chart.getDatasetMeta(datasetIndex);
+    const index = data.indexOf(element);
+    if (index === -1) {
+      element.active = false;
+    } else {
+      controller.removeHoverStyle(element, datasetIndex, index);
+    }
+  }
+}
+
 function moveNumericKeys(obj, start, move) {
   const keys = Object.keys(obj);
   for (const key of keys) {
@@ -545,20 +566,6 @@ class Chart {
   }
 
   /**
-   * Before replaying a pointer event, clear hover on an element that moved to
-   * another index. The replay will find the new element under the pointer.
-   * Without a replay, a click or programmatic selection stays on the element.
-   * @private
-   */
-  _activeUpdateFilter(ignoreReplay = false) {
-    const isShown = this._activeFilter();
-    if (!this._lastEvent || ignoreReplay) {
-      return isShown;
-    }
-    return item => isShown(item) && this.getDatasetMeta(item.datasetIndex).data[item.index] === item.element;
-  }
-
-  /**
    * Drops the hidden and removed data from the active elements before the datasets update, so
    * the update resolves their normal options. Their hover style ends without the
    * un-hover animation: the update animates them in its own mode, such as 'hide'.
@@ -569,7 +576,7 @@ class Chart {
     if (!lastActive.length) {
       return;
     }
-    const isShown = this._activeUpdateFilter();
+    const isShown = this._activeFilter();
     const active = [];
     const dropped = new Set();
     let datasetIndex, controller;
@@ -1258,6 +1265,10 @@ class Chart {
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
+    }
+
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
     }
 
     if (activated.length && hoverOptions.mode) {

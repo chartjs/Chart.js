@@ -1156,10 +1156,7 @@ export class Tooltip extends Element {
    */
   _dropHiddenActive() {
     const lastActive = this._active;
-    if (!lastActive.length) {
-      return;
-    }
-    const active = lastActive.filter(this.chart._activeUpdateFilter(this._ignoreReplayEvents));
+    const active = this.chart._filterActive(lastActive);
     if (active.length !== lastActive.length) {
       this._active = active;
       // As in handleEvent: a tooltip that is neither drawn nor external is not laid out.
