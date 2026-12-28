@@ -4,7 +4,7 @@
 
 import BasePlatform from './platform.base.js';
 import {_getParentNode, getRelativePosition, supportsEventListenerOptions, readUsedSize, getMaximumSize} from '../helpers/helpers.dom.js';
-import {throttled} from '../helpers/helpers.extras.js';
+import {requestAnimFrame, throttled} from '../helpers/helpers.extras.js';
 import {isNullOrUndef} from '../helpers/helpers.core.js';
 
 /**
@@ -242,14 +242,18 @@ function releaseObserver(chart, type, observer) {
 
 function createProxyAndListen(chart, type, listener) {
   const canvas = chart.canvas;
-  const proxy = throttled((event) => {
-    // This case can occur if the chart is destroyed while waiting
-    // for the throttled function to occur. We prevent crashes by checking
-    // for a destroyed chart
-    if (chart.ctx !== null) {
-      listener(fromNativeEvent(event, chart));
-    }
-  }, chart);
+  let count = 0;
+  // Every event asks for a frame callback and only the latest of its type acts,
+  // so the types are dispatched in the order of their latest events.
+  const proxy = (event) => {
+    const id = ++count;
+    requestAnimFrame(() => {
+      // The chart may have been destroyed while waiting for the frame.
+      if (id === count && chart.ctx !== null) {
+        listener(fromNativeEvent(event, chart));
+      }
+    });
+  };
 
   addListener(canvas, type, proxy);
 
