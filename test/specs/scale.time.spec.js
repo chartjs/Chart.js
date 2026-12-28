@@ -107,6 +107,25 @@ describe('Time scale tests', function() {
     expect(scale._unit).toEqual('month');
   });
 
+  it('collects sorted unique timestamps across visible datasets on each layout', function() {
+    const scale = createScale({
+      datasets: [
+        {data: [{x: 30, y: 1}, {x: 10, y: 2}]},
+        {data: []},
+        {data: [{x: 20, y: 3}, {x: 30, y: 4}]},
+        {hidden: true, data: [{x: 40, y: 5}]}
+      ]
+    });
+    const timestamps = scale.getDataTimestamps();
+    expect(timestamps).toEqual([10, 20, 30]);
+    expect(scale.getDataTimestamps()).toBe(timestamps);
+
+    scale.chart.setDatasetVisibility(0, false);
+    scale.chart.update();
+    expect(scale.getDataTimestamps()).toEqual([20, 30]);
+    expect(timestamps).toEqual([10, 20, 30]);
+  });
+
   describe('when specifying limits', function() {
     var mockData = {
       labels: ['2015-01-01T20:00:00', '2015-01-02T20:00:00', '2015-01-03T20:00:00'],
@@ -1055,6 +1074,44 @@ describe('Time scale tests', function() {
         });
       });
     });
+  });
+
+  it.each([
+    [false, undefined, [1, 3, 5, 9]],
+    [true, undefined, [9, 5, 3, 1]],
+    [true, [1, 2, 3, 4, 5, 7, 9], [1, 3, 5, 9]],
+    [false, [1, 2, 5, 4, 3, 7, 9], [1, 5, 3, 9]]
+  ])('should offset the ends after auto-skip (reverse: %s, custom ticks: %s)', function(reverse, days, expected) {
+    const toTime = day => Date.UTC(2025, 0, day);
+    const labels = [1, 2, 3, 4, 5, 7, 9].map(toTime);
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels, datasets: [{data: [1, 2, 3, 4, 5, 6, 7]}]},
+      options: {
+        scales: {
+          x: {
+            type: 'time',
+            reverse,
+            offset: true,
+            offsetAfterAutoskip: true,
+            time: {unit: 'day'},
+            ticks: {source: 'labels', maxTicksLimit: 4},
+            afterBuildTicks(scale) {
+              if (days) {
+                scale.ticks = days.map(day => ({value: toTime(day)}));
+              }
+            }
+          }
+        }
+      }
+    });
+    const scale = chart.scales.x;
+    const [first, second, previous, last] = [1, 3, 5, 9].map(day => scale.getPixelForValue(toTime(day)));
+    const [start, end] = reverse ? [scale.right, scale.left] : [scale.left, scale.right];
+
+    expect(scale.ticks.map(tick => tick.value)).toEqual(expected.map(toTime));
+    expect(Math.abs(first - start)).toBeCloseToPixel(Math.abs(second - first) / 2);
+    expect(Math.abs(end - last)).toBeCloseToPixel(Math.abs(last - previous) / 2);
   });
 
   describe.each(['auto', 'data', 'labels'])('when ticks.source is "%s"', function(source) {

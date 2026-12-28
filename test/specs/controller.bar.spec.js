@@ -2056,6 +2056,50 @@ describe('Chart.controllers.bar', function() {
     expect(data[1].base - minBarLength + halfBaseLine).toEqual(data[1].x);
   });
 
+  it.each(['x', 'y'])('should grow a zero bar towards higher values with minBarLength on a reversed scale with indexAxis %s', function(indexAxis) {
+    const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [0, 10], minBarLength: 10}]
+      },
+      options: {
+        indexAxis,
+        scales: {
+          [valueAxis]: {reverse: true, min: 0, max: 10, grid: {lineWidth: 0}}
+        }
+      }
+    });
+    const scale = chart.scales[valueAxis];
+    const zero = scale.getPixelForValue(0);
+    const direction = Math.sign(scale.getPixelForValue(10) - zero);
+    const bar = chart.getDatasetMeta(0).data[0];
+
+    expect(bar.base).toBeCloseTo(zero);
+    expect(bar[valueAxis]).toBeCloseTo(zero + direction * 10);
+  });
+
+  it('should keep a lengthened bar inside the chart area on a vertical category value scale', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: ['lo', 'hi'], minBarLength: 10}]
+      },
+      options: {
+        scales: {
+          y: {type: 'category', labels: ['lo', 'mid', 'hi'], grid: {lineWidth: 0}}
+        }
+      }
+    });
+    const zero = chart.scales.y.getPixelForValue(0);
+    const bar = chart.getDatasetMeta(0).data[0];
+
+    expect(bar.base).toBeCloseTo(zero);
+    expect(bar.y).toBeCloseTo(zero + 10);
+  });
+
   it('should respect the data visibility settings', function() {
     var chart = window.acquireChart({
       type: 'bar',

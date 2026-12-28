@@ -430,7 +430,9 @@ export default class TimeScale extends Scale {
     // Offsets for bar charts need to be handled with the auto skipped
     // ticks. Once ticks have been skipped, we re-compute the offsets.
     if (this.options.offsetAfterAutoskip) {
-      this.initOffsets(this.ticks.map(tick => +tick.value));
+      // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
+      const timestamps = this.ticks.map(tick => +tick.value).sort(sorter);
+      this.initOffsets(timestamps);
     }
   }
 
@@ -657,11 +659,11 @@ export default class TimeScale extends Scale {
 	 * @protected
 	 */
   getDataTimestamps() {
-    let timestamps = this._cache.data || [];
+    const cached = this._cache.data;
     let i, ilen;
 
-    if (timestamps.length) {
-      return timestamps;
+    if (cached && cached.length) {
+      return cached;
     }
 
     const metas = this.getMatchingVisibleMetas();
@@ -670,8 +672,12 @@ export default class TimeScale extends Scale {
       return (this._cache.data = metas[0].controller.getAllParsedValues(this));
     }
 
+    const timestamps = [];
     for (i = 0, ilen = metas.length; i < ilen; ++i) {
-      timestamps = timestamps.concat(metas[i].controller.getAllParsedValues(this));
+      const values = metas[i].controller.getAllParsedValues(this);
+      for (let j = 0; j < values.length; ++j) {
+        timestamps.push(values[j]);
+      }
     }
 
     return (this._cache.data = this.normalize(timestamps));
