@@ -266,7 +266,7 @@ function _resolveScriptable(
 ) {
   const {_proxy, _context, _subProxy, _stack} = target;
   if (_stack.has(prop)) {
-    throw new Error('Recursion detected: ' + Array.from(_stack).join('->') + '->' + prop);
+    throw new Error('Recursion detected: ' + [..._stack].join('->') + '->' + prop);
   }
   _stack.add(prop);
   let value = getValue(_context, _subProxy || receiver);
@@ -365,7 +365,7 @@ function createSubResolver(
       return false;
     }
   }
-  return _createResolver(Array.from(set), [''], rootScopes, fallback,
+  return _createResolver([...set], [''], rootScopes, fallback,
     () => subGetTarget(resolver, prop as string, value));
 }
 
@@ -449,7 +449,7 @@ function resolveKeysFromAllScopes(scopes: AnyObject[]) {
       set.add(key);
     }
   }
-  return Array.from(set);
+  return [...set];
 }
 
 export function _parseObjectDataRadialScale(

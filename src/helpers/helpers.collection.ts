@@ -241,5 +241,5 @@ export function _arrayUnique<T>(items: T[]) {
     return items;
   }
 
-  return Array.from(set);
+  return [...set];
 }
