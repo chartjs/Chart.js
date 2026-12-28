@@ -1578,6 +1578,14 @@ describe('Chart', function() {
         expect(chart.getDatasetMeta(0).label).toBe('second');
       });
 
+      it('should keep the visibility with its dataset when the datasets change before the detach', async function() {
+        chart.hide(1);
+        chart.data.datasets.shift();
+        await detach();
+        await attach();
+        expect(visibility()).toEqual([false, false, false]);
+      });
+
       it('should not bring back the metaset of a dataset removed before the detach', async function() {
         chart.hide(3);
         chart.data.datasets.pop();
