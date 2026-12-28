@@ -456,6 +456,7 @@ describe('Chart.helpers.core', function() {
       expect(helpers.resolveObjectKey(obj, 'label.value')).toBeUndefined();
       expect(helpers.resolveObjectKey(obj, 'label.length')).toBe(0);
       expect(helpers.resolveObjectKey(obj, 'child.value')).toBe(0);
+      expect(helpers.resolveObjectKey({empty: null}, 'empty.value')).toBeNull();
     });
     it('should throw on invalid input', function() {
       expect(() => helpers.resolveObjectKey(undefined, undefined)).toThrow();
