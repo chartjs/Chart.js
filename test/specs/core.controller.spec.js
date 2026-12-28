@@ -134,6 +134,82 @@ describe('Chart', function() {
       delete overrides.line.hover;
     });
 
+    it('should retain inherited hover options when assigned to another chart', function() {
+      const source = acquireChart({type: 'bar', options: {interaction: {mode: 'index'}}});
+      const destination = acquireChart({type: 'bar'});
+
+      expect(source.options.hover.mode).toBe('index');
+      expect(destination.options.hover.mode).toBe('nearest');
+      destination.options.hover = source.options.hover;
+      destination.update();
+      expect(destination.options.hover.mode).toBe('index');
+    });
+
+    it('should restore a saved options block after replacing it', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const saved = chart.options.plugins.title;
+
+      chart.options.plugins.title = {display: true, text: 'B'};
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('B');
+
+      chart.options.plugins.title = saved;
+      chart.update();
+      expect(chart.options.plugins.title.text).toBe('A');
+    });
+
+    it('should keep the raw options block when assigning it to itself', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const raw = chart.config.options.plugins.title;
+      const resolved = chart.options.plugins.title;
+
+      chart.options.plugins.title = resolved;
+
+      expect(chart.config.options.plugins.title).toBe(raw);
+      expect(chart.options.plugins.title.position).toBe('top');
+    });
+
+    it('should reapply the same saved options after updates', function() {
+      const chart = acquireChart({type: 'line', data: {labels: ['a', 'b'], datasets: [{data: [4, 5]}]}});
+      const saved = chart.options;
+
+      expect(() => {
+        for (let i = 0; i < 3; i++) {
+          Object.assign(chart.options, saved);
+          chart.update();
+        }
+      }).not.toThrow();
+    });
+
+    it('should allow assigning a saved font to a replaced title block', function() {
+      const chart = acquireChart({
+        type: 'line',
+        options: {plugins: {title: {display: true, text: 'A'}}}
+      });
+      const font = chart.options.plugins.title.font;
+      chart.options.plugins.title = {display: true, text: 'B'};
+
+      expect(() => {
+        chart.options.plugins.title.font = font;
+      }).not.toThrow();
+    });
+
+    it('should allow assigning a replaced block to itself', function() {
+      const chart = acquireChart({type: 'line', options: {plugins: {title: {display: true, text: 'A'}}}});
+      chart.options.plugins.title = {display: true, text: 'B'};
+      const title = chart.options.plugins.title;
+
+      chart.options.plugins.title = title;
+
+      expect(chart.options.plugins.title.text).toBe('B');
+    });
+
     it('should override default options', function() {
       var callback = function() {};
       var defaults = Chart.defaults;
@@ -2732,6 +2808,26 @@ describe('Chart', function() {
       chart.destroy();
       expect(chart._metasets).toEqual([undefined, undefined, undefined, undefined]);
     });
+
+    it('destroys controllers of datasets removed before destroy without an update', function() {
+      const dataA = [1, 2, 3];
+      const dataB = [3, 2, 1];
+      const removedChart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['x', 'y', 'z'],
+          datasets: [{data: dataA}, {data: dataB}]
+        }
+      });
+      const destroySpy = vi.spyOn(removedChart.getDatasetMeta(1).controller, '_destroy');
+
+      removedChart.data.datasets.pop();
+      removedChart.destroy();
+
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(dataB._chartjs).toBeUndefined();
+      expect(removedChart._metasets).toEqual([undefined, undefined]);
+    });
   });
 
   describe('data visibility', function() {
@@ -2926,6 +3022,40 @@ describe('Chart', function() {
   });
 
   describe('active elements', function() {
+    // https://github.com/chartjs/Chart.js/issues/11979
+    it('should not restore a stale hover style after a direct update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{
+            data: [1, 2],
+            pointRadius: 3,
+            pointHoverRadius: 8,
+            pointBackgroundColor: 'blue',
+            pointBorderColor: 'blue',
+            pointHoverBackgroundColor: 'red',
+            pointHoverBorderColor: 'red'
+          }]
+        },
+        options: {animation: {duration: 400}}
+      });
+      chart.stop();
+      const [point, other] = chart.getDatasetMeta(0).data;
+
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      chart.update('none');
+      chart.setActiveElements([]);
+
+      // Finish both hover transitions and let the shared options callbacks run.
+      Chart.animator._update(Date.now() + 1000);
+      await new Promise(requestAnimationFrame);
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+      expect(point.options).toBe(other.options);
+    });
+
     it('should set the active elements', function() {
       var chart = acquireChart({
         type: 'pie',
@@ -2995,6 +3125,20 @@ describe('Chart', function() {
 
       expect(chart.getActiveElements()).toEqual([{datasetIndex: 0, index: 0, element}]);
       expect(element.options.borderColor).toBe('blue');
+    });
+
+    it('ends the dataset hover when its only active item is removed', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2, 3, 4, 5, 6].map((y, x) => ({x, y})), borderWidth: 1, hoverBorderWidth: 9}]},
+        options: {scales: {x: {type: 'linear'}}, animation: false, hover: {mode: 'dataset'}}
+      });
+      chart.setActiveElements([{datasetIndex: 0, index: 5}]);
+      chart.data.datasets[0].data.pop();
+      chart.update();
+      const meta = chart.getDatasetMeta(0);
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.dataset.options.borderWidth).toBe(1);
     });
   });
 

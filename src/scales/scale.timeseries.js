@@ -62,7 +62,8 @@ class TimeSeriesScale extends TimeScale {
     const table = this._table = this.buildLookupTable(timestamps);
     this._minPos = interpolate(table, this.min);
     this._tableRange = interpolate(table, this.max) - this._minPos;
-    super.initOffsets(timestamps);
+    // A label that can't be parsed is `null` here and has no position
+    super.initOffsets(timestamps.filter(t => t !== null));
   }
 
   /**
@@ -117,13 +118,15 @@ class TimeSeriesScale extends TimeScale {
     * @protected
     */
   _generate() {
-    const min = this.min;
-    const max = this.max;
-    let timestamps = super.getDataTimestamps();
-    if (!timestamps.includes(min) || !timestamps.length) {
+    // A limit that determineDataLimits padded is not a tick, unless afterDataLimits changed it
+    const value = this._paddedValue;
+    const min = this.min === value - 1 ? value : this.min;
+    const max = this.max === value + 1 ? value : this.max;
+    const timestamps = super.getDataTimestamps();
+    if (!timestamps.includes(min)) {
       timestamps.splice(0, 0, min);
     }
-    if (!timestamps.includes(max) || timestamps.length === 1) {
+    if (!timestamps.includes(max)) {
       timestamps.push(max);
     }
     return timestamps.sort((a, b) => a - b);
@@ -160,7 +163,7 @@ class TimeSeriesScale extends TimeScale {
 	 * @return {number}
 	 */
   getDecimalForValue(value) {
-    return (interpolate(this._table, value) - this._minPos) / this._tableRange;
+    return value === null ? NaN : (interpolate(this._table, value) - this._minPos) / this._tableRange;
   }
 
   /**

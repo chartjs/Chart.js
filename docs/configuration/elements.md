@@ -23,7 +23,7 @@ Namespace: `options.elements.point`, global point options: `Chart.defaults.eleme
 | `rotation` | `number` | `0` | Point rotation (in degrees).
 | `backgroundColor` | [`Color`](../general/colors.md) | `Chart.defaults.backgroundColor` | Point fill color.
 | `borderWidth` | `number` | `1` | Point stroke width.
-| `borderColor` | [`Color`](../general/colors.md) | `'Chart.defaults.borderColor` | Point stroke color.
+| `borderColor` | [`Color`](../general/colors.md) | `Chart.defaults.borderColor` | Point stroke color.
 | `hitRadius` | `number` | `1` | Extra radius added to point radius for hit detection.
 | `hoverBackgroundColor` | [`Color`](../general/colors.md) | `Chart.defaults.hoverBackgroundColor` | Point fill color when hovered.
 | `hoverBorderColor` | [`Color`](../general/colors.md) | `Chart.defaults.hoverBorderColor` | Point stroke color when hovered.

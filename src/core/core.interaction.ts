@@ -1,7 +1,7 @@
 import {_lookupByKey, _rlookupByKey} from '../helpers/helpers.collection.js';
 import {getRelativePosition} from '../helpers/helpers.dom.js';
-import {_angleBetween, getAngleFromPoint} from '../helpers/helpers.math.js';
-import {_isPointInArea, isNullOrUndef} from '../helpers/index.js';
+import {_angleBetween, getAngleFromPoint, TAU} from '../helpers/helpers.math.js';
+import {_isPointInArea, isNullOrUndef, valueOrDefault} from '../helpers/index.js';
 import type PrivateChart from './core.controller.js';
 import type Element from './core.element.js';
 import type {
@@ -183,13 +183,16 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
   let items: InteractionItem[] = [];
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
-    const {startAngle, endAngle} = element.getProps(['startAngle', 'endAngle'], useFinalPosition) as {
+    const {startAngle, endAngle, circumference} = element.getProps(['startAngle', 'endAngle', 'circumference'], useFinalPosition) as {
       startAngle: number;
       endAngle: number;
+      circumference?: number;
     };
     const {angle} = getAngleFromPoint(element, {x: position.x, y: position.y});
+    // A full circle starts and ends at the same angle, which _angleBetween would only match at that angle
+    const fullCircle = valueOrDefault(circumference, endAngle - startAngle) >= TAU;
 
-    if (_angleBetween(angle, startAngle, endAngle)) {
+    if (fullCircle || _angleBetween(angle, startAngle, endAngle)) {
       items.push({element, datasetIndex, index});
     }
   }

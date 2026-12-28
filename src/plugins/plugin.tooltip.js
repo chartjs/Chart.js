@@ -423,7 +423,8 @@ const defaultCallbacks = {
   beforeLabel: noop,
   label(tooltipItem) {
     if (this && this.options && this.options.mode === 'dataset') {
-      return tooltipItem.label + ': ' + tooltipItem.formattedValue || tooltipItem.formattedValue;
+      const {label, formattedValue} = tooltipItem;
+      return isNullOrUndef(label) || label === '' ? formattedValue : label + ': ' + formattedValue;
     }
 
     let label = tooltipItem.dataset.label || '';

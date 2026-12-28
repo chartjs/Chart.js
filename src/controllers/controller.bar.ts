@@ -301,7 +301,9 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
   }
-  return (vScale.isHorizontal() ? 1 : -1) * (vScale.min >= actualBase ? 1 : -1);
+  // The direction in which values increase, in pixels: it depends on `reverse`
+  const direction = sign(vScale.getPixelForDecimal(1) - vScale.getPixelForDecimal(0));
+  return direction * (vScale.min >= actualBase ? 1 : -1);
 }
 
 function borderProps(properties: BarProperties) {
@@ -797,8 +799,13 @@ export default class BarController extends DatasetController {
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
+    } else if (options.barThickness === 'flex') {
+      // A non-grouped flex bar takes the whole range up to halfway to its neighbors
+      const range = computeFlexCategoryTraits(index, ruler, options, 1);
+      center = range.start + (range.chunk / 2);
+      size = Math.min(maxBarThickness, range.chunk * range.ratio);
     } else {
-      // For non-grouped bar charts, exact pixel values are used
+      // For other non-grouped bar charts, exact pixel values are used
       center = scale.getPixelForValue(this.getParsed(index)[scale.axis], index);
       size = Math.min(maxBarThickness, ruler.min * ruler.ratio);
     }

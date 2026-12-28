@@ -2083,6 +2083,52 @@ describe('Chart.controllers.bar', function() {
   });
 
   ['x', 'y'].forEach(function(indexAxis) {
+    it('should grow a zero bar towards higher values with minBarLength on a reversed scale with indexAxis ' + indexAxis, function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [0, 10], minBarLength: 10}]
+        },
+        options: {
+          indexAxis,
+          scales: {
+            [valueAxis]: {reverse: true, min: 0, max: 10, grid: {lineWidth: 0}}
+          }
+        }
+      });
+      const scale = chart.scales[valueAxis];
+      const zero = scale.getPixelForValue(0);
+      const direction = Math.sign(scale.getPixelForValue(10) - zero);
+      const bar = chart.getDatasetMeta(0).data[0];
+
+      expect(bar.base).toBeCloseTo(zero);
+      expect(bar[valueAxis]).toBeCloseTo(zero + direction * 10);
+    });
+  });
+
+  it('should keep a lengthened bar inside the chart area on a vertical category value scale', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: ['lo', 'hi'], minBarLength: 10}]
+      },
+      options: {
+        scales: {
+          y: {type: 'category', labels: ['lo', 'mid', 'hi'], grid: {lineWidth: 0}}
+        }
+      }
+    });
+    const zero = chart.scales.y.getPixelForValue(0);
+    const bar = chart.getDatasetMeta(0).data[0];
+
+    expect(bar.base).toBeCloseTo(zero);
+    expect(bar.y).toBeCloseTo(zero + 10);
+  });
+
+  ['x', 'y'].forEach(function(indexAxis) {
     it(`should apply the grid offset consistently to short bars on indexAxis ${indexAxis}`, function() {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
@@ -2510,5 +2556,29 @@ describe('Chart.controllers.bar', function() {
       lines: ['Label 2: 79'],
       after: []
     }]);
+  });
+
+  it('should size non-grouped flex bars from the neighboring points', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 1}, {x: 4, y: 1}], barThickness: 'flex', grouped: false}]},
+      options: {scales: {x: {type: 'linear'}}}
+    });
+    const scale = chart.scales.x;
+    const [a, b, c] = [0, 1, 4].map(value => scale.getPixelForValue(value));
+    // each bar reaches halfway to its neighbors, an end bar as far outwards as inwards
+    const spans = [b - a, (c - a) / 2, c - b];
+    // the middle bar is centered on its range, which is off its value when unevenly spaced
+    const centers = [a, b + (a - 2 * b + c) / 4 * 0.8, c];
+
+    chart.getDatasetMeta(0).data.forEach((bar, i) => {
+      expect(bar.width).toBeCloseTo(spans[i] * 0.8 * 0.9, 6);
+      expect(bar.x).toBeCloseTo(centers[i], 6);
+    });
+
+    chart.data.datasets[0].maxBarThickness = 10;
+    chart.update();
+
+    chart.getDatasetMeta(0).data.forEach(bar => expect(bar.width).toBe(10));
   });
 });
