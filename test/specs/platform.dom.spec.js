@@ -15,6 +15,16 @@ describe('Platform.dom', function() {
       document.getElementById(canvasId).remove();
     });
 
+    it('should not write dimensions when the intrinsic size already fits', function() {
+      const canvas = document.getElementById(canvasId);
+      const platform = new DomPlatform();
+      const context = platform.acquireContext(canvas);
+
+      expect(canvas.hasAttribute('width')).toBe(false);
+      expect(canvas.hasAttribute('height')).toBe(false);
+      platform.releaseContext(context);
+    });
+
     it('should use the DomPlatform by default', function() {
       var chart = acquireChart({type: 'line'});
 
