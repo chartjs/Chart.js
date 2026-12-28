@@ -943,6 +943,59 @@ describe('Core.scale', function() {
       expectInnerAlignment(getInnerLabels({reverse: true}, [1, 2, 3], ['Label1', 'Label2', 'Label3']));
     });
   });
+  describe('space for the tick labels at the ends of a category axis', () => {
+    const labels = ['A long first label', 'b', 'c', 'd'];
+    const lines = [['a', 'label', 'of', 'four lines'], 'b', 'c', 'd'];
+
+    function getScale(axis, scaleOptions, chartLabels) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: chartLabels,
+          datasets: [{data: [1, 2, 3, 4]}]
+        },
+        options: {
+          indexAxis: axis,
+          plugins: {legend: false},
+          scales: {
+            x: {display: axis === 'x'},
+            y: {display: axis === 'y'},
+            [axis]: scaleOptions
+          }
+        }
+      });
+      return chart.scales[axis];
+    }
+
+    it('should fit the labels of a reversed horizontal axis', () => {
+      const scale = getScale('x', {reverse: true, ticks: {maxRotation: 0}}, labels);
+      const {widths} = scale._getLabelSizes();
+
+      expect(scale.getPixelForTick(0) + widths[0] / 2).toBeLessThanOrEqual(scale.chart.width);
+    });
+
+    it('should fit the lines of the top label of a vertical axis', () => {
+      const scale = getScale('y', {}, lines);
+      const {heights} = scale._getLabelSizes();
+
+      expect(scale.getPixelForTick(0) - heights[0] / 2).toBeGreaterThanOrEqual(0);
+    });
+
+    it.each([
+      ['x', labels, 0],
+      ['x', labels, 45],
+      ['y', lines, 0]
+    ])('should mirror the %s axis when it is reversed', (axis, chartLabels, rotation) => {
+      const ticks = {minRotation: rotation, maxRotation: rotation};
+      const {chartArea} = getScale(axis, {reverse: true, ticks}, chartLabels).chart;
+      const mirrored = getScale(axis, {ticks}, chartLabels.slice().reverse()).chart.chartArea;
+
+      expect(chartArea.left).toBeCloseTo(mirrored.left);
+      expect(chartArea.right).toBeCloseTo(mirrored.right);
+      expect(chartArea.top).toBeCloseTo(mirrored.top);
+      expect(chartArea.bottom).toBeCloseTo(mirrored.bottom);
+    });
+  });
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({

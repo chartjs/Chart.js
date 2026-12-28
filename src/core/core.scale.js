@@ -104,6 +104,20 @@ function getTitleHeight(options, fallback) {
   return (lines * font.lineHeight) + padding.height;
 }
 
+/**
+ * Returns the label sizes and pixels of the left and right (or bottom and top) end of the axis.
+ * The ticks are in that order, also when the axis is reversed. Only the category scale keeps
+ * them in the order of its labels, so the first tick can be at either end.
+ */
+function getEndLabels(scale, first, last) {
+  const ends = [
+    {...first, pixel: scale.getPixelForTick(0)},
+    {...last, pixel: scale.getPixelForTick(scale.ticks.length - 1)}
+  ];
+  const difference = ends[1].pixel - ends[0].pixel;
+  return (scale.isHorizontal() ? difference < 0 : difference > 0) ? ends.reverse() : ends;
+}
+
 function createScaleContext(parent, scale) {
   return createContext(parent, {
     scale,
@@ -692,9 +706,11 @@ export default class Scale extends Element {
     const isRotated = this.labelRotation !== 0;
     const labelsBelowTicks = position !== 'top' && this.axis === 'x';
 
+    [first, last] = getEndLabels(this, first, last);
+
     if (this.isHorizontal()) {
-      const offsetLeft = this.getPixelForTick(0) - this.left;
-      const offsetRight = this.right - this.getPixelForTick(this.ticks.length - 1);
+      const offsetLeft = first.pixel - this.left;
+      const offsetRight = this.right - last.pixel;
       let paddingLeft = 0;
       let paddingRight = 0;
 
