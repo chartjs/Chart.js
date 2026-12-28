@@ -346,6 +346,30 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('radar fill to a value beyond the center', function() {
+    it.each([
+      {value: 20, circular: true, reverse: false},
+      {value: 20, circular: false, reverse: false},
+      {value: 120, circular: true, reverse: true},
+      {value: 120, circular: false, reverse: true}
+    ])('should fill to the center with %j', function({value, circular, reverse}) {
+      const drawFill = (fill) => window.acquireChart({
+        type: 'radar',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [{data: [65, 59, 90, 81, 56], fill, backgroundColor: 'red'}]
+        },
+        options: {
+          scales: {
+            r: {min: 50, max: 90, reverse, grid: {circular}}
+          }
+        }
+      }).toBase64Image();
+
+      expect(drawFill({value})).toBe(drawFill('start'));
+    });
+  });
+
   describe('boundary line', function() {
     function boundaryPointCount(xValues, xOptions) {
       const interpolate = vi.spyOn(Chart.elements.LineElement.prototype, 'interpolate');

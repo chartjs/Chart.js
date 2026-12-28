@@ -91,7 +91,9 @@ export function _getTargetValue(
   } else if (fill === 'end') {
     value = scale.options.reverse ? scale.min : scale.max;
   } else if (isObject(fill)) {
-    value = (fill as {value: number}).value;
+    // Not beyond the center: the distance would be negative there
+    const limit = scale.options.reverse ? Math.min : Math.max;
+    value = limit((fill as {value: number}).value, startValue);
   } else {
     value = scale.getBaseValue();
   }
