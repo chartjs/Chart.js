@@ -155,21 +155,22 @@ function addTick(ticks, time, timestamps) {
 /**
  * @param {TimeScale} scale
  * @param {object[]} ticks
- * @param {object} map
  * @param {Unit} majorUnit
  * @return {object[]}
  */
-function setMajorTicks(scale, ticks, map, majorUnit) {
+function setMajorTicks(scale, ticks, majorUnit) {
   const adapter = scale._adapter;
-  const first = +adapter.startOf(ticks[0].value, majorUnit);
-  const last = ticks[ticks.length - 1].value;
-  let major, index;
+  let major = +adapter.startOf(ticks[0].value, majorUnit);
 
-  for (major = first; major <= last; major = +adapter.add(major, 1, majorUnit)) {
-    index = map.get(major);
-    if (index >= 0) {
-      ticks[index].major = true;
+  for (const tick of ticks) {
+    if (major < tick.value) {
+      major = +adapter.add(major, 1, majorUnit);
+      // Jump over empty intervals rather than visiting every unit in a gap.
+      if (major < tick.value) {
+        major = +adapter.startOf(tick.value, majorUnit);
+      }
     }
+    tick.major = major === tick.value;
   }
   return ticks;
 }
@@ -192,14 +193,7 @@ function ticksFromTimestamps(scale, values, majorUnit) {
     return ticks;
   }
 
-  // We set the major ticks separately from the above loop because calling startOf for every tick
-  // is expensive when there is a large number of ticks
-  /** @type {Map<number, number>} */
-  const map = new Map();
-  for (i = 0; i < ilen; ++i) {
-    map.set(values[i], i);
-  }
-  return setMajorTicks(scale, ticks, map, majorUnit);
+  return setMajorTicks(scale, ticks, majorUnit);
 }
 
 /**

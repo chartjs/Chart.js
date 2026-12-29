@@ -415,6 +415,20 @@ describe('Time scale tests', function() {
     expect(scale.ticks.map(t => t.major)).toEqual([false, false, true, false, false]);
   });
 
+  it('should skip empty major intervals between sparse time labels', function() {
+    const labels = [250, 1000, 60500, 61000, 120000];
+    const scale = createScale({labels, datasets: []}, {
+      time: {unit: 'millisecond'},
+      ticks: {source: 'labels', autoSkip: false, major: {enabled: true}}
+    });
+    const add = vi.spyOn(scale._adapter, 'add');
+    const ticks = scale.buildTicks();
+
+    expect(ticks.map(t => t.value)).toEqual(labels);
+    expect(ticks.map(t => t.major)).toEqual([false, true, false, true, true]);
+    expect(add.mock.calls.length).toBeLessThanOrEqual(labels.length);
+  });
+
   it('should get the correct label when time is specified as a string', function() {
     var chart = window.acquireChart({
       type: 'line',
