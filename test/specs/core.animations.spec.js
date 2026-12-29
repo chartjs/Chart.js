@@ -243,6 +243,24 @@ describe('Chart.animations', function() {
     expect(second._start - first._start).toBe(500);
   });
 
+  it('should report progress up to the last delayed dataset animation', function() {
+    const start = Date.now();
+    let progress;
+    vi.spyOn(Date, 'now').mockReturnValue(start);
+    window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a'], datasets: [{data: [1]}, {data: [2], animation: {delay: 500}}]},
+      options: {animation: {duration: 1000, onProgress: event => (progress = event)}}
+    });
+
+    Chart.animator._update(start + 1000);
+    expect(progress.currentStep).toBe(1000);
+    expect(progress.numSteps).toBe(1500);
+
+    Chart.animator._update(start + 1500);
+    expect(progress.currentStep).toBe(progress.numSteps);
+  });
+
   it('should use the current time outside an update even if a dataset hook throws', function() {
     let fail = false;
     const chart = window.acquireChart({
