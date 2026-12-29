@@ -192,7 +192,8 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
     // A full circle starts and ends at the same angle, which _angleBetween would only match at that angle
     const fullCircle = valueOrDefault(circumference, endAngle - startAngle) >= TAU;
 
-    if (fullCircle || _angleBetween(angle, startAngle, endAngle)) {
+    // _angleBetween includes the endpoints, even for an arc with no angular span.
+    if (fullCircle || (startAngle !== endAngle && _angleBetween(angle, startAngle, endAngle))) {
       items.push({element, datasetIndex, index});
     }
   }

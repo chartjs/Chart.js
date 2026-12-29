@@ -652,53 +652,51 @@ describe('Linear Scale', function() {
     expect(labels[labels.length - 1]).toBe('1,010');
   });
 
-  [5, '20%'].forEach(function(grace) {
-    [{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}].forEach(function(bounds) {
-      it('should apply grace ' + grace + ' only to data bounds with ' + JSON.stringify(bounds), function() {
-        var chart = window.acquireChart({
-          type: 'line',
-          data: {
-            datasets: [{data: Array.from({length: 11}, (_, i) => ({x: i, y: 10 + i * 8}))}]
-          },
-          options: {
-            parsing: false,
-            scales: {
-              x: {type: 'linear'},
-              y: {...bounds, grace}
-            }
+  describe.each([5, '20%'])('with grace %s', function(grace) {
+    it.each([{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}])('should apply grace only to data bounds with %j', function(bounds) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: Array.from({length: 11}, (_, i) => ({x: i, y: 10 + i * 8}))}]
+        },
+        options: {
+          parsing: false,
+          scales: {
+            x: {type: 'linear'},
+            y: {...bounds, grace}
           }
-        });
-        var scale = chart.scales.y;
-        var ticks = scale.ticks.map(tick => tick.value);
-
-        if (bounds.min !== undefined) {
-          expect(scale.min).toBe(bounds.min);
-          expect(ticks.every(value => value >= bounds.min)).toBe(true);
-        } else {
-          expect(scale.min).toBeLessThan(10);
-        }
-        if (bounds.max !== undefined) {
-          expect(scale.max).toBe(bounds.max);
-          expect(ticks.every(value => value <= bounds.max)).toBe(true);
-        } else {
-          expect(scale.max).toBeGreaterThan(90);
-        }
-        expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
-
-        if (bounds.min !== undefined && bounds.max !== undefined) {
-          chart.options.scales.y.min = 29.4;
-          chart.options.scales.y.max = 70.6;
-          chart.update();
-          expect(scale.min).toBe(29.4);
-          expect(scale.max).toBe(70.6);
-
-          delete chart.options.scales.y.min;
-          delete chart.options.scales.y.max;
-          chart.update();
-          expect(scale.min).toBeLessThan(10);
-          expect(scale.max).toBeGreaterThan(90);
         }
       });
+      var scale = chart.scales.y;
+      var ticks = scale.ticks.map(tick => tick.value);
+
+      if (bounds.min !== undefined) {
+        expect(scale.min).toBe(bounds.min);
+        expect(ticks.every(value => value >= bounds.min)).toBe(true);
+      } else {
+        expect(scale.min).toBeLessThan(10);
+      }
+      if (bounds.max !== undefined) {
+        expect(scale.max).toBe(bounds.max);
+        expect(ticks.every(value => value <= bounds.max)).toBe(true);
+      } else {
+        expect(scale.max).toBeGreaterThan(90);
+      }
+      expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
+
+      if (bounds.min !== undefined && bounds.max !== undefined) {
+        chart.options.scales.y.min = 29.4;
+        chart.options.scales.y.max = 70.6;
+        chart.update();
+        expect(scale.min).toBe(29.4);
+        expect(scale.max).toBe(70.6);
+
+        delete chart.options.scales.y.min;
+        delete chart.options.scales.y.max;
+        chart.update();
+        expect(scale.min).toBeLessThan(10);
+        expect(scale.max).toBeGreaterThan(90);
+      }
     });
   });
 
@@ -761,27 +759,25 @@ describe('Linear Scale', function() {
     expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
   });
 
-  [[[10, 20, 80], 90], [[10, 20, 90], 100]].forEach(function([data, last]) {
-    it('should end the axis at its last tick with grace and stepSize for data ' + JSON.stringify(data), function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: ['a', 'b', 'c'],
-          datasets: [{data}]
-        },
-        options: {
-          scales: {
-            y: {grace: '10%', ticks: {stepSize: 10}}
-          }
+  it.each([[[10, 20, 80], 90], [[10, 20, 90], 100]])('should end the axis at its last tick with grace and stepSize for data %j', function(data, last) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data}]
+      },
+      options: {
+        scales: {
+          y: {grace: '10%', ticks: {stepSize: 10}}
         }
-      });
-      var scale = chart.scales.y;
-      var expected = Array.from({length: last / 10 + 1}, (_, i) => i * 10);
-
-      expect(scale.ticks.map(tick => tick.value)).toEqual(expected);
-      expect(scale.min).toBe(0);
-      expect(scale.max).toBe(last);
+      }
     });
+    var scale = chart.scales.y;
+    var expected = Array.from({length: last / 10 + 1}, (_, i) => i * 10);
+
+    expect(scale.ticks.map(tick => tick.value)).toEqual(expected);
+    expect(scale.min).toBe(0);
+    expect(scale.max).toBe(last);
   });
 
   it('should count the stepSize limit on min and max when buildTicks runs without a range', function() {
@@ -1445,28 +1441,26 @@ describe('Linear Scale', function() {
     }
   }
 
-  [[0, Number.MAX_VALUE], [-Number.MAX_VALUE, 0]].forEach(function(data) {
-    it('Should generate finite ticks for data ' + JSON.stringify(data) + ' at the end of the number range', function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: ['a', 'b'],
-          datasets: [{data}]
-        }
-      });
-      var scale = chart.scales.y;
-      var values = scale.ticks.map(tick => tick.value);
-
-      expectFiniteIncreasing(values);
-      expect(values[0]).toBe(data[0]);
-      expect(values[values.length - 1]).toBe(data[1]);
-      expect(scale.min).toBe(data[0]);
-      expect(scale.max).toBe(data[1]);
+  it.each([[0, Number.MAX_VALUE], [-Number.MAX_VALUE, 0]])('Should generate finite ticks for data [%s,%s] at the end of the number range', function(min, max) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [min, max]}]
+      }
     });
+    var scale = chart.scales.y;
+    var values = scale.ticks.map(tick => tick.value);
+
+    expectFiniteIncreasing(values);
+    expect(values[0]).toBe(min);
+    expect(values[values.length - 1]).toBe(max);
+    expect(scale.min).toBe(min);
+    expect(scale.max).toBe(max);
   });
 
   const MAX = Number.MAX_VALUE;
-  [
+  it.each([
     // the range is wider than the largest number
     {data: [-MAX, MAX], y: {}, expected: [-MAX, MAX]},
     {data: [1, 2], y: {min: -1e308, max: 1e308, ticks: {count: 5}}, expected: [-1e308, 1e308]},
@@ -1493,21 +1487,19 @@ describe('Linear Scale', function() {
     // or from the decimals of the minimum (0.5 needs a factor of 10)
     {data: [0.5, 1e308], y: {bounds: 'data'}, expected: [0.5, 1e308]},
     {data: [0.001, 1e307], y: {bounds: 'data', ticks: {count: 5}}, expected: [0.001, 1e307]}
-  ].forEach(function({data, y, expected}) {
-    it('Should generate the two bounds as ticks for data ' + JSON.stringify(data) + ' with ' + JSON.stringify(y), function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: ['a', 'b'],
-          datasets: [{data}]
-        },
-        options: {
-          scales: {y}
-        }
-      });
-
-      expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
+  ])('Should generate the two bounds as ticks for data $data with $y', function({data, y, expected}) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data}]
+      },
+      options: {
+        scales: {y}
+      }
     });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
   });
 
   it('Should round to the precision when the decimals of the minimum cannot be counted', function() {
