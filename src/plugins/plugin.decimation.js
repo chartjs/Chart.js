@@ -1,4 +1,4 @@
-import {_limitValue, _lookupByKey, isNullOrUndef} from '../helpers/index.js';
+import {_limitValue, _lookupByKey, isFinite, isNullOrUndef} from '../helpers/index.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
   /**
@@ -34,20 +34,27 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   for (i = 0; i < samples - 2; i++) {
     let avgX = 0;
     let avgY = 0;
+    let avgCount = 0;
     let j;
 
     const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
-    const avgRangeLength = avgRangeEnd - avgRangeStart;
 
     for (j = avgRangeStart; j < avgRangeEnd; j++) {
-      avgX += data[j].x;
-      avgY += data[j].y;
+      const {x, y} = data[j];
+      if (isFinite(y)) {
+        avgX += x;
+        avgY += y;
+        avgCount++;
+      }
     }
 
-    avgX /= avgRangeLength;
-    avgY /= avgRangeLength;
+    if (avgCount > 0) {
+      avgX /= avgCount;
+      avgY /= avgCount;
+    }
 
     const {x: pointAx, y: pointAy} = data[a];
+    const hasPointA = isFinite(pointAy);
 
     // Note that this is changed from the original algorithm which initializes these
     // values to 1. The reason for this change is that if the area is small, nextA
@@ -55,12 +62,23 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     // `undefined`. Since the area is always positive, but could be 0 in the case of a flat trace,
     // initializing with a negative number is the correct solution.
     maxArea = area = -1;
+    maxAreaPoint = data[rangeOffs];
+    nextA = rangeOffs;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
-      area = 0.5 * Math.abs(
-        (pointAx - avgX) * (data[j].y - pointAy) -
-        (pointAx - data[j].x) * (avgY - pointAy)
-      );
+      const {x, y} = data[j];
+      if (!isFinite(y)) {
+        continue;
+      }
+
+      if (hasPointA && avgCount > 0) {
+        area = 0.5 * Math.abs(
+          (pointAx - avgX) * (y - pointAy) -
+          (pointAx - x) * (avgY - pointAy)
+        );
+      } else {
+        area = hasPointA ? Math.abs(y - pointAy) : 0;
+      }
 
       if (area > maxArea) {
         maxArea = area;
@@ -100,12 +118,17 @@ function minMaxDecimation(data, start, count, availableWidth) {
 
     if (truncX === prevX) {
       // Determine `minY` / `maxY` and `avgX` while we stay within same x-position
-      if (y < minY) {
-        minY = y;
-        minIndex = i;
-      } else if (y > maxY) {
-        maxY = y;
-        maxIndex = i;
+      if (isFinite(y)) {
+        if (isNullOrUndef(minIndex)) {
+          minY = maxY = y;
+          minIndex = maxIndex = i;
+        } else if (y < minY) {
+          minY = y;
+          minIndex = i;
+        } else if (y > maxY) {
+          maxY = y;
+          maxIndex = i;
+        }
       }
       // For first point in group, countX is `0`, so average will be `x` / 1.
       // Use point.x here because we're computing the average data `x` value
@@ -128,7 +151,7 @@ function minMaxDecimation(data, start, count, availableWidth) {
             x: avgX,
           });
         }
-        if (intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
+        if (intermediateIndex2 !== intermediateIndex1 && intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
           decimated.push({
             ...data[intermediateIndex2],
             x: avgX
@@ -147,8 +170,13 @@ function minMaxDecimation(data, start, count, availableWidth) {
       decimated.push(point);
       prevX = truncX;
       countX = 0;
-      minY = maxY = y;
-      minIndex = maxIndex = startIndex = i;
+      startIndex = i;
+      if (isFinite(y)) {
+        minY = maxY = y;
+        minIndex = maxIndex = i;
+      } else {
+        minY = maxY = minIndex = maxIndex = undefined;
+      }
     }
   }
 
