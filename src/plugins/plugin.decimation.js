@@ -21,6 +21,9 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   // Divide after multiplying so an integer boundary doesn't round down
   // to the previous point, e.g. 11 * (98 / 11) is just below 98.
   const bucketStart = index => start + 1 + Math.floor(index * (count - 2) / (samples - 2));
+  // We only compare areas within a bucket. Scale the sums by a power of two
+  // to keep them near the average without rounding a fractional mean.
+  const scale = 2 ** -Math.ceil(Math.log2((count - 2) / (samples - 2)));
   let rangeOffs = bucketStart(0);
   let avgRangeStart = bucketStart(1);
   let sampledIndex = 0;
@@ -32,22 +35,18 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   decimated[sampledIndex++] = data[a];
 
   for (i = 0; i < samples - 2; i++) {
-    let avgX = 0;
-    let avgY = 0;
+    let sumX = 0;
+    let sumY = 0;
     let j;
 
     const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
-    const avgRangeLength = avgRangeEnd - avgRangeStart;
-
-    for (j = avgRangeStart; j < avgRangeEnd; j++) {
-      avgX += data[j].x;
-      avgY += data[j].y;
-    }
-
-    avgX /= avgRangeLength;
-    avgY /= avgRangeLength;
-
     const {x: pointAx, y: pointAy} = data[a];
+
+    // Sum relative to A so a large offset (e.g. a timestamp) cancels out.
+    for (j = avgRangeStart; j < avgRangeEnd; j++) {
+      sumX += (data[j].x - pointAx) * scale;
+      sumY += (data[j].y - pointAy) * scale;
+    }
 
     // Note that this is changed from the original algorithm which initializes these
     // values to 1. The reason for this change is that if the area is small, nextA
@@ -57,9 +56,9 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     maxArea = area = -1;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
-      area = 0.5 * Math.abs(
-        (pointAx - avgX) * (data[j].y - pointAy) -
-        (pointAx - data[j].x) * (avgY - pointAy)
+      area = Math.abs(
+        (data[j].x - pointAx) * sumY -
+        (data[j].y - pointAy) * sumX
       );
 
       if (area > maxArea) {
