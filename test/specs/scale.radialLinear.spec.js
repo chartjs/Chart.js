@@ -468,6 +468,18 @@ describe('Test the radial linear scale', function() {
     }
   });
 
+  it('should not cut a side label that fits', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'How satisfied are you with our customer service?', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      }
+    });
+
+    expect(chart.scales.r._pointLabelItems[1].right).toBeLessThanOrEqual(chart.width);
+  });
+
   it('should correctly get the label for a given data index', function() {
     var chart = window.acquireChart({
       type: 'radar',
