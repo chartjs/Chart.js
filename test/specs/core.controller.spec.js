@@ -2138,6 +2138,59 @@ describe('Chart', function() {
     });
   });
 
+  // https://github.com/chartjs/Chart.js/issues/12862
+  describe('stop with a pending resize', function() {
+    function createChart(options = {}) {
+      return acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]},
+        options: {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: {duration: 1000},
+          ...options
+        }
+      });
+    }
+
+    it.each([0, 500])('should apply the resize and stop with a resize duration of %i', function(duration) {
+      const chart = createChart({transitions: {resize: {animation: {duration}}}});
+      chart.resize(200, 100);
+      expect(chart.width).not.toBe(200);
+
+      chart.stop();
+
+      expect(chart.width).toBe(200);
+      expect(chart.height).toBe(100);
+      expect(Chart.animator.running(chart)).toBe(false);
+      chart.resize(500, 300);
+      expect(chart.width).toBe(500);
+    });
+
+    it('should discard a pending resize to the current size', function() {
+      const chart = createChart();
+      chart.resize(chart.width, chart.height);
+      chart.stop();
+      chart.resize(500, 300);
+      expect(chart.width).toBe(500);
+    });
+
+    it('should allow onComplete to destroy the chart', function() {
+      const chart = createChart({animation: {duration: 1000, onComplete: () => chart.destroy()}});
+      chart.resize(200, 100);
+      chart.stop();
+      expect(chart.ctx).toBeNull();
+    });
+
+    it('should skip the pending resize when destroyed', function() {
+      const onResize = vi.fn();
+      const chart = createChart({onResize});
+      chart.resize(200, 100);
+      chart.destroy();
+      expect(onResize).not.toHaveBeenCalled();
+    });
+  });
+
   // https://github.com/chartjs/Chart.js/issues/12256
   describe('initial animation with a fractional container width', function() {
     it('should play the enter animation when the container CSS pixel width is fractional', function() {
