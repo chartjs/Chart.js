@@ -991,6 +991,62 @@ describe('Core.scale', function() {
     });
   });
 
+  describe('space for the last tick label with maxTicksLimit', () => {
+    function getScale(axis, labels, {reverse, ...ticks}) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{data: labels.map((_, i) => i)}]
+        },
+        options: {
+          indexAxis: axis,
+          plugins: {legend: false},
+          scales: {
+            x: {display: axis === 'x'},
+            y: {display: axis === 'y'},
+            [axis]: {reverse, ticks: {maxTicksLimit: 11, ...ticks}}
+          }
+        }
+      });
+      return chart.scales[axis];
+    }
+
+    it.each([
+      ['x', 24, false],
+      ['x', 25, false],
+      ['y', 24, false],
+      ['y', 24, true],
+      ['y', 25, false]
+    ])('should fit the outer labels on the %s axis with %i labels, autoSkip: false and reverse: %s', (axis, count, reverse) => {
+      const outer = axis === 'x' ? 'A long outer label' : ['a', 'label', 'of', 'four lines'];
+      const labels = new Array(count).fill('b');
+      labels[0] = labels[count - 1] = outer;
+
+      const scale = getScale(axis, labels, {reverse, autoSkip: false, maxRotation: 0});
+      const {first} = scale._getLabelSizes();
+      const [halfSize, canvasSize] = axis === 'x'
+        ? [first.width / 2, scale.chart.width]
+        : [first.height / 2, scale.chart.height];
+
+      expect(scale.ticks.length).toBe(count);
+      for (const pixel of [scale.getPixelForTick(0), scale.getPixelForTick(count - 1)]) {
+        expect(pixel - halfSize).toBeGreaterThanOrEqual(0);
+        expect(pixel + halfSize).toBeLessThanOrEqual(canvasSize);
+      }
+    });
+
+    it('should not rotate the labels for a last label that autoSkip drops', () => {
+      const labels = new Array(24).fill('b');
+      labels[23] = 'A very long last label';
+
+      const scale = getScale('x', labels, {autoSkip: true});
+
+      expect(scale.ticks[scale.ticks.length - 1].label).toBe('b');
+      expect(scale.labelRotation).toBe(0);
+    });
+  });
+
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({
