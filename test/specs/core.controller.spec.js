@@ -1590,9 +1590,20 @@ describe('Chart', function() {
         chart.hide(3);
         chart.data.datasets.pop();
         await detach();
+        expect(chart.getDatasetMeta(3).hidden).toBe(null);
         await attach();
         expect(visibility()).toEqual([true, true, false]);
         expect(chart._metasets.length).toBe(3);
+      });
+
+      it('should play the initial animation again', async function() {
+        const {y} = chart.getDatasetMeta(1).data[1];
+        chart.options.animation = {duration: 5000};
+        await detach();
+        await attach();
+        const point = chart.getDatasetMeta(1).data[1];
+        expect(point.getProps(['y'], true).y).toBeCloseTo(y);
+        expect(point.y).toBeGreaterThan(y + 50);
       });
     });
 
