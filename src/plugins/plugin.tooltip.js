@@ -1059,15 +1059,13 @@ export class Tooltip extends Element {
   }
 
   /**
-	 * Update x/y animation targets when _active elements are animating too
+	 * Update x/y target when _active elements are animating too
 	 * @private
 	 */
   _updateAnimationTarget(options) {
     const chart = this.chart;
-    const anims = this.$animations;
-    const animX = anims && anims.x;
-    const animY = anims && anims.y;
-    if (animX || animY) {
+    const anims = this.$animations || {};
+    if (anims.x || anims.y || chart.options.animation) {
       const position = positioners[options.position].call(this, this._active, this._eventPosition);
       if (!position) {
         return;
@@ -1076,7 +1074,9 @@ export class Tooltip extends Element {
       const positionAndSize = Object.assign({}, position, this._size);
       const alignment = determineAlignment(chart, options, positionAndSize);
       const point = getBackgroundPoint(options, positionAndSize, alignment, chart);
-      if (animX._to !== point.x || animY._to !== point.y) {
+      const targetX = anims.x ? anims.x._to : this.x;
+      const targetY = anims.y ? anims.y._to : this.y;
+      if (targetX !== point.x || targetY !== point.y) {
         this.xAlign = alignment.xAlign;
         this.yAlign = alignment.yAlign;
         this.width = size.width;

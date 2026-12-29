@@ -1414,6 +1414,52 @@ describe('Plugin.Tooltip', function() {
     });
   });
 
+  it.each([
+    ['animation: false', {animation: false}],
+    ['animations: false', {animations: false}],
+    ['animations.numbers: false', {animations: {numbers: false}}],
+    ['animations.x disabled', {animations: {x: {duration: 0}}}],
+    ['animations.y disabled', {animations: {y: {duration: 0}}}],
+  ])('should follow its point when %s and the chart animates', async function(_name, tooltipOptions) {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 10]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        plugins: {
+          tooltip: tooltipOptions
+        }
+      }
+    });
+
+    const bar = chart.getDatasetMeta(0).data[0];
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', bar.getCenterPoint());
+    Chart.animator._update(Date.now() + 500);
+    const initialCaretY = chart.tooltip.caretY;
+    const initialTooltipY = chart.tooltip.y;
+    expect(initialCaretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    expect(chart.tooltip.body[0].lines).toEqual(['1']);
+
+    chart.data.datasets[0].data = [10, 1];
+    chart.update();
+    expect(chart.tooltip.body[0].lines).toEqual(['10']);
+
+    const start = Date.now();
+    Chart.animator._update(start + 500);
+    expect(chart.tooltip.caretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    expect(chart.tooltip.caretY).not.toBeCloseToPixel(initialCaretY);
+
+    Chart.animator._update(start + 1500);
+    expect(chart.tooltip.caretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    if (!tooltipOptions.animations || !tooltipOptions.animations.x) {
+      expect(chart.tooltip.y).not.toBeCloseToPixel(initialTooltipY);
+    }
+  });
+
   it('Should avoid tooltip truncation in x axis if there is enough space to show tooltip without truncation', async function() {
     var chart = window.acquireChart({
       type: 'pie',
