@@ -169,6 +169,8 @@ chart.update(); // chart now renders with dataset hidden
 
 Toggles the visibility of an item in all datasets. A dataset needs to explicitly support this feature for it to have an effect. From internal chart types, doughnut / pie, polar area, and bar use this.
 
+If you replace `data.labels` with a new array, hidden items follow their labels on the next `update()`. Labels that disappear lose their hidden state. Repeated labels match in order of occurrence, and multi-line labels match by their lines. With no labels or when editing the labels array in place, visibility stays index-based and follows the usual data array mutations.
+
 ```javascript
 chart.toggleDataVisibility(2); // toggles the item in all datasets, at index 2
 chart.update(); // chart now renders with item hidden
@@ -176,7 +178,7 @@ chart.update(); // chart now renders with item hidden
 
 ## getDataVisibility(index)
 
-Returns the stored visibility state of a data index for all datasets. Set by [toggleDataVisibility](#toggledatavisibility-index). A dataset controller should use this method to determine if an item should not be visible.
+Returns the stored visibility state of a data index for all datasets. Set by [toggleDataVisibility](#toggledatavisibility-index). After replacing labels, call `update()` before reading visibility at the new indices. A dataset controller should use this method to determine if an item should not be visible.
 
 ```javascript
 const visible = chart.getDataVisibility(2);

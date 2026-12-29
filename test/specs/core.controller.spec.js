@@ -2953,6 +2953,108 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(2)).toBe(true);
     });
 
+    it('should not hide the next doughnut slice when a hidden label is removed', function() {
+      const chart = acquireChart({
+        type: 'doughnut',
+        data: {labels: ['a', 'b', 'c'], datasets: [{data: [1, 2, 3]}]}
+      });
+      chart.toggleDataVisibility(0);
+      chart.update();
+
+      chart.data = {labels: ['b', 'c'], datasets: [{data: [2, 3]}]};
+      chart.update();
+
+      expect(chart.getDataVisibility(0)).toBe(true);
+      expect(chart.getDataVisibility(1)).toBe(true);
+      expect(chart.getDatasetMeta(0).data[0].circumference).toBeCloseTo(2 / 5 * 2 * Math.PI);
+    });
+
+    it.each([
+      {before: ['a', 'b', 'c'], after: ['a', 'b', 'c'], hidden: 1},
+      {before: ['a', 'b', 'c'], after: ['b', 'c', 'a'], hidden: 0},
+      {before: ['a', 'a', 'b'], after: ['a', 'b', 'a'], hidden: 2},
+      {before: ['a', 'a', 'b'], after: ['a', 'b', 'c'], hidden: -1},
+      {before: ['a', ['b', 'c'], 'd'], after: [['b', 'c'], 'b,c', 'd'], hidden: 0},
+      {before: ['a', 1, '1'], after: ['1', 'a', 1], hidden: 2}
+    ])('should keep the same occurrence hidden when replacing $before with $after', function({before, after, hidden}) {
+      const chart = acquireChart({
+        type: 'pie',
+        data: {labels: before, datasets: [{data: [1, 2, 3]}]}
+      });
+      chart.toggleDataVisibility(1);
+      chart.update();
+
+      chart.data.labels = after;
+      chart.update();
+
+      expect(after.map((_, i) => chart.getDataVisibility(i))).toEqual(after.map((_, i) => i !== hidden));
+    });
+
+    it('should use the new labels when the last hidden item was shown before the update', function() {
+      const chart = acquireChart({
+        type: 'pie',
+        data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]}
+      });
+      chart.toggleDataVisibility(0);
+      chart.update();
+
+      chart.toggleDataVisibility(0);
+      chart.data.labels = ['b', 'a'];
+      chart.toggleDataVisibility(1);
+      chart.update();
+
+      expect(chart.getDataVisibility(0)).toBe(true);
+      expect(chart.getDataVisibility(1)).toBe(false);
+    });
+
+    it('should use the labels from the last update even if the old array was edited', function() {
+      const labels = [['a', 'b'], 'c', 'd'];
+      const chart = acquireChart({
+        type: 'pie',
+        data: {labels, datasets: [{data: [1, 2, 3]}]}
+      });
+      chart.toggleDataVisibility(0);
+      chart.toggleDataVisibility(2);
+      chart.update();
+
+      labels[0][1] = 'changed';
+      labels.pop();
+      chart.data.labels = ['c', 'd', ['a', 'b']];
+      chart.update();
+
+      expect(chart.getDataVisibility(0)).toBe(true);
+      expect(chart.getDataVisibility(1)).toBe(false);
+      expect(chart.getDataVisibility(2)).toBe(false);
+    });
+
+    it('should not also shift hidden indices for a splice when replacing labels', function() {
+      const chart = acquireChart({
+        type: 'pie',
+        data: {labels: ['a', 'b', 'c', 'd'], datasets: [{data: [1, 2, 3, 4]}]}
+      });
+      chart.toggleDataVisibility(2);
+      chart.update();
+
+      chart.data.datasets[0].data.splice(0, 1);
+      chart.data.labels = ['b', 'c', 'd'];
+      chart.update();
+      chart.update();
+
+      expect(chart.getDataVisibility(0)).toBe(true);
+      expect(chart.getDataVisibility(1)).toBe(false);
+      expect(chart.getDataVisibility(2)).toBe(true);
+    });
+
+    it('should keep visibility by index when replacing data without labels', function() {
+      const chart = acquireChart({type: 'pie', data: {datasets: [{data: [1, 2]}]}});
+      chart.toggleDataVisibility(1);
+      chart.update();
+      chart.data = {datasets: [{data: [3, 4]}]};
+      chart.update();
+
+      expect(chart.getDataVisibility(1)).toBe(false);
+    });
+
     it('should maintain data visibility indices when data changes', function() {
       var chart = acquireChart({
         type: 'pie',

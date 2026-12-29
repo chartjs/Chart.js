@@ -6,7 +6,7 @@ import {_detectPlatform} from '../platform/index.js';
 import PluginService from './core.plugins.js';
 import registry from './core.registry.js';
 import Config, {determineAxis, getIndexAxis} from './core.config.js';
-import {each, callback as callCallback, uid, valueOrDefault, _elementsEqual, isNullOrUndef, setsEqual, defined, isFunction, _isClickEvent, _pointerOwnsActive} from '../helpers/helpers.core.js';
+import {each, callback as callCallback, uid, valueOrDefault, _elementsEqual, isNullOrUndef, setsEqual, defined, isArray, isFunction, _isClickEvent, _pointerOwnsActive} from '../helpers/helpers.core.js';
 import {clearCanvas, clipArea, createContext, unclipArea, _isPointInArea, _isDomSupported, retinaScale, getDatasetClipArea} from '../helpers/index.js';
 // @ts-ignore
 import {version} from '../../package.json';
@@ -88,6 +88,55 @@ function deactivateMoved(chart, active, lastActive) {
       controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
+}
+
+function snapshotLabels(labels) {
+  return {
+    source: labels,
+    values: labels.map(label => isArray(label) ? label.slice() : label)
+  };
+}
+
+function remapHiddenIndices(hidden, before, after) {
+  const occurrences = new Map();
+  const lines = new Map();
+
+  // Use the sequence of lines as a key without flattening it into a string label.
+  function key(label) {
+    if (!isArray(label)) {
+      return label;
+    }
+    let node = lines;
+    for (const line of label) {
+      if (!node.has(line)) {
+        node.set(line, new Map());
+      }
+      node = node.get(line);
+    }
+    return node;
+  }
+
+  // Work backwards so popping matches duplicates in order. Keep the visible
+  // occurrences before a hidden one, but skip labels that were never hidden.
+  for (let i = before.length - 1; i >= 0; --i) {
+    const label = key(before[i]);
+    if (hidden[i] && !occurrences.has(label)) {
+      occurrences.set(label, []);
+    }
+    const items = occurrences.get(label);
+    if (items) {
+      items.push(hidden[i]);
+    }
+  }
+
+  const result = {};
+  for (let i = 0; i < after.length; ++i) {
+    const items = occurrences.get(key(after[i]));
+    if (items && items.pop()) {
+      result[i] = true;
+    }
+  }
+  return result;
 }
 
 function moveNumericKeys(obj, start, move) {
@@ -215,6 +264,8 @@ class Chart {
     this._plugins = new PluginService();
     this.$proxies = {};
     this._hiddenIndices = {};
+    /** @private */
+    this._hiddenLabels = undefined;
     /** @private */
     this._animationDate = undefined;
     this.attached = false;
@@ -694,17 +745,26 @@ class Chart {
    * @private
    */
   _updateHiddenIndices() {
-    const {_hiddenIndices} = this;
-    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
-      this._dataChanges = [];
+    const {_hiddenIndices, _hiddenLabels} = this;
+    if (!_hiddenLabels) {
+      this._dataChanges.length = 0;
       return;
     }
 
-    const changes = this._getUniformDataChanges() || [];
-    for (const {method, start, count} of changes) {
-      const move = method === '_removeElements' ? -count : count;
-      moveNumericKeys(_hiddenIndices, start, move);
+    const labels = this.data.labels || [];
+    if (_hiddenLabels.source !== labels && _hiddenLabels.values.length && labels.length) {
+      // The new labels already account for any array mutations since the last update.
+      this._hiddenIndices = remapHiddenIndices(_hiddenIndices, _hiddenLabels.values, labels);
+      this._dataChanges.length = 0;
+    } else {
+      const changes = this._getUniformDataChanges() || [];
+      for (const {method, start, count} of changes) {
+        const move = method === '_removeElements' ? -count : count;
+        moveNumericKeys(_hiddenIndices, start, move);
+      }
     }
+
+    this._hiddenLabels = Object.keys(this._hiddenIndices).length ? snapshotLabels(labels) : undefined;
   }
 
   /**
@@ -1017,7 +1077,17 @@ class Chart {
   }
 
   toggleDataVisibility(index) {
-    this._hiddenIndices[index] = !this._hiddenIndices[index];
+    const {_hiddenIndices, _hiddenLabels} = this;
+    if (_hiddenIndices[index]) {
+      delete _hiddenIndices[index];
+      return;
+    }
+
+    const labels = this.data.labels || [];
+    if (!_hiddenLabels || (_hiddenLabels.source !== labels && !Object.keys(_hiddenIndices).length)) {
+      this._hiddenLabels = snapshotLabels(labels);
+    }
+    _hiddenIndices[index] = true;
   }
 
   getDataVisibility(index) {
