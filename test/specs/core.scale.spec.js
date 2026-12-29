@@ -765,6 +765,45 @@ describe('Core.scale', function() {
       expect(chart.scales.y.min).toEqual(-10);
       expect(chart.scales.y.max).toEqual(10);
     });
+
+    describe('when the value axis is limited', function() {
+      function getIndexRange(type, indexAxis, indexOptions) {
+        const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+        const chart = window.acquireChart({
+          type,
+          data: {
+            datasets: [{
+              data: [[0, 9], [10, 1], [20, 2], [30, 9]].map(([index, value]) => ({[indexAxis]: index, [valueAxis]: value}))
+            }]
+          },
+          options: {
+            indexAxis,
+            scales: {
+              [indexAxis]: {type: 'linear', ...indexOptions},
+              [valueAxis]: {type: 'linear', min: 0, max: 5}
+            }
+          }
+        });
+        return chart.scales[indexAxis].getMinMax(true);
+      }
+
+      it.each([
+        ['line', 'x'],
+        ['line', 'y'],
+        ['bar', 'x'],
+        ['bar', 'y']
+      ])('should include all points of a %s chart in the range of its index axis %s', function(type, indexAxis) {
+        expect(getIndexRange(type, indexAxis)).toEqual({min: 0, max: 30});
+      });
+
+      it.each(['scatter', 'bubble'])('should limit the x axis of a %s chart to visible data', function(type) {
+        expect(getIndexRange(type, 'x')).toEqual({min: 10, max: 20});
+      });
+
+      it('should not extend an index axis beyond its own limits', function() {
+        expect(getIndexRange('line', 'x', {min: 5, max: 25})).toEqual({min: 5, max: 25});
+      });
+    });
   });
 
   describe('overrides', () => {

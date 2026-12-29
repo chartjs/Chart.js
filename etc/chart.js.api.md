@@ -1817,6 +1817,8 @@ class DatasetController_2 {
     initialize(): void;
     protected _isDataVisible(index: number): boolean;
     // (undocumented)
+    _keepIndexRange: boolean;
+    // (undocumented)
     linkScales(): void;
     // (undocumented)
     _newElements: any[];

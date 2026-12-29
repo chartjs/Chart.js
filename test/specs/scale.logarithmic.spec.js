@@ -463,6 +463,15 @@ describe('Logarithmic Scale tests', function() {
       expect(getMin([5, 0, 20, 100], {x: {min: 1}})).toBe(10);
     });
 
+    it('should count a zero on the index axis beyond the bounds of the value axis', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [{x: 0, y: 9}, {x: 20, y: 1}, {x: 100, y: 2}]}]},
+        options: {scales: {x: {type: 'logarithmic'}, y: {type: 'linear', max: 5}}}
+      });
+      expect(chart.scales.x.min).toBe(10);
+    });
+
     it('should lower the min for min: 0', function() {
       expect(getMin([10, 20, 100], {y: {min: 0}})).toBe(1);
     });

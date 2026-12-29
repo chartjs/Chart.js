@@ -495,6 +495,8 @@ export default class BarController extends DatasetController {
 
   override initialize(): void {
     this.enableOptionSharing = true;
+    // A bar keeps its place on the index axis when its value is beyond the value axis
+    this._keepIndexRange = true;
 
     super.initialize();
 
