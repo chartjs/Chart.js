@@ -1164,6 +1164,38 @@ describe('Time scale tests', function() {
     expect(Math.abs(end - last)).toBeCloseToPixel(Math.abs(last - previous) / 2);
   });
 
+  it.each([false, true])('should use the kept ticks for time series offsets only (reverse: %s)', function(reverse) {
+    const labels = [2, 3, 4, 5, 8, 9, 10].map(day => Date.UTC(2026, 5, day));
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels, datasets: [{data: [1, 2, 3, 4, 5, 6, 7]}]},
+      options: {
+        scales: {
+          x: {
+            type: 'timeseries',
+            reverse,
+            offset: true,
+            time: {unit: 'day'},
+            ticks: {source: 'data', maxTicksLimit: 4}
+          }
+        }
+      }
+    });
+    const scale = chart.scales.x;
+    // By default, the margin is half of one of the seven bars' slots.
+    expect(scale.getPixelForValue(labels[0])).toBeCloseToPixel(scale.getPixelForDecimal(0.5 / labels.length));
+
+    chart.options.scales.x.offsetAfterAutoskip = true;
+    chart.update();
+
+    // Four ticks, two data intervals apart, leave one interval at each end.
+    const kept = labels.filter((_, i) => i % 2 === 0);
+    expect(scale.ticks.map(tick => tick.value)).toEqual(reverse ? kept.reverse() : kept);
+    labels.forEach((label, i) => {
+      expect(scale.getPixelForValue(label)).toBeCloseToPixel(scale.getPixelForDecimal((i + 1) / 8));
+    });
+  });
+
   describe.each(['auto', 'data', 'labels'])('when ticks.source is "%s"', function(source) {
     describe.each(['timeseries', 'time'])('and scale type is "%s"', function(type) {
       let chart;
