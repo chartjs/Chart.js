@@ -670,6 +670,32 @@ describe('Linear Scale', function() {
     expect(scale.ticks.every(t => t.value >= scale.min && t.value <= scale.max)).toBe(true);
   });
 
+  it.each([
+    {grace: 0, min: 0, max: 20},
+    {grace: 0, min: 4, max: 8},
+    {grace: '10%', min: 0, max: 20}
+  ])('should keep bounds set in beforeBuildTicks with data bounds and %j', function({grace, min, max}) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [2, 6, 10]}]},
+      options: {
+        scales: {
+          y: {
+            bounds: 'data',
+            grace,
+            beforeBuildTicks(axis) {
+              axis.min = min;
+              axis.max = max;
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.min).toBe(min);
+    expect(chart.scales.y.max).toBe(max);
+  });
+
   describe.each([5, '20%'])('with grace %s', function(grace) {
     it.each([{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}])('should apply grace only to data bounds with %j', function(bounds) {
       var chart = window.acquireChart({
