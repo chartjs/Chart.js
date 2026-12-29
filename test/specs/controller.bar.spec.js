@@ -2017,6 +2017,39 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  it.each(['x', 'y'])('should keep a single bar one category wide when the %s axis skips labels', function(indexAxis) {
+    const labels = Array.from({length: 30}, (_, i) => 'Day ' + (i + 1));
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{data: [5]}]
+      },
+      options: {
+        indexAxis,
+        plugins: {legend: false, title: false}
+      }
+    }, {
+      canvas: indexAxis === 'x' ? {width: 200, height: 200} : {width: 200, height: 150}
+    });
+
+    const scale = chart.scales[indexAxis];
+    expect(scale.ticks.length).toBeLessThan(labels.length);
+
+    const options = Chart.defaults.datasets.bar;
+    const category = Math.abs(scale.getPixelForValue(1) - scale.getPixelForValue(0));
+    const bar = chart.getDatasetMeta(0).data[0];
+    const size = indexAxis === 'x' ? bar.width : bar.height;
+    expect(size).toBeCloseToPixel(category * options.categoryPercentage * options.barPercentage);
+
+    const area = chart.chartArea;
+    if (indexAxis === 'x') {
+      expect(bar.x - bar.width / 2).toBeGreaterThanOrEqual(area.left);
+    } else {
+      expect(bar.y - bar.height / 2).toBeGreaterThanOrEqual(area.top);
+    }
+  });
+
   it('minBarLength settings should be used on Y axis on bar chart', function() {
     var minBarLength = 4;
     var chart = window.acquireChart({

@@ -174,6 +174,14 @@ function computeMinSampleSize(meta: BarMeta): number {
     updateMinAndPrev();
   }
 
+  // Auto-skip can drop category ticks, but a category stays one label wide. Without this,
+  // a lone bar would be sized by the gap between the ticks that are left.
+  if (scale.type === 'category' && scale.max > scale.min) {
+    prev = scale.getPixelForValue(scale.min);
+    curr = scale.getPixelForValue(scale.min + 1);
+    updateMinAndPrev();
+  }
+
   return min;
 }
 
