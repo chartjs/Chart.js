@@ -47,6 +47,17 @@ describe('Curve helper tests', function() {
     });
   });
 
+  it('should cap both control points of the closing segment of a loop', function() {
+    const points = [{x: 50, y: 0}, {x: 90, y: 80}, {x: 5, y: 70}];
+    const area = {left: 0, top: 0, right: 100, bottom: 100};
+    const options = {tension: 0.4, capBezierPoints: true};
+
+    helpers._updateBezierControlPoints(points, options, area, true, 'x');
+
+    expect(points[2].cp2x).toBe(area.left);
+    expect(points[0].cp1y).toBe(area.top);
+  });
+
   it('should spline curves with monotone cubic interpolation', function() {
     var dataPoints = [
       {x: 0, y: 0, skip: false},
