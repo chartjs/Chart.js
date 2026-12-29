@@ -80,6 +80,24 @@ describe('Plugin.Tooltip', function() {
   });
 
   describe('index mode', function() {
+    it('should omit a hidden bar when hovering a visible bar at the same index', async function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['Jan', 'Feb'],
+          datasets: [{data: [18, 42]}, {data: [26, 30]}]
+        },
+        options: {interaction: {mode: 'index', intersect: true}}
+      });
+
+      chart.hide(0, 1);
+      const bar = chart.getDatasetMeta(1).data[1];
+      await triggerMouseEvent(chart, 'mousemove', bar.getCenterPoint());
+
+      expect(chart.tooltip.getActiveElements().map(item => item.datasetIndex)).toEqual([1]);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual([30]);
+    });
+
     it('Should only use x distance when intersect is false', async function() {
       var chart = window.acquireChart({
         type: 'line',
