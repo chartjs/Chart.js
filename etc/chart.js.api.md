@@ -72,6 +72,8 @@ class Animation_4 {
     // @internal (undocumented)
     _notify(resolved: boolean): void;
     // @internal (undocumented)
+    _pendingFrom?: unknown;
+    // @internal (undocumented)
     _promises: {
         res: () => void;
         rej: () => void;
