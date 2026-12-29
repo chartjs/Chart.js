@@ -52,10 +52,8 @@ describe('Chart.helpers.easingEffects', function() {
       return values;
     }
 
-    Object.keys(helpers.easingEffects).forEach(function(method) {
-      it ('"' + method + '" should return expected values', function() {
-        expect(generate(method)).toEqual(expected[method]);
-      });
+    it.each(Object.keys(helpers.easingEffects))('"%s" should return expected values', function(method) {
+      expect(generate(method)).toEqual(expected[method]);
     });
   });
 });

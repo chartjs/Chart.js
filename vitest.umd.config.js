@@ -24,6 +24,7 @@ export default defineConfig({
   test: {
     browser: {
       enabled: true,
+      headless: true,
       instances: [{browser: 'chromium'}, {browser: 'firefox'}],
       provider: browserProvider,
       viewport

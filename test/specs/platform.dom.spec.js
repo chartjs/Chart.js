@@ -15,6 +15,16 @@ describe('Platform.dom', function() {
       document.getElementById(canvasId).remove();
     });
 
+    it('should not write dimensions when the intrinsic size already fits', function() {
+      const canvas = document.getElementById(canvasId);
+      const platform = new DomPlatform();
+      const context = platform.acquireContext(canvas);
+
+      expect(canvas.hasAttribute('width')).toBe(false);
+      expect(canvas.hasAttribute('height')).toBe(false);
+      platform.releaseContext(context);
+    });
+
     it('should use the DomPlatform by default', function() {
       var chart = acquireChart({type: 'line'});
 
@@ -328,6 +338,23 @@ describe('Platform.dom', function() {
       wrapper.parentNode.removeChild(wrapper);
     });
 
+    it.each(['', 'content-box', 'border-box'])('should restore the initial box-sizing "%s" and the size of the canvas', function(boxSizing) {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'width: 300px; height: 150px; padding: 20px';
+      canvas.style.boxSizing = boxSizing;
+      document.body.appendChild(canvas);
+      const {width, height} = canvas.getBoundingClientRect();
+
+      const chart = new Chart(canvas, {type: 'line', options: {responsive: false}});
+      chart.destroy();
+
+      const rect = canvas.getBoundingClientRect();
+      expect(canvas.style.boxSizing).toBe(boxSizing);
+      expect([rect.width, rect.height]).toEqual([width, height]);
+
+      canvas.remove();
+    });
+
     it('should restore canvas initial values', async function() {
       var wrapper = document.createElement('div');
       var canvas = document.createElement('canvas');
@@ -368,6 +395,62 @@ describe('Platform.dom', function() {
   });
 
   describe('event handling', function() {
+    it.each([
+      {types: ['mouseout', 'mousemove', 'mouseout'], active: 0},
+      {types: ['mousemove', 'mouseout', 'mousemove'], active: 1}
+    ])('should keep the last event of each type in order for $types within one frame', async function({types, active}) {
+      const seen = [];
+      const chart = acquireChart({
+        type: 'doughnut',
+        data: {datasets: [{data: [1, 1]}]},
+        plugins: [{
+          id: 'events',
+          afterEvent(_chart, {event}) {
+            seen.push(event.native);
+          }
+        }]
+      });
+      const {left, top} = chart.canvas.getBoundingClientRect();
+      const {x, y} = chart.getDatasetMeta(0).data[0].getCenterPoint();
+
+      const events = types.map((type) => {
+        const clientX = type === 'mousemove' ? left + x : left - 1;
+        return new MouseEvent(type, {clientX, clientY: top + y});
+      });
+
+      events.forEach(event => chart.canvas.dispatchEvent(event));
+      await new Promise(requestAnimationFrame);
+
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toBe(events[1]);
+      expect(seen[1]).toBe(events[2]);
+      expect(chart.getActiveElements()).toHaveLength(active);
+      expect(chart.tooltip.getActiveElements()).toHaveLength(active);
+    });
+
+    it('should keep the event order of each canvas apart', async function() {
+      const seen = [];
+      const [first, second] = ['first', 'second'].map((name) => acquireChart({
+        type: 'doughnut',
+        data: {datasets: [{data: [1, 1]}]},
+        plugins: [{
+          id: 'events',
+          afterEvent(_chart, {event}) {
+            seen.push(name + ' ' + event.native.type);
+          }
+        }]
+      }));
+      const send = (chart, type) => chart.canvas.dispatchEvent(new MouseEvent(type));
+
+      send(first, 'mouseout');
+      send(first, 'mousemove');
+      send(second, 'mouseout');
+      send(first, 'mouseout');
+      await new Promise(requestAnimationFrame);
+
+      expect(seen.filter(s => s.startsWith('first'))).toEqual(['first mousemove', 'first mouseout']);
+    });
+
     // https://github.com/chartjs/Chart.js/issues/12126
     describe('after a touch drag', function() {
       function bars(options, plugins) {
@@ -396,19 +479,17 @@ describe('Platform.dom', function() {
         await new Promise(requestAnimationFrame);
       }
 
-      for (const type of ['touchstart', 'click']) {
-        it('ends hover and tooltip on a ' + type + ' outside the canvas without a mouseout', async function() {
-          const chart = await drag();
-          await pressOutside(type);
-          expect(chart.tooltip.getActiveElements()).toEqual([]);
-          expect(chart.tooltip.opacity).toBe(0);
-          expect(chart.getActiveElements()).toEqual([]);
+      it.each(['touchstart', 'click'])('ends hover and tooltip on a %s outside the canvas without a mouseout', async function(type) {
+        const chart = await drag();
+        await pressOutside(type);
+        expect(chart.tooltip.getActiveElements()).toEqual([]);
+        expect(chart.tooltip.opacity).toBe(0);
+        expect(chart.getActiveElements()).toEqual([]);
 
-          chart.update();
-          expect(chart.tooltip.getActiveElements()).toEqual([]);
-          expect(chart.getActiveElements()).toEqual([]);
-        });
-      }
+        chart.update();
+        expect(chart.tooltip.getActiveElements()).toEqual([]);
+        expect(chart.getActiveElements()).toEqual([]);
+      });
 
       it('keeps a tooltip set by code while ending the hover from the drag', async function() {
         const chart = await drag({plugins: {tooltip: {position: 'nearest'}}});
@@ -452,15 +533,13 @@ describe('Platform.dom', function() {
         expect(second.tooltip.getActiveElements().map(item => item.index)).toEqual([1]);
       });
 
-      for (const type of ['mousemove', 'pointermove']) {
-        it('keeps a later ' + type + ' hover when a button is activated with the keyboard', async function() {
-          const chart = await drag({events: [type, 'mouseout', 'touchstart', 'touchmove', 'click']});
-          await triggerMouseEvent(chart, type, chart.getDatasetMeta(0).data[0]);
-          await pressOutside('click');
-          expect(chart.getActiveElements().map(item => item.index)).toEqual([0]);
-          expect(chart.tooltip.getActiveElements().map(item => item.index)).toEqual([0]);
-        });
-      }
+      it.each(['mousemove', 'pointermove'])('keeps a later %s hover when a button is activated with the keyboard', async function(type) {
+        const chart = await drag({events: [type, 'mouseout', 'touchstart', 'touchmove', 'click']});
+        await triggerMouseEvent(chart, type, chart.getDatasetMeta(0).data[0]);
+        await pressOutside('click');
+        expect(chart.getActiveElements().map(item => item.index)).toEqual([0]);
+        expect(chart.tooltip.getActiveElements().map(item => item.index)).toEqual([0]);
+      });
 
       it('does not end mouse hover when beforeEvent cancelled the drag', async function() {
         const chart = bars({}, [{id: 'reject', beforeEvent(_chart, {event}) {
@@ -493,25 +572,23 @@ describe('Platform.dom', function() {
         expect(chart.tooltip.getActiveElements()).toEqual([]);
       });
 
-      for (const type of ['mouseout', 'pointerout', 'pointerleave']) {
-        it('only notifies plugins once if a native ' + type + ' arrives in the same frame', async function() {
-          const events = ['touchstart', 'touchmove', 'mouseout'];
-          if (type !== 'mouseout') {
-            events.push(type);
+      it.each(['mouseout', 'pointerout', 'pointerleave'])('only notifies plugins once if a native %s arrives in the same frame', async function(type) {
+        const events = ['touchstart', 'touchmove', 'mouseout'];
+        if (type !== 'mouseout') {
+          events.push(type);
+        }
+        const leaves = [];
+        const chart = await drag({events}, [{id: 'record', beforeEvent(_chart, {event}) {
+          if (event.type === 'mouseout') {
+            leaves.push(event.native.type);
           }
-          const leaves = [];
-          const chart = await drag({events}, [{id: 'record', beforeEvent(_chart, {event}) {
-            if (event.type === 'mouseout') {
-              leaves.push(event.native.type);
-            }
-          }}]);
-          const press = pressOutside();
-          chart.canvas.dispatchEvent(new MouseEvent(type));
-          await press;
-          await new Promise(requestAnimationFrame);
-          expect(leaves).toEqual([type]);
-        });
-      }
+        }}]);
+        const press = pressOutside();
+        chart.canvas.dispatchEvent(new MouseEvent(type));
+        await press;
+        await new Promise(requestAnimationFrame);
+        expect(leaves).toEqual([type]);
+      });
 
       it('routes a leave to the mouseout listener when the platform listeners differ', async function() {
         const chart = await drag();
@@ -527,16 +604,14 @@ describe('Platform.dom', function() {
         expect(leave.mock.calls[0][0].type).toBe('mouseout');
       });
 
-      for (const type of ['touchmove', 'mouseout']) {
-        it('cancels a pending leave when the ' + type + ' listener is removed', async function() {
-          const chart = await drag();
-          const handler = vi.spyOn(chart, '_eventHandler');
-          const press = pressOutside();
-          chart.platform.removeEventListener(chart, type, chart._listeners[type]);
-          await press;
-          expect(handler).not.toHaveBeenCalled();
-        });
-      }
+      it.each(['touchmove', 'mouseout'])('cancels a pending leave when the %s listener is removed', async function(type) {
+        const chart = await drag();
+        const handler = vi.spyOn(chart, '_eventHandler');
+        const press = pressOutside();
+        chart.platform.removeEventListener(chart, type, chart._listeners[type]);
+        await press;
+        expect(handler).not.toHaveBeenCalled();
+      });
 
       it('handles a touch on the same canvas just once inside a closed shadow root', async function() {
         const chart = await drag();

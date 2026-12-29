@@ -84,7 +84,7 @@ Namespace: `options.plugins.legend.labels`
 | `filter` | `function` | `null` | Filters legend items out of the legend. Receives 2 parameters, a [Legend Item](#legend-item-interface) and the chart data.
 | `sort` | `function` | `null` | Sorts legend items. Type is : `sort(a: LegendItem, b: LegendItem, data: ChartData): number;`. Receives 3 parameters, two [Legend Items](#legend-item-interface) and the chart data. The return value of the function is a number that indicates the order of the two legend item parameters. The ordering matches the [return value](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort#description) of `Array.prototype.sort()`
 | [`pointStyle`](elements.md#point-styles) | [`pointStyle`](elements.md#types) | `'circle'` | If specified, this style of point is used for the legend. Only used if `usePointStyle` is true.
-| `textAlign` | `string` | `'center'` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
+| `textAlign` | `string` | `undefined` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
 | `usePointStyle` | `boolean` | `false` | Label style will match corresponding point style (size is based on pointStyleWidth or the minimum value between boxWidth and font.size).
 | `pointStyleWidth` | `number` | `null` | If `usePointStyle` is true, the width of the point style used for the legend.
 | `useBorderRadius` | `boolean` | `false` | Label borderRadius will match corresponding borderRadius.
@@ -100,7 +100,7 @@ Namespace: `options.plugins.legend.title`
 | `display` | `boolean` | `false` | Is the legend title displayed.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | [`Padding`](../general/padding.md) | `0` | Padding around the title.
-| `text` | `string` | | The string title.
+| `text` | `string` \| `string[]` | | The legend title. An array renders one line per element.
 
 ## Legend Item Interface
 
@@ -219,13 +219,10 @@ const newLegendClickHandler = function (e, legendItem, legend) {
         // Do the original logic
         defaultLegendClickHandler(e, legendItem, legend);
     } else {
-        let ci = legend.chart;
-        [
-            ci.getDatasetMeta(0),
-            ci.getDatasetMeta(1)
-        ].forEach(function(meta) {
-            meta.hidden = meta.hidden === null ? !ci.data.datasets[index].hidden : null;
-        });
+        const ci = legend.chart;
+        const visible = !ci.isDatasetVisible(index);
+        ci.setDatasetVisibility(0, visible);
+        ci.setDatasetVisibility(1, visible);
         ci.update();
     }
 };
@@ -243,7 +240,7 @@ const chart = new Chart(ctx, {
 });
 ```
 
-Now when you click the legend in this chart, the visibility of the first two datasets will be linked together.
+Clicking either of the first two legend items toggles that dataset and sets the other one to the same visibility, even if one starts hidden. The other legend items still toggle independently.
 
 In a doughnut, pie or polar area chart, a custom handler works on data items. This one keeps at least one slice of a pie chart visible, and otherwise does what the built-in handler does. `Chart.overrides.pie` holds the handler once the pie controller is registered.
 

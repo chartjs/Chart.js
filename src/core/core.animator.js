@@ -41,7 +41,7 @@ export class Animator {
     }
     this._running = true;
 
-    this._request = requestAnimFrame.call(window, () => {
+    this._request = requestAnimFrame(() => {
       this._update();
       this._request = null;
 
@@ -78,6 +78,7 @@ export class Animator {
           item.tick(date);
           draw = true;
         } else {
+          draw = draw || item._cancelled;
           // Remove the item by replacing it with last item and removing the last
           // A lot faster than splice.
           items[i] = items[items.length - 1];
@@ -166,7 +167,8 @@ export class Animator {
       return;
     }
     anims.running = true;
-    anims.start = Date.now();
+    // Dataset animations can already be underway when the chart starts rendering.
+    anims.start = anims.items.reduce((acc, cur) => cur._active ? Math.min(acc, cur._start) : acc, Date.now());
     anims.duration = anims.items.reduce((acc, cur) => Math.max(acc, cur._duration), 0);
     this._refresh();
   }

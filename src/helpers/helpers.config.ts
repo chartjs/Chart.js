@@ -193,6 +193,10 @@ export function _attachContext<
      * A trap for setting property values.
      */
     set(target, prop, value) {
+      const scopes = value && value._proxy && value._proxy._scopes;
+      if (scopes && isFunction(proxy._getTarget) && proxy._getTarget()[prop as string] === scopes[0]) {
+        return true;
+      }
       proxy[prop] = value; // set to proxy
       delete target[prop]; // remove from cache
       return true;
@@ -262,7 +266,7 @@ function _resolveScriptable(
 ) {
   const {_proxy, _context, _subProxy, _stack} = target;
   if (_stack.has(prop)) {
-    throw new Error('Recursion detected: ' + Array.from(_stack).join('->') + '->' + prop);
+    throw new Error('Recursion detected: ' + [..._stack].join('->') + '->' + prop);
   }
   _stack.add(prop);
   let value = getValue(_context, _subProxy || receiver);
@@ -361,9 +365,12 @@ function createSubResolver(
       return false;
     }
   }
-  return _createResolver(Array.from(set), [''], rootScopes, fallback,
+  return _createResolver([...set], [''], rootScopes, fallback,
     () => subGetTarget(resolver, prop as string, value));
 }
+
+// Bound fallback traversal without assuming that a callback always returns the same key.
+const MAX_FALLBACK_STEPS = 100;
 
 function addScopesFromKey(
   set: Set<AnyObject>,
@@ -372,7 +379,10 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
-  while (key) {
+  for (let step = 0; key; step++) {
+    if (step === MAX_FALLBACK_STEPS) {
+      throw new Error('Circular _fallback detected: ' + String(key));
+    }
     key = addScopes(set, allScopes, key, fallback, item);
   }
   return key;
@@ -439,7 +449,7 @@ function resolveKeysFromAllScopes(scopes: AnyObject[]) {
       set.add(key);
     }
   }
-  return Array.from(set);
+  return [...set];
 }
 
 export function _parseObjectDataRadialScale(

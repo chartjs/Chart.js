@@ -29,7 +29,7 @@ export function _getParentNode(domNode: HTMLCanvasElement): HTMLCanvasElement {
 function parseMaxStyle(styleValue: string | number, node: HTMLElement, parentProperty: string) {
   let valueInPixels: number;
   if (typeof styleValue === 'string') {
-    valueInPixels = parseInt(styleValue, 10);
+    valueInPixels = parseFloat(styleValue);
 
     if (styleValue.indexOf('%') !== -1) {
       // percentage * size in dimension

@@ -280,110 +280,108 @@ describe('Chart.DatasetController', function() {
       {x: 'Four', name: 'Four', y: 4, value: 4},
       {x: 'Five', name: 'Five', y: 5, value: 5}
     ];
-    [
+    describe.each([
       true,
       false,
       {
         xAxisKey: 'name',
         yAxisKey: 'value'
       }
-    ].forEach(function(parsing) {
-      describe('when parsing is ' + JSON.stringify(parsing), function() {
-        it('should remove old labels when data is updated', function() {
-          const chart = acquireChart({
-            type: 'line',
-            data: {
-              datasets: [{
-                data: data1
-              }]
-            },
-            options: {
-              parsing
-            }
-          });
-
-          chart.data.datasets[0].data = data2;
-          chart.update();
-
-          const meta = chart.getDatasetMeta(0);
-          const labels = meta.iScale.getLabels();
-          expect(labels).toEqual(data2.map(n => n.x));
+    ])('when parsing is %j', function(parsing) {
+      it('should remove old labels when data is updated', function() {
+        const chart = acquireChart({
+          type: 'line',
+          data: {
+            datasets: [{
+              data: data1
+            }]
+          },
+          options: {
+            parsing
+          }
         });
 
-        it('should not remove any user added labels', function() {
-          const chart = acquireChart({
-            type: 'line',
-            data: {
-              datasets: [{
-                data: data1
-              }]
-            },
-            options: {
-              parsing
-            }
-          });
+        chart.data.datasets[0].data = data2;
+        chart.update();
 
-          chart.data.labels.push('user-added');
-          chart.data.datasets[0].data = [];
-          chart.update();
-
-          const meta = chart.getDatasetMeta(0);
-          const labels = meta.iScale.getLabels();
-          expect(labels).toEqual(['user-added']);
-        });
-
-        it('should not remove any user defined labels', function() {
-          const chart = acquireChart({
-            type: 'line',
-            data: {
-              datasets: [{
-                data: data1
-              }],
-              labels: ['user1', 'user2']
-            },
-            options: {
-              parsing
-            }
-          });
-
-          const meta = chart.getDatasetMeta(0);
-
-          expect(meta.iScale.getLabels()).toEqual(['user1', 'user2'].concat(data1.map(n => n.x)));
-
-          chart.data.datasets[0].data = data2;
-          chart.update();
-
-          expect(meta.iScale.getLabels()).toEqual(['user1', 'user2'].concat(data2.map(n => n.x)));
-        });
-
-        it('should keep up with multiple datasets', function() {
-          const chart = acquireChart({
-            type: 'line',
-            data: {
-              datasets: [{
-                data: data1
-              }, {
-                data: data2
-              }],
-              labels: ['One', 'Three']
-            },
-            options: {
-              parsing
-            }
-          });
-
-          const scale = chart.scales.x;
-
-          expect(scale.getLabels()).toEqual(['One', 'Three', 'Two', 'Four', 'Five']);
-
-          chart.data.datasets[0].data = data2;
-          chart.data.datasets[1].data = data1;
-          chart.update();
-
-          expect(scale.getLabels()).toEqual(['One', 'Three', 'Four', 'Five', 'Two']);
-        });
-
+        const meta = chart.getDatasetMeta(0);
+        const labels = meta.iScale.getLabels();
+        expect(labels).toEqual(data2.map(n => n.x));
       });
+
+      it('should not remove any user added labels', function() {
+        const chart = acquireChart({
+          type: 'line',
+          data: {
+            datasets: [{
+              data: data1
+            }]
+          },
+          options: {
+            parsing
+          }
+        });
+
+        chart.data.labels.push('user-added');
+        chart.data.datasets[0].data = [];
+        chart.update();
+
+        const meta = chart.getDatasetMeta(0);
+        const labels = meta.iScale.getLabels();
+        expect(labels).toEqual(['user-added']);
+      });
+
+      it('should not remove any user defined labels', function() {
+        const chart = acquireChart({
+          type: 'line',
+          data: {
+            datasets: [{
+              data: data1
+            }],
+            labels: ['user1', 'user2']
+          },
+          options: {
+            parsing
+          }
+        });
+
+        const meta = chart.getDatasetMeta(0);
+
+        expect(meta.iScale.getLabels()).toEqual(['user1', 'user2'].concat(data1.map(n => n.x)));
+
+        chart.data.datasets[0].data = data2;
+        chart.update();
+
+        expect(meta.iScale.getLabels()).toEqual(['user1', 'user2'].concat(data2.map(n => n.x)));
+      });
+
+      it('should keep up with multiple datasets', function() {
+        const chart = acquireChart({
+          type: 'line',
+          data: {
+            datasets: [{
+              data: data1
+            }, {
+              data: data2
+            }],
+            labels: ['One', 'Three']
+          },
+          options: {
+            parsing
+          }
+        });
+
+        const scale = chart.scales.x;
+
+        expect(scale.getLabels()).toEqual(['One', 'Three', 'Two', 'Four', 'Five']);
+
+        chart.data.datasets[0].data = data2;
+        chart.data.datasets[1].data = data1;
+        chart.update();
+
+        expect(scale.getLabels()).toEqual(['One', 'Three', 'Four', 'Five', 'Two']);
+      });
+
     });
   });
 
@@ -558,48 +556,46 @@ describe('Chart.DatasetController', function() {
   });
 
   describe('when data is changed in place before an update', function() {
-    [true, false].forEach(function(parsing) {
-      describe('and parsing is ' + parsing, function() {
-        function createChart() {
-          return acquireChart({
-            type: 'line',
-            data: {
-              labels: ['a', 'b', 'c'],
-              datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}]}]
-            },
-            options: {parsing}
-          });
-        }
-
-        it('should keep the old elements on a push and a pop', function() {
-          const chart = createChart();
-          const meta = chart.getDatasetMeta(0);
-          const [first, last] = meta.data;
-          const data = chart.data.datasets[0].data;
-
-          data.push({x: 2, y: 3});
-          data.pop();
-          chart.update();
-
-          expect(meta.data.length).toBe(2);
-          expect(meta.data[0]).toBe(first);
-          expect(meta.data[1]).toBe(last);
+    describe.each([true, false])('and parsing is %s', function(parsing) {
+      function createChart() {
+        return acquireChart({
+          type: 'line',
+          data: {
+            labels: ['a', 'b', 'c'],
+            datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}]}]
+          },
+          options: {parsing}
         });
+      }
 
-        it('should remove the old last element on a pop and a push', function() {
-          const chart = createChart();
-          const meta = chart.getDatasetMeta(0);
-          const [first, last] = meta.data;
-          const data = chart.data.datasets[0].data;
+      it('should keep the old elements on a push and a pop', function() {
+        const chart = createChart();
+        const meta = chart.getDatasetMeta(0);
+        const [first, last] = meta.data;
+        const data = chart.data.datasets[0].data;
 
-          data.pop();
-          data.push({x: 1, y: 3});
-          chart.update();
+        data.push({x: 2, y: 3});
+        data.pop();
+        chart.update();
 
-          expect(meta.data.length).toBe(2);
-          expect(meta.data[0]).toBe(first);
-          expect(meta.data.indexOf(last)).toBe(-1);
-        });
+        expect(meta.data.length).toBe(2);
+        expect(meta.data[0]).toBe(first);
+        expect(meta.data[1]).toBe(last);
+      });
+
+      it('should remove the old last element on a pop and a push', function() {
+        const chart = createChart();
+        const meta = chart.getDatasetMeta(0);
+        const [first, last] = meta.data;
+        const data = chart.data.datasets[0].data;
+
+        data.pop();
+        data.push({x: 1, y: 3});
+        chart.update();
+
+        expect(meta.data.length).toBe(2);
+        expect(meta.data[0]).toBe(first);
+        expect(meta.data.indexOf(last)).toBe(-1);
       });
     });
 
@@ -720,89 +716,106 @@ describe('Chart.DatasetController', function() {
       });
     });
 
-    ['bar', 'line'].forEach(function(type) {
-      describe('in a stacked ' + type + ' chart', function() {
-        function createChart() {
-          return acquireChart({
-            type,
-            data: {
-              labels: ['a', 'b', 'c'],
-              datasets: [{data: [1, 2]}, {data: [10, 20, 30]}]
-            },
-            options: {
-              scales: {
-                x: {stacked: true},
-                y: {stacked: true}
-              }
+    describe.each(['bar', 'line'])('in a stacked %s chart', function(type) {
+      function createChart() {
+        return acquireChart({
+          type,
+          data: {
+            labels: ['a', 'b', 'c'],
+            datasets: [{data: [1, 2]}, {data: [10, 20, 30]}]
+          },
+          options: {
+            scales: {
+              x: {stacked: true},
+              y: {stacked: true}
             }
-          });
-        }
-
-        function stackValues(chart) {
-          const stacks = chart._stacks['x.y.' + type];
-          return Object.keys(stacks).map(key => [stacks[key][0], stacks[key][1]]);
-        }
-
-        it('should stack a pushed value', function() {
-          const chart = createChart();
-          chart.data.datasets[0].data.push(3);
-          chart.update();
-          expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [3, 30]]);
+          }
         });
+      }
 
-        it('should stack an unshifted value', function() {
-          const chart = createChart();
-          chart.data.datasets[0].data.unshift(0);
-          chart.update();
-          expect(stackValues(chart)).toEqual([[0, 10], [1, 20], [2, 30]]);
-        });
+      function stackValues(chart) {
+        const stacks = chart._stacks['x.y.' + type];
+        return Object.keys(stacks).map(key => [stacks[key][0], stacks[key][1]]);
+      }
 
-        it('should stack a spliced value', function() {
-          const chart = createChart();
-          chart.data.datasets[0].data.splice(1, 0, 5);
-          chart.update();
-          expect(stackValues(chart)).toEqual([[1, 10], [5, 20], [2, 30]]);
-        });
+      it('should look up visible datasets once per stacked parse', function() {
+        const chart = createChart();
+        const controller = chart.getDatasetMeta(0).controller;
+        const lookup = vi.spyOn(chart.scales.y, 'getMatchingVisibleMetas');
 
-        it('should handle a push and a pop', function() {
-          const chart = createChart();
-          const data = chart.data.datasets[0].data;
-          data.push(3);
-          data.pop();
-          chart.update();
-          expect(chart.getDatasetMeta(0).data.length).toBe(2);
-          expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
-        });
+        chart.data.datasets[0].data[1] = -2;
+        controller.parse(0, 2);
 
-        it('should handle a push and a splice that removes the pushed value', function() {
-          const chart = createChart();
-          const data = chart.data.datasets[0].data;
-          data.push(3);
-          data.splice(2, 1);
-          chart.update();
-          expect(chart.getDatasetMeta(0).data.length).toBe(2);
-          expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
-        });
+        expect(lookup).toHaveBeenCalledTimes(1);
+        const stacks = chart._stacks['x.y.' + type];
+        expect(stacks[0]).toMatchObject({_top: 1, _bottom: null});
+        expect(stacks[1]).toMatchObject({_top: 1, _bottom: 0});
 
-        it('should handle an unshift and a shift', function() {
-          const chart = createChart();
-          const data = chart.data.datasets[0].data;
-          data.unshift(0);
-          data.shift();
-          chart.update();
-          expect(chart.getDatasetMeta(0).data.length).toBe(2);
-          expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
-        });
+        chart.setDatasetVisibility(1, false);
+        chart.update();
+        expect(stacks[0]).toMatchObject({_top: 0, _bottom: null});
+        expect(stacks[1]).toMatchObject({_top: null, _bottom: 0});
+      });
 
-        it('should handle a splice that removes an inserted value', function() {
-          const chart = createChart();
-          const data = chart.data.datasets[0].data;
-          data.splice(1, 0, 5);
-          data.splice(1, 1);
-          chart.update();
-          expect(chart.getDatasetMeta(0).data.length).toBe(2);
-          expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
-        });
+      it('should stack a pushed value', function() {
+        const chart = createChart();
+        chart.data.datasets[0].data.push(3);
+        chart.update();
+        expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [3, 30]]);
+      });
+
+      it('should stack an unshifted value', function() {
+        const chart = createChart();
+        chart.data.datasets[0].data.unshift(0);
+        chart.update();
+        expect(stackValues(chart)).toEqual([[0, 10], [1, 20], [2, 30]]);
+      });
+
+      it('should stack a spliced value', function() {
+        const chart = createChart();
+        chart.data.datasets[0].data.splice(1, 0, 5);
+        chart.update();
+        expect(stackValues(chart)).toEqual([[1, 10], [5, 20], [2, 30]]);
+      });
+
+      it('should handle a push and a pop', function() {
+        const chart = createChart();
+        const data = chart.data.datasets[0].data;
+        data.push(3);
+        data.pop();
+        chart.update();
+        expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
+      });
+
+      it('should handle a push and a splice that removes the pushed value', function() {
+        const chart = createChart();
+        const data = chart.data.datasets[0].data;
+        data.push(3);
+        data.splice(2, 1);
+        chart.update();
+        expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
+      });
+
+      it('should handle an unshift and a shift', function() {
+        const chart = createChart();
+        const data = chart.data.datasets[0].data;
+        data.unshift(0);
+        data.shift();
+        chart.update();
+        expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
+      });
+
+      it('should handle a splice that removes an inserted value', function() {
+        const chart = createChart();
+        const data = chart.data.datasets[0].data;
+        data.splice(1, 0, 5);
+        data.splice(1, 1);
+        chart.update();
+        expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        expect(stackValues(chart)).toEqual([[1, 10], [2, 20], [undefined, 30]]);
       });
     });
   });
@@ -1219,6 +1232,23 @@ describe('Chart.DatasetController', function() {
 
     var meta = chart.getDatasetMeta(0);
     expect(meta._parsed[0]._stacks).toEqual(expect.objectContaining({y: {0: 10, 1: 20, _top: 1, _bottom: null, _visualValues: {0: 10, 1: 20}}}));
+  });
+
+  it('should not draw a point hidden by hide(datasetIndex, dataIndex)', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      }
+    });
+    const draw = vi.spyOn(chart.getDatasetMeta(0).data[1], 'draw');
+
+    chart.hide(0, 1);
+    draw.mockClear();
+    chart.draw();
+
+    expect(draw).not.toHaveBeenCalled();
   });
 
   describe('resolveDataElementOptions', function() {
@@ -1860,5 +1890,76 @@ describe('Chart.DatasetController', function() {
         mode: 'unshift4'
       }));
     });
+  });
+});
+
+describe('Chart.DatasetController update("none") during an animation', function() {
+  const later = (ms) => Chart.animator._update(Date.now() + ms);
+  const snapshot = (elements) => elements.map(({x, y, base, startAngle, endAngle}) => ({x, y, base, startAngle, endAngle}));
+  const create = (type, datasets, options) => acquireChart({
+    type,
+    data: {labels: ['a', 'b', 'c'], datasets},
+    options: Object.assign({responsive: false, animation: {duration: 800}}, options),
+  });
+
+  it.each(['line', 'bar', 'scatter', 'doughnut'])('keeps the new element values in a %s chart', function(type) {
+    const data = (values) => type === 'scatter' ? values.map((y, x) => ({x, y})) : values;
+    const chart = create(type, [{data: data([10, 20, 30])}]);
+    const meta = chart.getDatasetMeta(0);
+    later(2000);
+    chart.data.datasets[0].data = data([30, 10, 20]);
+    chart.update();
+    later(200);
+
+    chart.data.labels = ['x', 'y', 'z'];
+    chart.data.datasets[0].data = data([5, 5, 25]);
+    chart.update('none');
+    if (type !== 'doughnut') {
+      expect(meta.data[0].y).toBeCloseTo(chart.scales.y.getPixelForValue(5), 6);
+    }
+    const expected = snapshot(meta.data);
+    later(100);
+    expect(snapshot(meta.data)).toEqual(expected);
+    later(2000);
+    expect(snapshot(meta.data)).toEqual(expected);
+  });
+
+  it('cancels only the animations of the datasets updated with "none"', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}, {data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets.forEach((dataset) => (dataset.data = [30, 10, 20]));
+    chart.update();
+    later(200);
+    const animation = chart.getDatasetMeta(0).data[0].$animations.y;
+    const cancelled = chart.getDatasetMeta(1).data[0].$animations.y;
+
+    chart.update((context) => context.datasetIndex === 1 ? 'none' : 'default');
+    expect(chart.getDatasetMeta(0).data[0].$animations.y).toBe(animation);
+    expect(animation.active()).toBe(true);
+    expect(cancelled.active()).toBe(false);
+  });
+
+  it('keeps looping element animations running', function() {
+    const chart = create('line', [{data: [10, 20, 30]}], {
+      animations: {y: {type: 'number', duration: 800, loop: true, from: 0}},
+    });
+    const animation = chart.getDatasetMeta(0).data[0].$animations.y;
+    expect(animation.active()).toBe(true);
+
+    chart.update('none');
+    expect(animation.active()).toBe(true);
+  });
+
+  it('draws the new values', function() {
+    const chart = create('bar', [{data: [10, 20, 30]}]);
+    later(2000);
+    chart.data.datasets[0].data = [30, 10, 20];
+    chart.update();
+    later(200);
+    const draw = vi.spyOn(chart, 'draw');
+
+    chart.update('none');
+    later(100);
+    expect(draw).toHaveBeenCalled();
   });
 });
