@@ -81,6 +81,7 @@ function updateScales(chart) {
     let yScale = chart.scales.y;
     chart.options.scales = {
         newId: {
+            axis: 'x',
             display: true
         },
         y: {
