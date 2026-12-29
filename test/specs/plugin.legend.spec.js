@@ -1630,25 +1630,6 @@ describe('Legend block tests', function() {
   });
 
   ['top', 'left'].forEach(function(position) {
-    it('should keep the last line clickable beside a tall box in a ' + position + ' legend', function() {
-      const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
-      const chart = window.acquireChart({
-        type: 'bar',
-        data: {
-          labels: ['A'],
-          datasets: [
-            {label: ['one', 'two', 'three', 'four'], data: [1]},
-            {label: 'next', data: [2]}
-          ]
-        },
-        options: {animation: false, plugins: {legend: {position, maxWidth: 140, labels: {boxHeight: 60}}}}
-      }, {canvas: {width: 300, height: 400}});
-      const [, x, y] = fillText.mock.calls.find(([text]) => text === 'four');
-      fillText.mockRestore();
-
-      expect(chart.legend._getLegendItemAt(x + 1, y)).toBe(chart.legend.legendItems[0]);
-    });
-
     it('should make a multi-line item as tall as a box taller than its lines in a ' + position + ' legend', function() {
       const chart = window.acquireChart({
         type: 'bar',
@@ -1709,6 +1690,38 @@ describe('Legend block tests', function() {
     expect(legend.legendHitBoxes.length).toBe(0);
     // Only the title and the legend's fixed 10 pixels.
     expect(legend.height).toBe(legend._computeTitleHeight() + 10);
+  });
+
+  it.each(['top', 'left'])('should keep the last line clickable beside a tall box in a %s legend', function(position) {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['one', 'two', 'three', 'four'], data: [1]},
+          {label: 'next', data: [2]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position, maxWidth: 140, labels: {boxHeight: 60}}}}
+    }, {canvas: {width: 300, height: 400}});
+    const [, x, y] = fillText.mock.calls.find(([text]) => text === 'four');
+    fillText.mockRestore();
+
+    expect(chart.legend._getLegendItemAt(x + 1, y)).toBe(chart.legend.legendItems[0]);
+  });
+
+  it('should keep the first line centered when both lines fit beside a tall box', function() {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{label: ['one', 'two'], data: [1]}]},
+      options: {animation: false, plugins: {legend: {labels: {boxHeight: 60}}}}
+    });
+    const [, , y] = fillText.mock.calls.find(([text]) => text === 'one');
+    fillText.mockRestore();
+
+    expect(y).toBeCloseToPixel(chart.legend.legendHitBoxes[0].top + 30);
   });
 
   it('should make an array label in a top legend as wide as its widest line', function() {

@@ -184,10 +184,10 @@ function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyl
   text.align = rtlHelper.textAlign(textAlign);
   text.x = rtlHelper.x(_textX(text.align, x + boxWidth + halfFontSize, right, rtl));
   text.y = y + itemHeight / 2;
-  // Center all lines beside a tall box without moving the first line above the item.
+  // Keep the first line centered unless the last line would extend below the hit box.
   if (itemHeight > font.size && item && isArray(item.text) && item.text.length > 1) {
     const lineSpan = (item.text.length - 1) * font.lineHeight;
-    text.y = y + Math.max(font.size, itemHeight - lineSpan) / 2;
+    text.y = y + Math.max(halfFontSize, Math.min(itemHeight / 2, hitbox.height - lineSpan - halfFontSize));
   }
 }
 
