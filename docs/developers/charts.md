@@ -122,6 +122,8 @@ new Chart(ctx, {
 });
 ```
 
+The new chart type also needs the elements and scales that the bubble chart uses. If you import from `chart.js`, register `PointElement` and `LinearScale` along with `Custom` before creating the chart. If you import `Chart` from `chart.js/auto`, they are already registered. See [Component registration](../samples/advanced/derived-chart-type.md#component-registration) in the derived chart sample for the optional plugins.
+
 ## TypeScript Typings
 
 If you want your new chart type to be statically typed, you must provide a `.d.ts` TypeScript declaration file. Chart.js provides a way to augment built-in types with user-defined ones, by using the concept of "declaration merging".
