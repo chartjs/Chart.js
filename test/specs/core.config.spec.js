@@ -822,6 +822,21 @@ describe('Chart.Config', function() {
       }
     });
 
+    it('should keep radial defaults for a scale implied by a radar dataset in a line chart', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [10, 20]}, {type: 'radar', data: [1, 2]}]
+        }
+      });
+
+      chart.update();
+      const radial = chart.options.scales.r;
+      expect(radial.type).toBe('radialLinear');
+      expect(radial.pointLabels.callback).toBe(Chart.defaults.scales.radialLinear.pointLabels.callback);
+    });
+
     it('should derive for an implied scale the dataset type defaults only, also after updates', function() {
       const chart = window.acquireChart(impliedScaleConfig());
       const {line} = Chart.overrides;

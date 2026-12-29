@@ -160,8 +160,10 @@ function splitScaleConfig(config, options, records) {
 
   // Then the defaults of the scale's type, read as the merge reads `type`
   Object.keys(stored).forEach(id => {
-    const {chart, datasets} = sources[id];
-    const typed = hasOwnType(stored[id]) ? stored[id] : chart.find(hasOwnType) || datasets.find(hasOwnType);
+    const {chart, datasets, implied} = sources[id];
+    const typed = hasOwnType(stored[id])
+      ? stored[id]
+      : (!implied && chart.find(hasOwnType)) || datasets.find(hasOwnType);
     sources[id].scaleType = defaults.scales[typed && typed.type];
   });
 
