@@ -19,6 +19,4 @@ const specsFromFixtures = createFixtures({
 
 const directories = [...new Set(Object.keys(configs).map((path) => path.slice(prefix.length).split('/')[0]))].sort();
 
-for (const directory of directories) {
-  describe(directory, specsFromFixtures(directory));
-}
+describe.each(directories)('%s', (directory) => specsFromFixtures(directory)());

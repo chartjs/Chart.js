@@ -69,6 +69,27 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const {datasetIndex, element} of lastActive) {
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const {controller, data} = chart.getDatasetMeta(datasetIndex);
+    const index = data.indexOf(element);
+    if (index === -1) {
+      element.active = false;
+    } else {
+      controller.removeHoverStyle(element, datasetIndex, index);
+    }
+  }
+}
+
 function moveNumericKeys(obj, start, move) {
   const keys = Object.keys(obj);
   for (const key of keys) {
@@ -98,6 +119,28 @@ function determineLastEvent(e, lastEvent, inChartArea, isClick) {
     return lastEvent;
   }
   return e;
+}
+
+// Match by dataset and data index, even if an update replaced the elements.
+function getUnsharedItems(items, other) {
+  // Avoid allocating a lookup for the usual single-point hover.
+  if (items.length <= 1 || other.length <= 1) {
+    return items.filter(x => !other.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
+  }
+
+  const byDataset = new Map();
+  for (const {datasetIndex, index} of other) {
+    let indices = byDataset.get(datasetIndex);
+    if (!indices) {
+      indices = new Set();
+      byDataset.set(datasetIndex, indices);
+    }
+    indices.add(index);
+  }
+  return items.filter(({datasetIndex, index}) => {
+    const indices = byDataset.get(datasetIndex);
+    return !indices || !indices.has(index);
+  });
 }
 
 class Chart {
@@ -287,7 +330,9 @@ class Chart {
     const canvas = this.canvas;
     const aspectRatio = options.maintainAspectRatio && this.aspectRatio;
     const newSize = this.platform.getMaximumSize(canvas, width, height, aspectRatio);
-    const newRatio = options.devicePixelRatio || this.platform.getDevicePixelRatio();
+    // The default is a function, and `options` keeps its result until the next update
+    const {devicePixelRatio} = options.setContext(this.getContext());
+    const newRatio = devicePixelRatio || this.platform.getDevicePixelRatio();
     const mode = this.width ? 'resize' : 'attach';
 
     this.width = newSize.width;
@@ -650,6 +695,11 @@ class Chart {
    */
   _updateHiddenIndices() {
     const {_hiddenIndices} = this;
+    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
+      this._dataChanges = [];
+      return;
+    }
+
     const changes = this._getUniformDataChanges() || [];
     for (const {method, start, count} of changes) {
       const move = method === '_removeElements' ? -count : count;
@@ -680,7 +730,7 @@ class Chart {
         return;
       }
     }
-    return Array.from(changeSet)
+    return [...changeSet]
       .map(c => c.split(','))
       .map(a => ({method: a[1], start: +a[2], count: +a[3]}));
   }
@@ -1238,12 +1288,15 @@ class Chart {
 	 */
   _updateHoverStyles(active, lastActive, replay) {
     const hoverOptions = this.options.hover;
-    const diff = (a, b) => a.filter(x => !b.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
-    const deactivated = diff(lastActive, active);
-    const activated = replay ? active : diff(active, lastActive);
+    const deactivated = getUnsharedItems(lastActive, active);
+    const activated = replay ? active : getUnsharedItems(active, lastActive);
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
+    }
+
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
     }
 
     if (activated.length && hoverOptions.mode) {

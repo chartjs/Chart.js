@@ -1,5 +1,7 @@
 # Contributing
 
+Everyone taking part in the project is expected to follow our [Code of Conduct](https://github.com/chartjs/Chart.js/blob/master/CODE_OF_CONDUCT.md).
+
 New contributions to the library are welcome, but we ask that you please follow these guidelines:
 
 - Before opening a PR for major additions or changes, please discuss the expected API and/or implementation by [filing an issue](https://github.com/chartjs/Chart.js/issues) or asking about it in the [Chart.js Discord](https://discord.gg/HxEguTK6av) #dev channel. This will save you development time by getting feedback upfront and make reviews faster by giving the maintainers more context and details.
@@ -45,7 +47,7 @@ The files `etc/chart.js.api.md` and `etc/chart.js-helpers.api.md` record the pub
 
 The specs, `test/specs/*.spec.js`, run in [Vitest](https://vitest.dev/): the unit specs in Node, and the browser specs in Vitest browser mode, in Chromium and Firefox through Playwright (see [Unit specs and browser specs](#unit-specs-and-browser-specs)). They run against the source in `src/` with no build step and use Vitest's API (`vi.spyOn`, `expect.objectContaining`, ...). The suite no longer offers local Safari or Edge runs, and watch mode no longer stops at the first failing spec; pass `--bail=1` to stop a run after the first failure.
 
-A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures and creates a chart in a web worker (`test/umd/worker.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
+A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures, creates a chart in a web worker (`test/umd/worker.js`) and animates one in another (`test/umd/worker-animation.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
 
 The TypeScript packages in `test/integration` compile the published types as a consumer does, with `skipLibCheck` off. `typescript-node` and `typescript-node-next` pin TypeScript 4.7.4, the oldest version the published types support; `typescript-latest` follows the newest TypeScript release. A declaration that needs newer syntax than 4.7 fails the first two.
 
