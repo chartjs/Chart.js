@@ -336,4 +336,54 @@ describe('Chart.animations', function() {
     expect(meta.visible).toBe(false);
     expect(meta.data[0].options.backgroundColor).toBe('transparent');
   });
+
+  describe('with replaced animation defaults', function() {
+    const animationDefaults = Chart.defaults.animation;
+
+    afterEach(function() {
+      Chart.defaults.animation = animationDefaults;
+    });
+
+    it('should animate the hover color of a bar', function() {
+      Chart.defaults.animation = {duration: 350};
+      const now = Date.now();
+      vi.spyOn(Date, 'now').mockReturnValue(now);
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1], backgroundColor: '#ff0000'}]},
+        options: {animation: {}}
+      });
+      chart.stop();
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      chart.update('active');
+      // Halfway, where the color is interpolated, then past the end
+      Chart.animator._update(now + 200);
+      Chart.animator._update(now + 1000);
+      expect(chart.getDatasetMeta(0).data[0].options.backgroundColor).toBe(Chart.helpers.getHoverColor('#ff0000'));
+    });
+
+    it('should show the tooltip at once when the defaults are false', function() {
+      Chart.defaults.animation = false;
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {animation: {onComplete() {}}}
+      });
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      chart.update();
+      expect(chart.tooltip.opacity).toBe(1);
+    });
+
+    it('should resolve the scriptable options of a chart for each element', function() {
+      Chart.defaults.animation = {duration: 400};
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]},
+        options: {animation: {}, animations: {numbers: {delay: (ctx) => ctx.dataIndex * 100}}}
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller._resolveAnimations(0, 'default')._properties.get('y').delay).toBe(0);
+      expect(controller._resolveAnimations(1, 'default')._properties.get('y').delay).toBe(100);
+    });
+  });
 });
