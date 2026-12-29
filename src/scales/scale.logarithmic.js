@@ -201,6 +201,9 @@ export default class LogarithmicScale extends Scale {
 	 * @return {string}
 	 */
   getLabelForValue(value) {
+    if (value === null) {
+      return '';
+    }
     return value === undefined
       ? '0'
       : formatNumber(value, this.chart.options.locale, this.options.ticks.format);

@@ -329,11 +329,23 @@ export default class DoughnutController extends DatasetController {
     const meta = this._cachedMeta;
     const chart = this.chart;
     const label = (chart.data.labels || [])[index];
-    const value = formatNumber(meta._parsed[index], chart.options.locale);
+    let value = meta._parsed[index];
+    // Parsing coerces null to zero, so check the raw value only for a parsed zero.
+    if (value === 0) {
+      const data = this.getDataset().data;
+      if (meta._parsed !== data) {
+        let raw = data[index];
+        if (isObject(index === 0 ? raw : data[0])) {
+          const {key = 'value'} = this._parsing;
+          raw = resolveObjectKey(raw, key);
+        }
+        value = raw === null ? null : value;
+      }
+    }
 
     return {
       label: label === 0 ? '0' : label || '',
-      value,
+      value: value === null ? '' : formatNumber(value, chart.options.locale),
     };
   }
 
