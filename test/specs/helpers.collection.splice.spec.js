@@ -19,6 +19,18 @@ describe('splice array notifications', function() {
     expect(Object.getOwnPropertyDescriptor(data, 'push')).toBeUndefined();
   });
 
+  it.each(['push', 'pop', 'shift', 'splice', 'unshift'])('restores a non-enumerable own %s method', function(key) {
+    const data = [1, 2, 3];
+    Object.defineProperty(data, key, {configurable: true, value: vi.fn()});
+    const original = Object.getOwnPropertyDescriptor(data, key);
+    const listener = {};
+
+    listenArrayEvents(data, listener);
+    unlistenArrayEvents(data, listener);
+
+    expect(Object.getOwnPropertyDescriptor(data, key)).toEqual(original);
+  });
+
   it('keeps an argument-free splice a no-op', function() {
     const data = [1, 2, 3];
     const listener = {_onDataSplice: vi.fn()};
