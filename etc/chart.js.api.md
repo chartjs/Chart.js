@@ -50,7 +50,7 @@ type Animation_3 = Animation_4;
 
 // @public (undocumented)
 class Animation_4 {
-    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown);
+    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown, date?: number);
     // (undocumented)
     active(): boolean;
     // @internal (undocumented)
@@ -1389,7 +1389,7 @@ export interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -3183,8 +3183,6 @@ class LogarithmicScale_2 extends Scale_2 {
     _startValue: number;
     // (undocumented)
     _valueRange: number;
-    // (undocumented)
-    _zero: boolean;
 }
 
 // @public (undocumented)
