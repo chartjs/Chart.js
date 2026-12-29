@@ -149,7 +149,7 @@ export default class DoughnutController extends DatasetController {
 	 * Override data parsing, since we are not using scales
 	 */
   parse(start, count) {
-    const data = this.getDataset().data;
+    const data = this._data;
     const meta = this._cachedMeta;
 
     if (this._parsing === false) {

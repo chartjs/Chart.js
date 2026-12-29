@@ -157,6 +157,8 @@ const cfg = {
 
 In this mode, the property name is used for the `index` scale and value for the `value` scale. For vertical charts, the index scale is `x` and value scale is `y`.
 
+Doughnut, pie, polar area and radar charts use the values in `Object.keys(data)` order. Supply a `labels` array in the same order to label the values.
+
 ## Dataset Configuration
 
 | Name | Type | Description

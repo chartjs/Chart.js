@@ -102,6 +102,10 @@ function applyStack(stack, value, dsIndex, options = {}) {
 
 function convertObjectDataToArray(data, meta) {
   const {iScale, vScale} = meta;
+  // Radial charts share one scale or have no scales (doughnut and pie).
+  if (iScale === vScale) {
+    return Object.values(data);
+  }
   const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
   const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
   const keys = Object.keys(data);
