@@ -565,6 +565,16 @@ describe('Core.Interaction', function() {
           expect(elements).toEqual([meta0.data[0]]);
         });
 
+        it('should skip a hidden polar area arc at the boundary of its neighbors', function() {
+          polarChart.toggleDataVisibility(1);
+          polarChart.update('none');
+
+          const arc = polarChart.getDatasetMeta(0).data[0];
+          const evt = {native: true, x: arc.x, y: arc.y + 5};
+          const items = Chart.Interaction.modes.nearest(polarChart, evt, {axis: 'r', intersect: false});
+          expect(items.map(item => item.index)).toEqual([0, 2]);
+        });
+
         it ('should return the full circle arc of a doughnut, but not its empty arcs', function() {
           var chart = window.acquireChart({
             type: 'doughnut',
@@ -595,6 +605,12 @@ describe('Core.Interaction', function() {
 
           var elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false}).map(item => item.element);
           expect(elements).toEqual([arc]);
+
+          // At twelve o'clock the two empty arcs share the pointer's angle.
+          evt.x = arc.x;
+          evt.y = arc.y - (arc.innerRadius + arc.outerRadius) / 2;
+          const items = Chart.Interaction.modes.nearest(chart, evt, {axis: 'r', intersect: false});
+          expect(items.map(item => item.index)).toEqual([1]);
         });
       });
     });
@@ -1292,32 +1308,30 @@ describe('Core.Interaction', function() {
       expectedNearestPointIndex: 0
     }
   ];
-  testCases.forEach(({data, clickPointIndex, expectedNearestPointIndex}, i) => {
-    it(`should select nearest non-null element with index ${expectedNearestPointIndex} when clicking on element with index ${clickPointIndex} in test case ${i + 1} if spanGaps=true`, function() {
-      const chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          datasets: [{
-            data: data,
-            spanGaps: true,
-          }]
-        }
-      });
-      chart.update();
-      const meta = chart.getDatasetMeta(0);
-      const point = meta.data[clickPointIndex];
-
-      const evt = {
-        type: 'click',
-        chart: chart,
-        native: true, // needed otherwise things its a DOM event
-        x: point.x,
-        y: point.y,
-      };
-
-      const elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'x', intersect: false}).map(item => item.element);
-      expect(elements).toEqual([meta.data[expectedNearestPointIndex]]);
+  it.each(testCases)('should select nearest non-null element with index $expectedNearestPointIndex when clicking on element with index $clickPointIndex in test case %$ if spanGaps=true', function({data, clickPointIndex, expectedNearestPointIndex}) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        datasets: [{
+          data: data,
+          spanGaps: true,
+        }]
+      }
     });
+    chart.update();
+    const meta = chart.getDatasetMeta(0);
+    const point = meta.data[clickPointIndex];
+
+    const evt = {
+      type: 'click',
+      chart: chart,
+      native: true, // needed otherwise things its a DOM event
+      x: point.x,
+      y: point.y,
+    };
+
+    const elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'x', intersect: false}).map(item => item.element);
+    expect(elements).toEqual([meta.data[expectedNearestPointIndex]]);
   });
 });

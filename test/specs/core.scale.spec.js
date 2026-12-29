@@ -147,93 +147,89 @@ describe('Core.scale', function() {
     expected: [0.5, 512.5]
   }];
 
-  gridLineTests.forEach(function(test) {
-    it('should get the correct pixels for gridLine(s) for the horizontal scale when offsetGridLines is ' + test.offsetGridLines + ' and offset is ' + test.offset, function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: []
-          }],
-          labels: test.labels
-        },
-        options: {
-          scales: {
-            x: {
-              grid: {
-                offset: test.offsetGridLines,
-                drawTicks: false
-              },
-              ticks: {
-                display: false
-              },
-              offset: test.offset
+  it.each(gridLineTests)('should get the correct pixels for gridLine(s) for the horizontal scale when offsetGridLines is $offsetGridLines and offset is $offset', function(test) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: []
+        }],
+        labels: test.labels
+      },
+      options: {
+        scales: {
+          x: {
+            grid: {
+              offset: test.offsetGridLines,
+              drawTicks: false
             },
-            y: {
+            ticks: {
               display: false
-            }
+            },
+            offset: test.offset
           },
-          plugins: {
-            legend: false
+          y: {
+            display: false
           }
+        },
+        plugins: {
+          legend: false
         }
-      });
-
-      var xScale = chart.scales.x;
-      xScale.ctx = window.createMockContext();
-      chart.draw();
-
-      expect(xScale.ctx.getCalls().filter(function(x) {
-        return x.name === 'moveTo' && x.args[1] === 0;
-      }).map(function(x) {
-        return x.args[0];
-      })).toEqual(test.expected);
+      }
     });
+
+    var xScale = chart.scales.x;
+    xScale.ctx = window.createMockContext();
+    chart.draw();
+
+    expect(xScale.ctx.getCalls().filter(function(x) {
+      return x.name === 'moveTo' && x.args[1] === 0;
+    }).map(function(x) {
+      return x.args[0];
+    })).toEqual(test.expected);
   });
 
-  gridLineTests.forEach(function(test) {
-    it('should get the correct pixels for gridLine(s) for the vertical scale when offsetGridLines is ' + test.offsetGridLines + ' and offset is ' + test.offset, function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: []
-          }],
-          labels: test.labels
-        },
-        options: {
-          scales: {
-            x: {
+  it.each(gridLineTests)('should get the correct pixels for gridLine(s) for the vertical scale when offsetGridLines is $offsetGridLines and offset is $offset', function(test) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: []
+        }],
+        labels: test.labels
+      },
+      options: {
+        scales: {
+          x: {
+            display: false
+          },
+          y: {
+            type: 'category',
+            grid: {
+              offset: test.offsetGridLines,
+              drawTicks: false
+            },
+            ticks: {
               display: false
             },
-            y: {
-              type: 'category',
-              grid: {
-                offset: test.offsetGridLines,
-                drawTicks: false
-              },
-              ticks: {
-                display: false
-              },
-              offset: test.offset
-            }
-          },
-          plugins: {
-            legend: false
+            offset: test.offset
           }
+        },
+        plugins: {
+          legend: false
         }
-      });
-
-      var yScale = chart.scales.y;
-      yScale.ctx = window.createMockContext();
-      chart.draw();
-
-      expect(yScale.ctx.getCalls().filter(function(x) {
-        return x.name === 'moveTo' && x.args[0] === 1;
-      }).map(function(x) {
-        return x.args[1];
-      })).toEqual(test.expected);
+      }
     });
+
+    var yScale = chart.scales.y;
+    yScale.ctx = window.createMockContext();
+    chart.draw();
+
+    expect(yScale.ctx.getCalls().filter(function(x) {
+      return x.name === 'moveTo' && x.args[0] === 1;
+    }).map(function(x) {
+      return x.args[1];
+    })).toEqual(test.expected);
   });
 
   it('should add the correct padding for long tick labels', function() {
