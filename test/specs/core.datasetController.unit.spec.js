@@ -99,3 +99,139 @@ describe('Chart.DatasetController shared options', function() {
     chart.destroy();
   });
 });
+
+describe('Chart.DatasetController object data', function() {
+  function createMockChart(config) {
+    const ctx = createMockContext();
+    const canvas = {
+      width: 400,
+      height: 200,
+      style: {},
+      getContext() {
+        return ctx;
+      },
+    };
+    ctx.canvas = canvas;
+    ctx.setTransform = ctx.setTransform || (() => {});
+    ctx.resetTransform = ctx.resetTransform || (() => {});
+    return new Chart(canvas, {
+      ...config,
+      options: {
+        responsive: false,
+        animation: false,
+        plugins: {legend: false, title: false},
+        ...config.options,
+      },
+      platform: Chart.platforms.BasicPlatform,
+    });
+  }
+
+  it.each(['doughnut', 'pie'])('should parse object data for %s charts', function(type) {
+    const chart = createMockChart({
+      type,
+      data: {
+        datasets: [{
+          data: {a: 1, b: 2},
+        }],
+      },
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    expect(meta.data.length).toBe(2);
+    expect(meta._parsed).toEqual([1, 2]);
+    expect(meta.total).toBe(3);
+    expect(meta.data[0].circumference).toBeCloseTo(Math.PI * 2 / 3, 6);
+    expect(meta.data[1].circumference).toBeCloseTo(Math.PI * 4 / 3, 6);
+    chart.destroy();
+  });
+
+  it.each(['polarArea', 'radar'])('should parse object data for %s charts', function(type) {
+    const chart = createMockChart({
+      type,
+      data: {
+        datasets: [{
+          data: {a: 1, b: 2},
+        }],
+      },
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    expect(meta.data.length).toBe(2);
+    expect(meta._parsed).toEqual([{r: 1}, {r: 2}]);
+    if (type === 'polarArea') {
+      expect(meta.data[0].outerRadius).toBeGreaterThan(0);
+      expect(meta.data[1].outerRadius).toBeGreaterThan(meta.data[0].outerRadius);
+    } else {
+      expect(meta.data[0].skip).toBe(false);
+      expect(meta.data[1].skip).toBe(false);
+    }
+    chart.destroy();
+  });
+
+  it.each([
+    ['doughnut', {a: {value: 1}, b: {value: 2}}, [1, 2]],
+    ['pie', {a: {value: 1}, b: {value: 2}}, [1, 2]],
+    ['polarArea', {a: {r: 1}, b: {r: 2}}, [{r: 1}, {r: 2}]],
+    ['radar', {a: {r: 1}, b: {r: 2}}, [{r: 1}, {r: 2}]],
+  ])('should parse nested object values for %s charts', function(type, data, expected) {
+    const chart = createMockChart({
+      type,
+      data: {
+        datasets: [{data}],
+      },
+    });
+
+    expect(chart.getDatasetMeta(0)._parsed).toEqual(expected);
+    chart.destroy();
+  });
+
+  it.each(['doughnut', 'pie', 'polarArea', 'radar'])('should handle empty object data for %s charts', function(type) {
+    const chart = createMockChart({
+      type,
+      data: {
+        datasets: [{data: {}}],
+      },
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    expect(meta.data).toEqual([]);
+    expect(meta._parsed).toEqual([]);
+    chart.destroy();
+  });
+
+  it.each([
+    ['doughnut', [0, 2]],
+    ['pie', [0, 2]],
+    ['polarArea', [{r: null}, {r: 2}]],
+    ['radar', [{r: null}, {r: 2}]],
+  ])('should handle null values in object data for %s charts', function(type, expected) {
+    const chart = createMockChart({
+      type,
+      data: {
+        datasets: [{data: {a: null, b: 2}}],
+      },
+    });
+
+    expect(chart.getDatasetMeta(0)._parsed).toEqual(expected);
+    chart.destroy();
+  });
+
+  it.each(['x', 'y'])('should preserve cartesian object data on bar chart with indexAxis %s', function(indexAxis) {
+    const chart = createMockChart({
+      type: 'bar',
+      data: {
+        datasets: [{data: {a: 1, b: 2}}],
+      },
+      options: {indexAxis},
+    });
+
+    const meta = chart.getDatasetMeta(0);
+    const vAxis = indexAxis === 'x' ? 'y' : 'x';
+    expect(meta._parsed).toEqual([
+      {[indexAxis]: 0, [vAxis]: 1},
+      {[indexAxis]: 1, [vAxis]: 2},
+    ]);
+    expect(meta.iScale.getLabels()).toEqual(['a', 'b']);
+    chart.destroy();
+  });
+});

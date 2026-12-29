@@ -102,6 +102,9 @@ function applyStack(stack, value, dsIndex, options = {}) {
 
 function convertObjectDataToArray(data, meta) {
   const {iScale, vScale} = meta;
+  if (!iScale || !vScale || iScale === vScale) {
+    return Object.values(data);
+  }
   const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
   const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
   const keys = Object.keys(data);
