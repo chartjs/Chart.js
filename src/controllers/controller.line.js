@@ -3,6 +3,25 @@ import {isNullOrUndef} from '../helpers/index.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
 
+// The scale still has its old range when appended points are reset. Projecting
+// past that range can put an earlier point beyond a later one as the range grows.
+function resetAppendedPoints(meta, points, start) {
+  const {iScale, _parsed, _sorted} = meta;
+  if (!start || !_sorted || iScale.getUserBounds().maxDefined) {
+    return;
+  }
+
+  const axis = iScale.axis;
+  const furthest = iScale._reversePixels ? Math.min : Math.max;
+  for (let i = start; i < points.length; ++i) {
+    const previous = points[i - 1][axis];
+    if (Number.isFinite(previous)) {
+      const point = points[i];
+      point[axis] = _parsed[i][axis] > iScale.max ? previous : furthest(previous, point[axis]);
+    }
+  }
+}
+
 export default class LineController extends DatasetController {
 
   static id = 'line';
@@ -116,6 +135,10 @@ export default class LineController extends DatasetController {
       }
 
       prevParsed = parsed;
+    }
+
+    if (reset && end === pointsCount) {
+      resetAppendedPoints(this._cachedMeta, points, start);
     }
   }
 

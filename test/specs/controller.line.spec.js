@@ -57,6 +57,50 @@ describe('Chart.controllers.line', function() {
     expect(createChart).not.toThrow();
   });
 
+  it.each([
+    ['category', false],
+    ['linear', true]
+  ])('should keep points in order when the %s axis grows between frames', function(type, reverse) {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    const chart = acquireChart({
+      type: 'line',
+      data: {labels: ['0', '1'], datasets: [{data: [8, 9]}]},
+      options: {
+        animation: {duration: 1000, easing: 'linear'},
+        scales: {x: {type, reverse}, y: {min: 0, max: 10}}
+      }
+    });
+    chart.update('none');
+
+    for (let i = 2; i < 8; ++i) {
+      chart.data.labels.push(String(i));
+      chart.data.datasets[0].data.push(9);
+      chart.update();
+    }
+
+    Chart.animator._update(now + 600);
+    const positions = chart.getDatasetMeta(0).data.map(point => chart.scales.x.getDecimalForPixel(point.x));
+    for (let i = 1; i < positions.length; ++i) {
+      expect(positions[i]).toBeGreaterThan(positions[i - 1]);
+    }
+    chart.stop();
+  });
+
+  it('should keep an appended point beyond a fixed axis maximum off the chart', function() {
+    const chart = acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [8, 9]}]},
+      options: {animation: {duration: 1000}, scales: {x: {max: 'b'}}}
+    });
+    chart.data.labels.push('c');
+    chart.data.datasets[0].data.push(9);
+    chart.update();
+
+    expect(chart.getDatasetMeta(0).data[2].x).toBeGreaterThan(chart.chartArea.right);
+    chart.stop();
+  });
+
   it('should find min and max for stacked chart', function() {
     var chart = window.acquireChart({
       type: 'line',
