@@ -509,7 +509,7 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale}} = this;
+    const {index, _cachedMeta: {vScale, _stacked}} = this;
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
@@ -519,7 +519,8 @@ export default class BarController extends DatasetController {
       const parsed: BarParsed = this.getParsed(i);
       const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
-      const stack = (parsed._stacks || {})[vScale.axis];
+      // The parsed items can keep their stacks after the dataset is no longer stacked
+      const stack = _stacked && parsed._stacks ? parsed._stacks[vScale.axis] : undefined;
 
       const properties: BarProperties = {
         horizontal,
