@@ -233,7 +233,7 @@ New modes can be defined by adding functions to the `Chart.Interaction.modes` ma
 Example:
 
 ```javascript
-import { Interaction } from 'chart.js';
+import { Chart, Interaction } from 'chart.js';
 import { getRelativePosition } from 'chart.js/helpers';
 
 /**
@@ -258,7 +258,7 @@ Interaction.modes.myCustomMode = function(chart, e, options, useFinalPosition) {
 };
 
 // Then, to use it...
-new Chart.js(ctx, {
+new Chart(ctx, {
     type: 'line',
     data: data,
     options: {
