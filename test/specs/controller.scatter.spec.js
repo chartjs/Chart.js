@@ -141,6 +141,33 @@ describe('Chart.controllers.scatter', function() {
     expect(meta.dataset instanceof Chart.elements.LineElement).toBe(true);
   });
 
+  it.each([
+    ['tension', {tension: 0.4}],
+    ['monotone interpolation', {cubicInterpolationMode: 'monotone'}]
+  ])('should curve the line like a line chart without the filler plugin (%s)', function(_, options) {
+    const [line, scatter] = ['line', 'scatter'].map((type) => {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          datasets: [{
+            data: [{x: 0, y: 0}, {x: 1, y: 10}, {x: 2, y: 5}, {x: 3, y: 15}],
+            showLine: true,
+            ...options
+          }]
+        },
+        options: {
+          animation: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {filler: false}
+        }
+      });
+      return chart.getDatasetMeta(0).data.map(({cp1x, cp1y, cp2x, cp2y}) => ({cp1x, cp1y, cp2x, cp2y}));
+    });
+
+    expect(line[1].cp1x).toBeDefined();
+    expect(scatter).toEqual(line);
+  });
+
   it('should not override tooltip title and label callbacks', async() => {
     const chart = window.acquireChart({
       type: 'scatter',
