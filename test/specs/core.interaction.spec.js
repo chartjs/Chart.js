@@ -319,6 +319,61 @@ describe('Core.Interaction', function() {
   });
 
   describe('nearest mode', function() {
+    it.each([false, true])('should skip the more distant group unless the nearest point is skipped (group first: %s)', function(groupFirst) {
+      const group = Array.from({length: 20}, (_, i) => ({x: 2, y: i}));
+      const data = groupFirst ? [...group, {x: 3, y: 5}] : [{x: 1, y: 5}, ...group];
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {datasets: [{data}]},
+        options: {scales: {x: {min: 0, max: 4}, y: {min: -1, max: 21}}}
+      });
+      const points = chart.getDatasetMeta(0).data;
+      const single = groupFirst ? group.length : 0;
+      const event = {native: true, x: points[single].x, y: points[single].y};
+      const nearest = () => Chart.Interaction.modes.nearest(chart, event, {axis: 'x', intersect: false});
+      const middle = vi.spyOn(points[10], 'inRange');
+
+      expect(nearest().map(item => item.index)).toEqual([single]);
+      expect(middle).not.toHaveBeenCalled();
+
+      points[single].skip = true;
+      expect(nearest().map(item => item.index)).toEqual(group.map((_, i) => groupFirst ? i : i + 1));
+    });
+
+    it.each([
+      {axis: 'x', reverse: false},
+      {axis: 'x', reverse: true},
+      {axis: 'y', reverse: false},
+      {axis: 'y', reverse: true}
+    ])('should return all points tied on the $axis axis (reverse: $reverse)', function({axis, reverse}) {
+      const other = axis === 'x' ? 'y' : 'x';
+      const data = [1, 1, 2, 2, 2, 3, 3].map((value, i) => ({[axis]: value, [other]: i}));
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {datasets: [{data}]},
+        options: {
+          indexAxis: axis,
+          scales: {
+            [axis]: {display: false, min: 0, max: 4, reverse},
+            [other]: {display: false, min: -1, max: 7}
+          }
+        }
+      });
+      const points = chart.getDatasetMeta(0).data;
+
+      function nearest(pixel) {
+        const event = {native: true, x: points[3].x, y: points[3].y, [axis]: pixel};
+        return Chart.Interaction.modes.nearest(chart, event, {axis, intersect: false}).map(item => item.index);
+      }
+
+      expect(nearest(points[3][axis])).toEqual([2, 3, 4]);
+      expect(nearest((points[1][axis] + points[2][axis]) / 2)).toEqual([0, 1, 2, 3, 4]);
+      expect(nearest(points[3][axis] - 1)).toEqual([2, 3, 4]);
+      expect(nearest(points[3][axis] + 1)).toEqual([2, 3, 4]);
+      expect(nearest(points[0][axis])).toEqual([0, 1]);
+      expect(nearest(points[6][axis])).toEqual([5, 6]);
+    });
+
     describe('intersect: false', function() {
       let lineChart, polarChart;
 
