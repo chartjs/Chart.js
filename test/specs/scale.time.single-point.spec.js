@@ -488,11 +488,16 @@ describe('Time scale single point tests', function() {
       });
     }
 
-    describe.each(['time', 'timeseries'])('with a %s scale', function(type) {
+    describe.each([
+      {type: 'time', bounds: 'data'},
+      {type: 'time', bounds: 'ticks'},
+      {type: 'timeseries', bounds: 'data'},
+      {type: 'timeseries', bounds: 'ticks'}
+    ])('with a $type scale and $bounds bounds', function({type, bounds}) {
       it.each([1, 2])('should not show a label %sms above max', function(distance) {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
           max: timestamp - distance,
           ticks: {source: 'labels', autoSkip: false}
         });
@@ -506,8 +511,8 @@ describe('Time scale single point tests', function() {
 
       it.each([1, 2])('should not show a label %sms below min', function(distance) {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
           min: timestamp + distance,
           ticks: {source: 'labels', autoSkip: false}
         });
@@ -518,13 +523,11 @@ describe('Time scale single point tests', function() {
         expect(scale.getPixelForValue(scale.min)).toBeCloseToPixel(scale.left);
         expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
       });
-    });
 
-    describe.each(['time', 'timeseries'])('with a %s scale', function(type) {
       it('should not move a min that equals the only tick', function() {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
           min: timestamp,
           ticks: {source: 'data', autoSkip: false}
         });
@@ -536,8 +539,8 @@ describe('Time scale single point tests', function() {
 
       it('should not move a max that equals the only tick', function() {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
           max: timestamp,
           ticks: {source: 'data', autoSkip: false}
         });
