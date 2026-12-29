@@ -304,6 +304,18 @@ describe('Plugin.decimation', function() {
       };
     }
 
+    it('should keep the last point at a repeated x-axis maximum', function() {
+      const last = {x: 9, y: 42};
+      const data = [...originalData, last, {x: 10, y: 10}];
+      const config = decimatedConfig({data});
+      config.options.scales.x.max = 9;
+      const chart = window.acquireChart(config);
+      const points = chart.data.datasets[0].data;
+
+      expect(points.length).toBe(5);
+      expect(points[points.length - 1]).toEqual(last);
+    });
+
     it.each([
       {indexAxis: 'x', lineIndexAxis: 'y', expectedCount: 10},
       {indexAxis: 'y', lineIndexAxis: 'x', expectedCount: 5},
