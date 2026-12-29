@@ -150,6 +150,12 @@ function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
   let min = scale._length;
+
+  // Skipping tick labels doesn't change the space available to each category.
+  if (scale.type === 'category' && scale.max > scale.min) {
+    min = Math.abs(scale.getPixelForValue(scale.min + 1) - scale.getPixelForValue(scale.min)) || min;
+  }
+
   let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
     if (curr === 32767 || curr === -32768) {
