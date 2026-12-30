@@ -99,7 +99,10 @@ export default class RadarController extends DatasetController {
 
   override draw(): void {
     const {dataset: line, iScale} = this._cachedMeta;
-    line.updateControlPoints(this.chart.chartArea, iScale.axis);
+    // The first update of a dataset can be a resize, which does not set the options
+    if (line.options) {
+      line.updateControlPoints(this.chart.chartArea, iScale.axis);
+    }
     super.draw();
   }
 }
