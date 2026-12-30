@@ -4,12 +4,48 @@ Everyone taking part in the project is expected to follow our [Code of Conduct](
 
 New contributions to the library are welcome, but we ask that you please follow these guidelines:
 
-- Before opening a PR for major additions or changes, please discuss the expected API and/or implementation by [filing an issue](https://github.com/chartjs/Chart.js/issues) or asking about it in the [Chart.js Discord](https://discord.gg/HxEguTK6av) #dev channel. This will save you development time by getting feedback upfront and make reviews faster by giving the maintainers more context and details.
+- Start from an accepted issue, and follow the rest of the [pull request rules](#pull-requests).
 - Consider whether your changes are useful for all users, or if creating a Chart.js [plugin](plugins.md) would be more appropriate.
 - Check that your code will pass tests and `eslint` code standards. `pnpm test` will run both the linter and tests for you.
 - Add unit tests and document new functionality (in the `test/` and `docs/` directories respectively).
 - Avoid breaking changes unless there is an upcoming major release, which is infrequent. We encourage people to write plugins for the most new advanced features, and care a lot about backward compatibility.
 - We strongly prefer new methods to be added as private whenever possible. A method can be made private either by making a top-level `function` outside of a class or by prefixing it with `_` and adding `@private` JSDoc if inside a class. Public APIs take considerable time to review and become locked once implemented as we have limited ability to change them without breaking backward compatibility. Private APIs allow the flexibility to address unforeseen cases.
+
+## Pull requests
+
+We get more pull requests than we have time to review. These rules let us spend that time on the changes that are ready for it. They apply to pull requests opened after 31 December 2026.
+
+### Start from an accepted issue
+
+A pull request that changes the code needs an issue that a maintainer has labelled `status: accepted`. The label means that we agree on the problem and would like a fix. Link the issue in the description, for example `Fixes #1234`.
+
+- If there is no issue, [open one](https://github.com/chartjs/Chart.js/issues/new/choose) and wait for the label before you write the code. For a new feature or a larger change, describe the API you have in mind. You can also discuss it in the #dev channel on [Discord](https://discord.gg/HxEguTK6av).
+- Search the [open pull requests](https://github.com/chartjs/Chart.js/pulls) for the issue number first. If someone is already working on it, help with that pull request by testing or reviewing it, instead of opening a second one.
+- Fixes to the documentation, and typos anywhere, do not need an issue. Neither do maintainers' own pull requests.
+
+We may close a pull request that has no accepted issue without reviewing it. We can reopen it once the issue is accepted.
+
+### Make it easy to review
+
+- Fix one problem in each pull request, and leave out unrelated refactoring and formatting.
+- For a bug fix, add a test that fails without the fix and passes with it. Run it both ways, and say in the description how it failed.
+- If the change affects what is drawn, add images from before and after it, or a live example.
+
+### Using AI tools
+
+You may use AI tools. You are responsible for the result, in the same way as for code you wrote by hand:
+
+- Say in the description which tool you used and for what. Spelling and autocompletion do not count.
+- Read and run the whole change before you open the pull request. You should be able to explain every line of it.
+- Answer review comments yourself. Do not paste in replies from a tool, or let an agent reply for you.
+
+We may close pull requests that nobody seems to have read or tested.
+
+### After the review
+
+If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it.
+
+Whenever a pull request of yours is closed and you want it reopened, do not force-push to its branch or delete it until we have reopened it. GitHub may refuse to reopen it after that.
 
 ## Joining the project
 

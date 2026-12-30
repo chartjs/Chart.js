@@ -60,6 +60,31 @@ describe('Chart.controllers.doughnut', function() {
     expect(meta.data[1].options.spacingMode).toBe('angular');
   });
 
+  it('should ignore the stack option', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        datasets: [{
+          data: [10, 15],
+          stack: 'a'
+        }],
+        labels: ['a', 'b']
+      }
+    });
+
+    chart.config.type = 'doughnut';
+    chart.update();
+
+    var meta = chart.getDatasetMeta(0);
+    expect(meta.type).toBe('doughnut');
+    expect(meta.data.length).toBe(2);
+
+    chart.data.datasets[0].stack = 'b';
+    chart.data.datasets[0].data.pop();
+    chart.update();
+    expect(meta.data.length).toBe(1);
+  });
+
   it ('should reset and update elements', function() {
     var chart = window.acquireChart({
       type: 'doughnut',

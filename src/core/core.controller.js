@@ -90,18 +90,23 @@ function deactivateMoved(chart, active, lastActive) {
   }
 }
 
+/**
+ * Moves the numeric keys after items were inserted at `start` (positive `move`) or
+ * removed from there (negative `move`). The keys of the removed items are dropped.
+ */
 function moveNumericKeys(obj, start, move) {
-  const keys = Object.keys(obj);
-  for (const key of keys) {
+  // Collected first: a key can move to one that has not been moved yet
+  const moved = {};
+  for (const key of Object.keys(obj)) {
     const intKey = +key;
     if (intKey >= start) {
-      const value = obj[key];
-      delete obj[key];
-      if (move > 0 || intKey > start) {
-        obj[intKey + move] = value;
+      if (move > 0 || intKey >= start - move) {
+        moved[intKey + move] = obj[key];
       }
+      delete obj[key];
     }
   }
+  Object.assign(obj, moved);
 }
 
 /**
@@ -571,9 +576,14 @@ class Chart {
     if (!animsDisabled) {
       // Can only reset the new controllers after the scales have been updated
       // Reset is done to get the starting point for the initial animation
-      each(newControllers, (controller) => {
-        controller.reset();
-      });
+      if (mode === 'attach') {
+        // The chart had no size before, eg. in a hidden container, so all its elements start over
+        this._resetElements();
+      } else {
+        each(newControllers, (controller) => {
+          controller.reset();
+        });
+      }
     }
 
     this._deactivateHidden();
@@ -1155,7 +1165,8 @@ class Chart {
     };
 
     const listener = (width, height) => {
-      if (this.canvas) {
+      // a throttled resize can still run after the canvas was detached
+      if (this.canvas && this.attached) {
         this.resize(width, height);
       }
     };

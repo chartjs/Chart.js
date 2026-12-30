@@ -369,9 +369,14 @@ export default class TimeScale extends Scale {
     min = isFinite(min) && !isNaN(min) ? min : +adapter.startOf(Date.now(), unit);
     max = isFinite(max) && !isNaN(max) ? max : +adapter.endOf(Date.now(), unit) + 1;
 
-    // Make sure that max is strictly higher than min (required by the timeseries lookup table)
-    this.min = Math.min(min, max - 1);
-    this.max = Math.max(min + 1, max);
+    // Keep max above min for the timeseries lookup table without moving a lone user bound.
+    // With offset, pad both sides for a bar at that bound, or it can be cut off.
+    const singleBound = minDefined !== maxDefined;
+    const barAtBound = singleBound && options.offset && options.bounds === 'data' && min === max
+      && this.getDataTimestamps().includes(min);
+    const keepBound = singleBound && !barAtBound;
+    this.min = keepBound && minDefined ? min : Math.min(min, max - 1);
+    this.max = keepBound && maxDefined ? max : Math.max(min + 1, max);
     this._paddedValue = min === max ? min : undefined;
   }
 

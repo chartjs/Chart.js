@@ -68,6 +68,15 @@ const chartDifferentInteractionMode = new Chart(ctx, {
 
 Options may be configured directly on the dataset. The dataset options can be changed at multiple different levels. See [options](../general/options.md#dataset-level-options) for details on how the options are resolved.
 
+Note that `Chart.defaults.datasets.<type>` only exists once that chart type's controller is registered. With a bare `import { Chart } from 'chart.js'` nothing is registered yet, so `Chart.defaults.datasets` is `{}` and e.g. `Chart.defaults.datasets.doughnut` is `undefined`. Register the controller first (or import `chart.js/auto`, which registers everything), then set the defaults:
+
+```javascript
+import { Chart, DoughnutController, ArcElement } from 'chart.js';
+
+Chart.register(DoughnutController, ArcElement);
+Chart.defaults.datasets.doughnut.backgroundColor = ['red', 'blue'];
+```
+
 The following example would set the `showLine` option to 'false' for all line datasets except for those overridden by options passed to the dataset on creation.
 
 ```javascript
