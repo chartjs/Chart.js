@@ -159,7 +159,11 @@ function getIntersectItems(
     }
     if (!includeInvisible) {
       const areaCenter = getAreaCenter(element, chart.chartArea, useFinalPosition);
-      const visible = areaCenter === undefined ? _isPointInArea(element, chart.chartArea, 0) : areaCenter !== null;
+      // The x/y of an arc is the centre of the whole circle. On a doughnut with a small circumference
+      // that is outside the chart area while the arc is inside, so its own centre point counts too.
+      const visible = areaCenter === undefined
+        ? _isPointInArea(element, chart.chartArea, 0) || _isPointInArea(element.getCenterPoint(useFinalPosition), chart.chartArea, 0)
+        : areaCenter !== null;
       if (!visible) {
         return;
       }

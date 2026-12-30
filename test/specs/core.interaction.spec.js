@@ -989,6 +989,27 @@ describe('Core.Interaction', function() {
     });
   });
 
+  it('should find an arc inside the chart area when the centre of its doughnut is outside', function() {
+    const chart = acquireChart({
+      type: 'doughnut',
+      data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}, {data: [3, 4]}]},
+      options: {rotation: -45, circumference: 90}
+    });
+    const outer = chart.getDatasetMeta(0).data;
+    const inner = chart.getDatasetMeta(1).data;
+    expect(outer[1].y).toBeGreaterThan(chart.chartArea.bottom);
+
+    const find = (mode) => Chart.Interaction.modes[mode](
+      chart,
+      {type: 'click', chart, native: true, ...outer[1].getCenterPoint()},
+      {intersect: true}
+    ).map(item => item.element);
+    expect(find('nearest')).toEqual([outer[1]]);
+    expect(find('point')).toEqual([outer[1]]);
+    expect(find('index').sort((a, b) => b.outerRadius - a.outerRadius)).toEqual([outer[1], inner[1]]);
+    expect(find('dataset')).toEqual(outer);
+  });
+
   describe('bars cut off by the chart area', function() {
     function acquireBarChart(data, y, interaction) {
       return window.acquireChart({
