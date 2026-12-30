@@ -329,7 +329,16 @@ function borderProps(properties: BarProperties) {
   return {start, end, reverse, top, bottom};
 }
 
-function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number) {
+/**
+ * Returns the index of the dataset whose bar starts at the base of the stack. When all the
+ * values of a stack have the same sign, that bar is its other end.
+ */
+function getFirstIndexInStack(stack: BarStack, metas: {index: number}[]): number | undefined {
+  const first = metas.find(({index}) => stack._visualValues[index]);
+  return first && first.index;
+}
+
+function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number, metas: {index: number}[]) {
   let edge: string | boolean = options.borderSkipped;
   const res: {[edge: string]: boolean} = {};
 
@@ -347,9 +356,11 @@ function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, st
 
   if (edge === 'middle' && stack) {
     properties.enableBorderRadius = true;
-    if ((stack._top || 0) === index) {
+    const {_top, _bottom} = stack;
+    const first = _top === null || _bottom === null ? getFirstIndexInStack(stack, metas) : null;
+    if ((_top === null ? first : _top) === index) {
       edge = top;
-    } else if ((stack._bottom || 0) === index) {
+    } else if ((_bottom === null ? first : _bottom) === index) {
       edge = bottom;
     } else {
       res[parseEdge(bottom, start, end, reverse)] = true;
@@ -516,6 +527,7 @@ export default class BarController extends DatasetController {
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
     const {sharedOptions, includeOptions} = this._getSharedOptions(start, mode);
+    const metas = _stacked ? vScale.getMatchingVisibleMetas(this._type) : [];
 
     for (let i = start; i < start + count; i++) {
       const parsed: BarParsed = this.getParsed(i);
@@ -538,7 +550,7 @@ export default class BarController extends DatasetController {
         properties.options = sharedOptions || this.resolveDataElementOptions(i, bars[i].active ? 'active' : mode);
       }
       const options = properties.options || bars[i].options;
-      setBorderSkipped(properties, options, stack, index);
+      setBorderSkipped(properties, options, stack, index, metas);
       setInflateAmount(properties, options, ruler.ratio);
       this.updateElement(bars[i], i, properties, mode);
     }

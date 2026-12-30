@@ -466,6 +466,76 @@ describe('Chart.controllers.bar', function() {
     expect([0, 1].map(i => chart.getDatasetMeta(i).data[0].enableBorderRadius)).toEqual([true, true]);
   });
 
+  describe('with borderSkipped middle', function() {
+    function createChart(datasets, options) {
+      return acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a'],
+          datasets
+        },
+        options: {
+          borderSkipped: 'middle',
+          scales: {x: {stacked: true}, y: {stacked: true}},
+          ...options
+        }
+      });
+    }
+
+    function skippedEdges(chart) {
+      return chart.data.datasets.map((_, i) => {
+        const {borderSkipped} = chart.getDatasetMeta(i).data[0];
+        return Object.keys(borderSkipped).filter(edge => borderSkipped[edge]).sort();
+      });
+    }
+
+    it.each([
+      ['vertical', 'x', 1, 'top', 'bottom'],
+      ['vertical negative', 'x', -1, 'bottom', 'top'],
+      ['horizontal', 'y', 1, 'right', 'left'],
+      ['horizontal negative', 'y', -1, 'left', 'right']
+    ])('should keep both ends of a %s stack without a value in the first dataset', function(_name, indexAxis, value, far, near) {
+      const chart = createChart([null, value, value, value].map(v => ({data: [v]})), {indexAxis});
+
+      expect(skippedEdges(chart).slice(1)).toEqual([[far], [far, near].sort(), [near]]);
+    });
+
+    it('should keep both ends of every stack', function() {
+      const chart = createChart(['s', 's', 't', 't'].map(stack => ({data: [1], stack})));
+
+      expect(skippedEdges(chart)).toEqual([['top'], ['bottom'], ['top'], ['bottom']]);
+    });
+
+    it('should keep both ends of a stack when its first dataset is hidden and shown', function() {
+      const chart = createChart([1, 2, 3].map(value => ({data: [value]})));
+      expect(skippedEdges(chart)).toEqual([['top'], ['bottom', 'top'], ['bottom']]);
+
+      chart.hide(0);
+      expect(skippedEdges(chart).slice(1)).toEqual([['top'], ['bottom']]);
+
+      chart.show(0);
+      expect(skippedEdges(chart)).toEqual([['top'], ['bottom', 'top'], ['bottom']]);
+    });
+
+    it('should keep both ends of a stack that is ordered by the order option', function() {
+      const chart = createChart([3, 2, 1].map(order => ({data: [1], order})));
+
+      expect(skippedEdges(chart)).toEqual([['bottom'], ['bottom', 'top'], ['top']]);
+    });
+
+    it('should start the stack at a zero that is drawn with minBarLength', function() {
+      const chart = createChart([0, 1, 1].map(value => ({data: [value]})), {minBarLength: 5});
+
+      expect(skippedEdges(chart)).toEqual([['top'], ['bottom', 'top'], ['bottom']]);
+    });
+
+    it('should skip the borders at the base of a stack with positive and negative values', function() {
+      const chart = createChart([1, -1, 1, -1].map(value => ({data: [value]})));
+
+      expect(skippedEdges(chart)).toEqual([['bottom', 'top'], ['bottom', 'top'], ['bottom'], ['top']]);
+    });
+  });
+
   it('should not throw when a dataset that shares its data is no longer stacked', function() {
     const data = [{x: 0, y: 1}, {x: 1, y: 2}];
     const chart = acquireChart({
