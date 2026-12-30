@@ -1092,6 +1092,30 @@ describe('Core.scale', function() {
       grid.forEach(s => expect(s.dash).toEqual([]));
       expect(border).toEqual([]);
     });
+
+    it.each([
+      ['unset', {}, {dash: []}],
+      ['set', {tickBorderDash: [1, 5], tickBorderDashOffset: 7}, {dash: [1, 5], dashOffset: 7}]
+    ])('should not dash the tick marks with grid.dash or border.dash when tickBorderDash is %s', (_, tickOptions, expected) => {
+      const {grid} = strokesOf({
+        grid: {dash: [4, 2], dashOffset: 3, drawOnChartArea: false, drawTicks: true, ...tickOptions},
+        border: {dash: [6, 3], dashOffset: 2}
+      });
+
+      expect(grid.length).toBe(11);
+      grid.forEach(s => expect(s).toMatchObject(expected));
+    });
+
+    it('should call a scriptable border.dash and border.dashOffset with the context of the scale', () => {
+      const {border} = strokesOf({
+        border: {
+          dash: ({type}) => type === 'scale' ? [6, 3] : [1, 1],
+          dashOffset: ({type}) => type === 'scale' ? 2 : 1
+        }
+      });
+
+      expect(border).toEqual([{color: BORDER, dash: [6, 3], dashOffset: 2}]);
+    });
   });
 
   describe('Scale Title stroke', ()=>{

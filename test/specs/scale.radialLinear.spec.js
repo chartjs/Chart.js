@@ -572,6 +572,21 @@ describe('Test the radial linear scale', function() {
     rings.forEach(s => expect(s).toEqual({dash: [4, 2], dashOffset: 3}));
   });
 
+  it.each([
+    ['unset', {}],
+    ['a function that returns undefined', {dash: () => undefined}]
+  ])('should not dash the grid rings with border.dash when grid.dash is %s', function(_, grid) {
+    const rings = ringStrokesOf({grid, border: {dash: [6, 3], dashOffset: 2}});
+
+    rings.forEach(ring => expect(ring).toEqual({dash: [], dashOffset: 0}));
+  });
+
+  it('should resolve a scriptable grid.dash and grid.dashOffset for each grid ring', function() {
+    const rings = ringStrokesOf({grid: {dash: ({index}) => [index, 1], dashOffset: ({index}) => index}});
+
+    rings.forEach((ring, i) => expect(ring).toEqual({dash: [i + 1, 1], dashOffset: i + 1}));
+  });
+
   it('should get the correct distance from the center point', function() {
     var chart = window.acquireChart({
       type: 'radar',
