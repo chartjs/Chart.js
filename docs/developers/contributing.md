@@ -13,7 +13,7 @@ New contributions to the library are welcome, but we ask that you please follow 
 
 ## Pull requests
 
-We get more pull requests than we have time to review. These rules let us spend that time on the changes that are ready for it.
+We get more pull requests than we have time to review. These rules let us spend that time on the changes that are ready for it. They apply to pull requests opened after 31 December 2026.
 
 ### Start from an accepted issue
 
@@ -21,7 +21,7 @@ A pull request that changes the code needs an issue that a maintainer has labell
 
 - If there is no issue, [open one](https://github.com/chartjs/Chart.js/issues/new/choose) and wait for the label before you write the code. For a new feature or a larger change, describe the API you have in mind. You can also discuss it in the #dev channel on [Discord](https://discord.gg/HxEguTK6av).
 - Search the [open pull requests](https://github.com/chartjs/Chart.js/pulls) for the issue number first. If someone is already working on it, help with that pull request by testing or reviewing it, instead of opening a second one.
-- Fixes to the documentation, and typos anywhere, do not need an issue.
+- Fixes to the documentation, and typos anywhere, do not need an issue. Neither do maintainers' own pull requests.
 
 We may close a pull request that has no accepted issue without reviewing it. We can reopen it once the issue is accepted.
 
@@ -29,7 +29,7 @@ We may close a pull request that has no accepted issue without reviewing it. We 
 
 - Fix one problem in each pull request, and leave out unrelated refactoring and formatting.
 - For a bug fix, add a test that fails without the fix and passes with it. Run it both ways, and say in the description how it failed.
-- If the change affects what is drawn, add images from before and after it.
+- If the change affects what is drawn, add images from before and after it, or a live example.
 
 ### Using AI tools
 
@@ -43,7 +43,7 @@ We may close pull requests that nobody seems to have read or tested.
 
 ### After the review
 
-If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it.
+If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it. Do that before you force-push or delete the branch, because GitHub cannot reopen it after that.
 
 ## Joining the project
 
