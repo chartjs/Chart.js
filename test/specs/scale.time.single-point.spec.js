@@ -467,6 +467,37 @@ describe('Time scale single point tests', function() {
   describe('with bounds next to the only timestamp', function() {
     var timestamp = Date.UTC(2023, 0, 15);
 
+    describe.each(['time', 'timeseries'])('with a bar on a %s scale', function(type) {
+      describe.each(['min', 'max'])('with a bar at %s', function(bound) {
+        it.each(['auto', 'data'])('should fit the only visible bar with %s ticks', function(source) {
+          const data = [{x: timestamp, y: 3}];
+          if (source === 'data') {
+            const step = bound === 'min' ? -1 : 1;
+            data.push({x: timestamp + step, y: 3}, {x: timestamp + 2 * step, y: 3});
+          }
+          const chart = window.acquireChart({
+            type: 'bar',
+            data: {datasets: [{data}]},
+            options: {scales: {x: {type, bounds: 'ticks', [bound]: timestamp, ticks: {source}}}}
+          });
+          const scale = chart.scales.x;
+          const [bar, excluded] = chart.getDatasetMeta(0).data;
+
+          expect(scale[bound]).toBe(timestamp);
+          expect(bar.x - bar.width / 2).toBeGreaterThanOrEqual(scale.left);
+          expect(bar.x + bar.width / 2).toBeLessThanOrEqual(scale.right);
+          expect(scale.getValueForPixel(bar.x)).toBe(timestamp);
+          if (excluded) {
+            if (bound === 'min') {
+              expect(excluded.x + excluded.width / 2).toBeLessThanOrEqual(scale.left);
+            } else {
+              expect(excluded.x - excluded.width / 2).toBeGreaterThanOrEqual(scale.right);
+            }
+          }
+        });
+      });
+    });
+
     function createScale(options) {
       return window.acquireChart({
         type: 'line',
