@@ -648,9 +648,8 @@ class BasicPlatform_2 extends BasePlatform_2 {
 export interface BorderOptions {
     // (undocumented)
     color: Color;
-    dash: Scriptable<number[], ScriptableScaleContext>;
-    // (undocumented)
-    dashOffset: Scriptable<number, ScriptableScaleContext>;
+    dash: Scriptable<number[], Omit<ScriptableScaleContext, 'index' | 'tick'>>;
+    dashOffset: Scriptable<number, Omit<ScriptableScaleContext, 'index' | 'tick'>>;
     display: boolean;
     // (undocumented)
     width: number;
@@ -2588,6 +2587,8 @@ export interface FontSpec {
 export interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color, ScriptableScaleContext>;
+    dash: Scriptable<number[], ScriptableScaleContext>;
+    dashOffset: ScriptableAndArray<number, ScriptableScaleContext>;
     display: boolean;
     drawOnChartArea: boolean;
     drawTicks: boolean;

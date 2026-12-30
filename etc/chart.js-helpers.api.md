@@ -276,9 +276,8 @@ export function _bezierInterpolation(p1: SplinePoint, p2: SplinePoint, t: number
 interface BorderOptions {
     // (undocumented)
     color: Color_2;
-    dash: Scriptable<number[], ScriptableScaleContext>;
-    // (undocumented)
-    dashOffset: Scriptable<number, ScriptableScaleContext>;
+    dash: Scriptable<number[], Omit<ScriptableScaleContext, 'index' | 'tick'>>;
+    dashOffset: Scriptable<number, Omit<ScriptableScaleContext, 'index' | 'tick'>>;
     display: boolean;
     // (undocumented)
     width: number;
@@ -1927,6 +1926,8 @@ export function getStyle(el: HTMLElement, property: string): string;
 interface GridLineOptions {
     circular: boolean;
     color: ScriptableAndArray<Color_2, ScriptableScaleContext>;
+    dash: Scriptable<number[], ScriptableScaleContext>;
+    dashOffset: ScriptableAndArray<number, ScriptableScaleContext>;
     display: boolean;
     drawOnChartArea: boolean;
     drawTicks: boolean;
