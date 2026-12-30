@@ -780,6 +780,46 @@ describe('Core.scale', function() {
         chart.resize(400, 280);
         expectBorders(chart);
       });
+
+      it('should draw the grid lines in the area given by a custom scale', function() {
+        class InsetScale extends Chart.registry.getScale('linear') {
+          static id = 'inset';
+
+          drawGrid(area) {
+            super.drawGrid({...area, left: area.left + 50});
+          }
+        }
+
+        Chart.register(InsetScale);
+        try {
+          const chart = window.acquireChart({
+            type: 'scatter',
+            data: {datasets: []},
+            options: {
+              scales: {
+                x: {display: false},
+                y: {
+                  type: 'inset',
+                  min: 0,
+                  max: 10,
+                  ticks: {stepSize: 5},
+                  grid: {...grid, color: '#0000ff', lineWidth: 4},
+                  border
+                }
+              }
+            }
+          }, {canvas: {width: 300, height: 200}});
+
+          const {ctx, chartArea, scales: {y}} = chart;
+          const left = Math.round(chartArea.left);
+          const top = Math.round(y.getPixelForValue(5));
+          const pixel = (x) => Array.from(ctx.getImageData(x, top, 1, 1).data);
+          expect(pixel(left + 25)).toEqual([0, 0, 0, 0]);
+          expect(pixel(left + 75)).toEqual([0, 0, 255, 255]);
+        } finally {
+          Chart.unregister(InsetScale);
+        }
+      });
     });
   });
 
