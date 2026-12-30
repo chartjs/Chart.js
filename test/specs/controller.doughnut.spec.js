@@ -270,12 +270,19 @@ describe('Chart.controllers.doughnut', function() {
       expect(arc.innerRadius).toBeCloseToPixel(150);
     });
 
-    it('should keep a narrow arc inside the chart area', function() {
+    it('should fill the chart area with a narrow arc', function() {
       var arc = createArc({cutout: 120, rotation: -10, circumference: 20});
 
       expect(arc.innerRadius).toBeCloseToPixel(120);
-      expect(arc.y - arc.outerRadius).toBeGreaterThan(-1);
-      expect(arc.y - arc.innerRadius * Math.cos(Math.PI / 18)).toBeLessThan(513);
+      expect(arc.y - arc.outerRadius).toBeCloseToPixel(0);
+      expect(arc.y - arc.innerRadius * Math.cos(Math.PI / 18)).toBeCloseToPixel(512);
+    });
+
+    it.each([2000, '200%'])('should limit a cutout of %s to the outer radius of a narrow arc', function(cutout) {
+      var arc = createArc({cutout, rotation: 30, circumference: 30});
+
+      expect(arc.outerRadius).toBeCloseToPixel(512 / (Math.cos(Math.PI / 6) - Math.cos(Math.PI / 3)));
+      expect(arc.innerRadius).toBeCloseToPixel(arc.outerRadius);
     });
   });
 
