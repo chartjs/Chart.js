@@ -43,7 +43,9 @@ We may close pull requests that nobody seems to have read or tested.
 
 ### After the review
 
-If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it. Do that before you force-push or delete the branch, because GitHub cannot reopen it after that.
+If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it.
+
+Whenever a pull request of yours is closed and you want it reopened, do not force-push to its branch or delete it until we have reopened it. GitHub may refuse to reopen it after that.
 
 ## Joining the project
 

@@ -3,7 +3,7 @@ Please read the pull request rules first:
 https://www.chartjs.org/docs/master/developers/contributing.html#pull-requests
 
 A change to the code needs an issue labelled "status: accepted".
-Fixes to the documentation, and typos, do not.
+Fixes to the documentation, typos, and maintainers' own pull requests do not.
 -->
 
 Fixes #
@@ -26,6 +26,6 @@ Template: https://codepen.io/pen?template=wvezeOq
 
 ## Checklist
 
-- [ ] The linked issue is labelled `status: accepted`, or this only fixes documentation or a typo
+- [ ] The linked issue is labelled `status: accepted`, or this only fixes documentation or a typo, or I am a maintainer
 - [ ] No other open pull request fixes the same issue
 - [ ] I have read and run the whole change, and I can explain it
