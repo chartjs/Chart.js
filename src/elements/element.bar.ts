@@ -1,6 +1,7 @@
 import Element from '../core/core.element.js';
-import {isObject, _isBetween, _limitValue} from '../helpers/index.js';
+import {almostEquals, isObject, _isBetween, _limitValue} from '../helpers/index.js';
 import {addRoundedRectPath} from '../helpers/helpers.canvas.js';
+import {color} from '../helpers/helpers.color.js';
 import {toTRBL, toTRBLCorners} from '../helpers/helpers.options.js';
 import type {BarOptions, Point} from '../types/index.js';
 import type {ChartArea, RoundedRect, TRBL, TRBLCorners} from '../types/geometric.js';
@@ -137,8 +138,9 @@ function addNormalRectPath(ctx: CanvasRenderingContext2D, rect: RoundedRect) {
 function inflateRect(rect: BarRect, amount: number, refRect: Partial<RoundedRect> = {}): BarRect {
   const x = rect.x !== refRect.x ? -amount : 0;
   const y = rect.y !== refRect.y ? -amount : 0;
-  const w = (rect.x + rect.w !== refRect.x + refRect.w ? amount : 0) - x;
-  const h = (rect.y + rect.h !== refRect.y + refRect.h ? amount : 0) - y;
+  // The sums of a shared side can differ by a rounding error
+  const w = (almostEquals(rect.x + rect.w, refRect.x + refRect.w, 1e-6) ? 0 : amount) - x;
+  const h = (almostEquals(rect.y + rect.h, refRect.y + refRect.h, 1e-6) ? 0 : amount) - y;
   return {
     x: rect.x + x,
     y: rect.y + y,
@@ -146,6 +148,17 @@ function inflateRect(rect: BarRect, amount: number, refRect: Partial<RoundedRect
     h: rect.h + h,
     radius: rect.radius
   };
+}
+
+/**
+ * Whether a fill with the style hides what is under it. Patterns and gradients are assumed not to.
+ */
+function isOpaque(ctx: CanvasRenderingContext2D, style: unknown) {
+  if (typeof style !== 'string' || ctx.globalAlpha !== 1 || ctx.globalCompositeOperation !== 'source-over') {
+    return false;
+  }
+  const {valid, rgb} = color(style);
+  return valid && rgb.a === 1;
 }
 
 export default class BarElement extends Element<BarProps, BarOptions> {
@@ -195,10 +208,14 @@ export default class BarElement extends Element<BarProps, BarOptions> {
     ctx.save();
 
     if (outer.w !== inner.w || outer.h !== inner.h) {
+      // The border and the background are both antialiased on the edge they share, so what is behind the bar
+      // shows through there. The border can continue under an opaque background to prevent that.
+      const overlap = inflateAmount || (isOpaque(ctx, backgroundColor) ? Math.min(1, inner.w / 2, inner.h / 2) : 0);
+
       ctx.beginPath();
       addRectPath(ctx, inflateRect(outer, inflateAmount, inner));
       ctx.clip();
-      addRectPath(ctx, inflateRect(inner, -inflateAmount, outer));
+      addRectPath(ctx, inflateRect(inner, -overlap, outer));
       ctx.fillStyle = borderColor;
       ctx.fill('evenodd');
     }
