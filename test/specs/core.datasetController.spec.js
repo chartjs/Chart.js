@@ -1781,6 +1781,29 @@ describe('Chart.DatasetController', function() {
   });
 
   describe('getContext', function() {
+    /** String values distinguish the raw input from the parsed coordinates. */
+    it.each([
+      [{a: '1', b: '2'}, ['1', '2'], 'x'],
+      [{1: 5, 2: 7}, [5, 7], 'y']
+    ])('should expose raw values in data contexts and tooltips for %j', function(data, expected, indexAxis) {
+      // 1. Activate both items to check the order used by the tooltip.
+      const chart = acquireChart({
+        type: 'bar',
+        data: {datasets: [{data}]},
+        options: {animation: false, indexAxis}
+      });
+      const {controller} = chart.getDatasetMeta(0);
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+
+      expect([controller.getContext(0).raw, controller.getContext(1).raw]).toEqual(expected);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual(expected);
+
+      // 2. Switching to an array must restore positional lookup.
+      chart.data.datasets[0].data = [3, 4];
+      chart.update();
+      expect(controller.getContext(1).raw).toBe(4);
+    });
+
     it('should reflect updated data', function() {
       var chart = acquireChart({
         type: 'scatter',

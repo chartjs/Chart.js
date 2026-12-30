@@ -865,7 +865,7 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||
