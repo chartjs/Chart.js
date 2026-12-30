@@ -2603,3 +2603,17 @@ describe('Plugin.Tooltip', function() {
     }));
   });
 });
+
+it('uses object data values in tooltip items and scriptable contexts', () => {
+  const chart = acquireChart({
+    type: 'bar',
+    data: {datasets: [{data: {1: 5, 2: 7}}]},
+  });
+
+  const {controller, data} = chart.getDatasetMeta(0);
+  expect(controller.getContext(0).raw).toBe(5);
+  expect(controller.getContext(1).raw).toBe(7);
+
+  chart.tooltip.setActiveElements([{datasetIndex: 0, index: 1}], data[1]);
+  expect(chart.tooltip.dataPoints[0].raw).toBe(7);
+});

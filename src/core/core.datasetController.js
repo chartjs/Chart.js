@@ -100,11 +100,10 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
-function convertObjectDataToArray(data, meta) {
+function convertObjectDataToArray(data, meta, keys) {
   const {iScale, vScale} = meta;
   const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
   const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
-  const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
   for (i = 0, ilen = keys.length; i < ilen; ++i) {
@@ -402,9 +401,10 @@ export default class DatasetController {
     // real-time charts), we need to monitor these data modifications and synchronize
     // the internal metadata accordingly.
 
-    if (isObject(data)) {
+    this._objectDataKeys = isObject(data) ? Object.keys(data) : null;
+    if (this._objectDataKeys) {
       const meta = this._cachedMeta;
-      this._data = convertObjectDataToArray(data, meta);
+      this._data = convertObjectDataToArray(data, meta, this._objectDataKeys);
     } else if (_data !== data) {
       if (_data) {
         // This case happens when the user replaced the data array instance.
@@ -614,6 +614,14 @@ export default class DatasetController {
   /**
 	 * @protected
 	 */
+  _getRaw(index) {
+    const key = this._objectDataKeys ? this._objectDataKeys[index] : index;
+    return this.getDataset().data[key];
+  }
+
+  /**
+   * @protected
+   */
   getParsed(index) {
     return this._cachedMeta._parsed[index];
   }
@@ -843,7 +851,7 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = this._getRaw(index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||
