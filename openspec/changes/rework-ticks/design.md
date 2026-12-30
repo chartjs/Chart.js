@@ -274,4 +274,17 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 
 ## Open Questions
 
-None. The user's answers are recorded under Decisions ("Decided by the user").
+The user's answers so far are recorded under Decisions ("Decided by the user"). One question is open.
+
+**Which digits do logarithmic labels get?** The label rules above assume one step. A logarithmic axis has none: its gaps grow with the value, and `numeric` reads only the gap between the second and third tick. #12882 passes the ticks in ascending order, so a reversed axis gets the digits it has without `reverse`. Its review found three cases that remain. The user decided (2026-12-30) that they belong to this design, not to an issue of their own. No piece covers them yet.
+
+- **Thinned ticks.** With only the powers of ten kept by `afterBuildTicks`, an axis from 0.01 to 100 is labelled "0.0", "0.1", "1.0", "10.0", "100.0". The gap read (0.9) is larger than the smallest ticks. A `sampleSize` below the tick count does the same. Master does this without `reverse`; with #12882 both directions do.
+- **Which ticks are labelled depends on the direction.** `formatters.logarithmic` always labels the ticks where `index > 0.8 * ticks.length`, and on a reversed axis those are the small values. With data [1, 90] and `autoSkip: false`, 70, 80 and 90 are labelled only without `reverse`.
+- **`numeric` called from a user's callback.** On a reversed logarithmic axis it still reads the largest gap and shows "0.0" for small ticks. `docs/axes/labelling.md` recommends such a callback.
+
+Tried in that review, and not enough alone:
+
+- Digits from the closest two of the three smallest ticks fix the thinned ticks, but lengthen correct labels when `min` is off the grid ("10" becomes "10.0"): 127 of 1,500 random axes without `reverse`.
+- Digits from the two smallest ticks do the same (150 of 1,500).
+- Changing the digits only when the gap between the largest ticks is below 1 lengthens no correct label, but leaves a wrong label on 191 of 700 axes without autoskip.
+- Ordering the ticks inside `calculateDelta` would cover the callback, but also changes reversed linear axes (28 of 4,000), where it removes 4 repeated labels and adds 5.
