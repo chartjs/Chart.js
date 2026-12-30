@@ -696,6 +696,49 @@ describe('Linear Scale', function() {
     expect(chart.scales.y.max).toBe(max);
   });
 
+  it.each(['linear', 'logarithmic'])('should build numeric ticks when min and max are strings on a %s scale', function(type) {
+    function getTicks(min, max) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [10, 40]}]
+        },
+        options: {
+          scales: {
+            y: {type, min, max}
+          }
+        }
+      });
+      return chart.scales.y.ticks.map(({value, label}) => ({value, label}));
+    }
+
+    expect(getTicks('5', '50')).toEqual(getTicks(5, 50));
+    expect(getTicks('5')).toEqual(getTicks(5));
+    expect(getTicks(undefined, '50')).toEqual(getTicks(undefined, 50));
+  });
+
+  it('should ignore a min or max that is not a finite number when building the ticks', function() {
+    function getTicks(options) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [10, 40]}]
+        },
+        options: {
+          scales: {
+            y: options
+          }
+        }
+      });
+      return chart.scales.y.ticks.map(({value, label}) => ({value, label}));
+    }
+
+    expect(getTicks({min: NaN, max: 50})).toEqual(getTicks({max: 50}));
+    expect(getTicks({min: 0, max: Infinity})).toEqual(getTicks({min: 0}));
+  });
+
   describe.each([5, '20%'])('with grace %s', function(grace) {
     it.each([{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}])('should apply grace only to data bounds with %j', function(bounds) {
       var chart = window.acquireChart({
