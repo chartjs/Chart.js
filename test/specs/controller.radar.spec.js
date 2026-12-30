@@ -449,4 +449,28 @@ describe('Chart.controllers.radar', function() {
       after: []
     }]);
   });
+
+  it('should cover all values with the r axis when parsing is disabled', () => {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c', 'd'],
+        datasets: [{
+          data: [{r: 3}, {r: 9}, {r: 1}, {r: 5}]
+        }]
+      },
+      options: {
+        parsing: false
+      }
+    });
+    const {r} = chart.scales;
+
+    expect([r.min, r.max]).toEqual([1, 9]);
+
+    chart.data.labels.push('e', 'f');
+    chart.data.datasets[0].data.push({r: 10}, {r: 5});
+    chart.update();
+
+    expect([r.min, r.max]).toEqual([1, 10]);
+  });
 });

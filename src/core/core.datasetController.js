@@ -482,7 +482,7 @@ export default class DatasetController {
 	 */
   parse(start, count) {
     const {_cachedMeta: meta, _data: data} = this;
-    const {iScale, _stacked} = meta;
+    const {iScale, vScale, _stacked} = meta;
     const iAxis = iScale.axis;
 
     let sorted = start === 0 && count === data.length ? true : meta._sorted;
@@ -491,7 +491,8 @@ export default class DatasetController {
 
     if (this._parsing === false) {
       meta._parsed = data;
-      meta._sorted = true;
+      // With a single scale (radar), the data has values but no index values to sort by
+      meta._sorted = iScale !== vScale;
       parsed = data;
     } else {
       const sample = isNullOrUndef(data[start])
