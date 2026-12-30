@@ -271,9 +271,19 @@ describe('Test tick generators', function() {
       expect(getLabels(chart.scales.y).map(Number)).toEqual(values);
     });
 
+    it('should label a generated first tick whose significand has a floating point error', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [0.0003, 0.00032]}]},
+        options: {locale: 'en-US', scales: {y: {type: 'logarithmic', ticks: {autoSkip: false}}}}
+      });
+      expect(chart.scales.y.ticks[0].value).toBe(0.0003);
+      expect(Number(getLabels(chart.scales.y)[0])).toBe(0.0003);
+    });
+
     it('should not label the ticks between the labelled significands', function() {
       const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
-      const ticks = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(value => ({value}));
+      const ticks = [0.1, 0.2, 0.3, 0.4, 0.5, 0.50001, 0.7, 0.8, 0.9, 1].map(value => ({value}));
       const labels = ticks.map(({value}, index) => Chart.Ticks.formatters.logarithmic.apply(scale, [value, index, ticks]));
       expect(labels).toEqual(['0.1', '0.2', '0.3', '', '0.5', '', '', '', '', '1.0']);
     });
