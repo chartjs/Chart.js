@@ -667,6 +667,54 @@ describe('Test the radial linear scale', function() {
     });
   });
 
+  it.each([
+    {lineCount: 1, label: 'long unit name', height: 20},
+    {lineCount: 1, label: ['long unit name'], height: 20},
+    {lineCount: 2, label: ['1', 'long unit name'], height: 50},
+    {lineCount: 3, label: ['long unit name', '1', 'unit'], height: 80}
+  ])('should size the tick label backdrop to the label $label', function({lineCount, label, height}) {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['A', 'B', 'C'],
+        datasets: [{data: [1, 1, 1]}]
+      },
+      options: {
+        scales: {
+          r: {
+            min: 0,
+            max: 1,
+            ticks: {
+              stepSize: 1,
+              font: {size: 20, lineHeight: 1.5},
+              backdropPadding: {left: 1, top: 2, right: 3, bottom: 4},
+              callback: () => label
+            }
+          }
+        }
+      }
+    });
+    const {ctx} = chart;
+    const fillRect = vi.spyOn(ctx, 'fillRect');
+    const fillText = vi.spyOn(ctx, 'fillText');
+
+    chart.scales.r.drawLabels();
+
+    ctx.save();
+    ctx.font = "20px 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif";
+    const width = ctx.measureText('long unit name').width;
+    ctx.restore();
+
+    // The tick at 0 has no label. The baseline of the text is the middle of the line.
+    expect(fillText).toHaveBeenCalledTimes(lineCount);
+    expect(fillRect).toHaveBeenCalledTimes(1);
+    const [x, y, w, h] = fillRect.mock.calls[0];
+    expect(x).toBeCloseTo(-width / 2 - 1);
+    expect(y).toBeCloseTo(fillText.mock.calls[0][2] - 10 - 2);
+    expect(w).toBeCloseTo(width + 4);
+    expect(h).toBeCloseTo(height + 6);
+  });
+
   it('should correctly get the point positions in center', function() {
     var chart = window.acquireChart({
       type: 'polarArea',
