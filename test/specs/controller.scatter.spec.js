@@ -142,30 +142,29 @@ describe('Chart.controllers.scatter', function() {
   });
 
   it.each([
-    ['tension', {tension: 0.4}],
-    ['monotone interpolation', {cubicInterpolationMode: 'monotone'}]
-  ])('should curve the line like a line chart without the filler plugin (%s)', function(_, options) {
-    const [line, scatter] = ['line', 'scatter'].map((type) => {
-      const chart = window.acquireChart({
-        type,
-        data: {
-          datasets: [{
-            data: [{x: 0, y: 0}, {x: 1, y: 10}, {x: 2, y: 5}, {x: 3, y: 15}],
-            showLine: true,
-            ...options
-          }]
-        },
-        options: {
-          animation: false,
-          scales: {x: {type: 'linear'}},
-          plugins: {filler: false}
-        }
-      });
-      return chart.getDatasetMeta(0).data.map(({cp1x, cp1y, cp2x, cp2y}) => ({cp1x, cp1y, cp2x, cp2y}));
-    });
+    ['tension', {tension: 1}, 'x'],
+    ['monotone interpolation', {cubicInterpolationMode: 'monotone'}, 'x'],
+    ['monotone interpolation along the y axis', {cubicInterpolationMode: 'monotone'}, 'y']
+  ])('should curve the line like a line chart without the filler plugin (%s)', function(_, options, indexAxis) {
+    const [line, scatter] = ['line', 'scatter'].map((type) => window.acquireChart({
+      type,
+      data: {
+        datasets: [{
+          data: [{x: 0, y: 0}, {x: 1, y: 10}, {x: 2, y: 5}, {x: 3, y: 15}],
+          showLine: true,
+          ...options
+        }]
+      },
+      options: {
+        animation: false,
+        indexAxis,
+        scales: {x: {type: 'linear'}, y: {type: 'linear'}},
+        plugins: {filler: false}
+      }
+    }));
 
-    expect(line[1].cp1x).toBeDefined();
-    expect(scatter).toEqual(line);
+    expect(line.getDatasetMeta(0).data[1].cp1x).toBeDefined();
+    expect(scatter.toBase64Image()).toBe(line.toBase64Image());
   });
 
   it('should not override tooltip title and label callbacks', async() => {
