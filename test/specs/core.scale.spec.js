@@ -773,7 +773,7 @@ describe('Core.scale', function() {
           type,
           data: {
             datasets: [{
-              data: [[0, 9], [10, 1], [20, 2], [30, 9]].map(([index, value]) => ({[indexAxis]: index, [valueAxis]: value}))
+              data: [[0, -9], [10, 1], [20, 2], [30, 9]].map(([index, value]) => ({[indexAxis]: index, [valueAxis]: value}))
             }]
           },
           options: {
