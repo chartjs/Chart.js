@@ -24,7 +24,7 @@ Decimation algorithm to use for data. Options are:
 
 [LTTB](https://github.com/sveinn-steinarsson/flot-downsample) decimation reduces the number of data points significantly. This is most useful for showing trends in data using only a few data points.
 
-Missing values (`null` or `NaN`) are skipped when the points are selected. A gap is kept when it is wider than two times the average distance between the samples. A shorter gap can disappear.
+Missing values (`null` or `NaN`) are skipped when the points are selected. A single gap is kept when it is wider than two times the average distance between the selected points. It can take the place of a selected point, so a peak near it can disappear. When the data is unevenly spaced, some of several such gaps can also disappear. A shorter gap can disappear.
 
 ### Min/Max Decimation
 
