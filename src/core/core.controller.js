@@ -523,7 +523,10 @@ class Chart {
 	 */
   _resetElements() {
     each(this.data.datasets, (dataset, datasetIndex) => {
-      this.getDatasetMeta(datasetIndex).controller.reset();
+      const {controller} = this.getDatasetMeta(datasetIndex);
+      if (controller) {
+        controller.reset();
+      }
     }, this);
   }
 
@@ -1040,6 +1043,13 @@ class Chart {
   _updateVisibility(datasetIndex, dataIndex, visible) {
     const mode = visible ? 'show' : 'hide';
     const meta = this.getDatasetMeta(datasetIndex);
+    // Detach removes controllers and elements, but dataset visibility can still be set.
+    if (!meta.controller) {
+      if (!defined(dataIndex)) {
+        this.setDatasetVisibility(datasetIndex, visible);
+      }
+      return;
+    }
     const anims = meta.controller._resolveAnimations(undefined, mode);
 
     if (defined(dataIndex)) {
