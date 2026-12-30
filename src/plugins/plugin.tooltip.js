@@ -1278,7 +1278,7 @@ export class Tooltip extends Element {
     }
 
     // Find Active Elements for tooltips
-    const active = this.chart.getElementsAtEventForMode(e, options.mode, options, replay);
+    const active = this.chart._filterActive(this.chart.getElementsAtEventForMode(e, options.mode, options, replay));
 
     if (options.reverse) {
       active.reverse();
