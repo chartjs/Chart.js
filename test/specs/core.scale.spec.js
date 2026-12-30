@@ -266,6 +266,27 @@ describe('Core.scale', function() {
     expect(scale.right).toBeGreaterThan(190);
   });
 
+  it.each([24, 25])('should leave room for the last of %i labels when maxTicksLimit skips measurements', function(count) {
+    const labels = new Array(count).fill('b');
+    labels[count - 1] = 'A long last label';
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels, datasets: [{data: labels.map((_, i) => i)}]},
+      options: {
+        scales: {
+          x: {ticks: {autoSkip: false, maxTicksLimit: 11, maxRotation: 0}},
+          y: {display: false}
+        }
+      }
+    });
+
+    const x = chart.scales.x;
+    const last = x.getLabelItems()[count - 1];
+    chart.ctx.font = last.font.string;
+    const halfWidth = chart.ctx.measureText(last.label).width / 2;
+    expect(x.getPixelForTick(count - 1) + halfWidth).toBeLessThanOrEqual(chart.width);
+  });
+
   describe('given the axes display option is set to auto', function() {
     describe('for the x axes', function() {
       it('should draw the axes if at least one associated dataset is visible', function() {

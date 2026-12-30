@@ -825,11 +825,14 @@ export default class Scale extends Element {
     const widths = [];
     const heights = [];
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
+    const lastStep = Math.ceil((length - 1) / increment);
     let widestLabelSize = 0;
     let highestLabelSize = 0;
-    let i, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
+    let j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
 
-    for (i = 0; i < length; i += increment) {
+    for (let step = 0; step <= lastStep; ++step) {
+      // Always measure the last tick for edge padding, even when the stride skips it.
+      const i = Math.min(step * increment, length - 1);
       label = ticks[i].label;
       tickFont = this._resolveTickFontOptions(i);
       ctx.font = fontString = tickFont.string;
@@ -865,7 +868,7 @@ export default class Scale extends Element {
 
     return {
       first: valueAt(0),
-      last: valueAt(length - 1),
+      last: valueAt(widths.length - 1),
       widest: valueAt(widest),
       highest: valueAt(highest),
       widths,
