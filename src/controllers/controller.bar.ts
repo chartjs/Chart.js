@@ -1,4 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
+import {getPixelLimit} from '../core/core.scale.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -149,10 +150,11 @@ function findParsed(meta: BarMeta, axis: BarAxis, value: number, dataIndex: numb
 function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
+  const limit = getPixelLimit(scale._endPixel);
   let min = scale._length;
   let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
-    if (curr === 32767 || curr === -32768) {
+    if (curr === limit || curr === -32768) {
       // Ignore truncated pixels
       return;
     }

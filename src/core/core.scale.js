@@ -1,7 +1,7 @@
 import Element from './core.element.js';
 import {_alignPixel, _measureText, renderText, clipArea, unclipArea} from '../helpers/helpers.canvas.js';
 import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault} from '../helpers/helpers.core.js';
-import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
+import {toDegrees, toRadians, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
 import {autoSkip} from './core.scale.autoskip.js';
@@ -9,6 +9,11 @@ import {autoSkip} from './core.scale.autoskip.js';
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
 const getTicksLimit = (ticksLength, maxTicksLimit) => Math.min(maxTicksLimit || ticksLength, ticksLength);
+
+// Keep distant points outside the chart even when the axis reaches the 16-bit limit.
+export function getPixelLimit(endPixel) {
+  return endPixel >= 32767 ? endPixel + 32767 : 32767;
+}
 
 /**
  * @typedef { import('../types/index.js').Chart } Chart
@@ -927,7 +932,8 @@ export default class Scale extends Element {
     }
 
     const pixel = this._startPixel + decimal * this._length;
-    return _int16Range(this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel);
+    const aligned = this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel;
+    return _limitValue(aligned, -32768, getPixelLimit(this._endPixel));
   }
 
   /**
