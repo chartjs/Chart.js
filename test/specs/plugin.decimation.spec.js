@@ -361,6 +361,33 @@ describe('Plugin.decimation', function() {
       expect(dataset._decimated).toBeUndefined();
     });
 
+    it.each([
+      ['parsing is enabled', chart => {
+        chart.options.parsing = true;
+      }],
+      ['the scale changes', chart => {
+        chart.options.scales.x.type = 'logarithmic';
+      }],
+      ['the controller changes', chart => {
+        chart.data.datasets[0].type = 'bar';
+      }],
+      ['the index axis changes', chart => {
+        chart.data.datasets[0].indexAxis = 'y';
+      }]
+    ])('should render replacement data when %s', function(_, change) {
+      const dataset = {data: originalData, label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      expect(dataset.data.length).toBe(5);
+
+      const replacement = originalData.map(({x, y}) => ({x: x + 1, y: y + 10}));
+      dataset.data = replacement;
+      change(chart);
+      chart.update();
+
+      expect(dataset.data).toBe(replacement);
+      expect(chart.getDatasetMeta(0).data.length).toBe(replacement.length);
+    });
+
     it('should restore the original data when decimation is turned off', function() {
       const dataset = {data: originalData, label: 'dataset1'};
       const chart = window.acquireChart(decimatedConfig(dataset));
