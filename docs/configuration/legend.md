@@ -20,7 +20,7 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `reverse` | `boolean` | `false` | Legend will show datasets in reverse order.
 | `labels` | `object` | | See the [Legend Label Configuration](#legend-label-configuration) section below.
 | `rtl` | `boolean` | | `true` for rendering the legends from right to left. [more...](#right-to-left-text)
-| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the legend labels and title, regardless of the CSS `direction` of the canvas. It sets the order of text that mixes right-to-left and left-to-right scripts; it does not move the items. [more...](#right-to-left-text)
+| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the legend labels and title, regardless of the CSS `direction` of the canvas. It affects the order of mixed right-to-left and left-to-right text, and the place of punctuation and numbers; it does not move the items. [more...](#right-to-left-text)
 | `title` | `object` | | See the [Legend Title Configuration](#legend-title-configuration) section below.
 
 :::warning
@@ -69,8 +69,8 @@ On the other axis, `maxHeight` (top, bottom) or `maxWidth` (left, right) limits 
 
 `rtl` and `textDirection` do different things:
 
-* `rtl: true` lays the legend out from right to left: each box is drawn to the right of its label, and the items run from right to left.
-* `textDirection` sets the direction of the text itself. It changes only labels that mix scripts, such as Arabic or Hebrew with Latin words, numbers or brackets, and puts their parts in the order a reader of that language expects. A label in a single script looks the same in either direction.
+* `rtl: true` lays the legend out from right to left: each box is drawn to the right of its label. In a legend at the top or bottom the items run from right to left; in any other position they run from top to bottom, and the columns run from right to left.
+* `textDirection` sets the base direction of the text itself. It changes the order of the parts in a label that mixes right-to-left and left-to-right text, such as Arabic or Hebrew with Latin words. It can also move punctuation, signs and numbers in a label of a single script: `'rtl'` draws `Hello, World!` as `!Hello, World`. Plain words in one script look the same in either direction.
 
 For a right-to-left language, set both:
 
