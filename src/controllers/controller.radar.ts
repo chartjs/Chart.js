@@ -53,8 +53,8 @@ export default class RadarController extends DatasetController {
 
     // Update Line
     line.points = points;
-    // In resize mode only point locations change, so no need to set the points or options.
-    if (mode !== 'resize') {
+    // In resize mode only point locations change, so no need to set the options, unless this is the first update.
+    if (mode !== 'resize' || !line.options) {
       const options = this.resolveDatasetElementOptions(mode);
       if (!this.options.showLine) {
         options.borderWidth = 0;
@@ -99,10 +99,7 @@ export default class RadarController extends DatasetController {
 
   override draw(): void {
     const {dataset: line, iScale} = this._cachedMeta;
-    // The first update of a dataset can be a resize, which does not set the options
-    if (line.options) {
-      line.updateControlPoints(this.chart.chartArea, iScale.axis);
-    }
+    line.updateControlPoints(this.chart.chartArea, iScale.axis);
     super.draw();
   }
 }

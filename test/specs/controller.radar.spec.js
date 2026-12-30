@@ -112,7 +112,7 @@ describe('Chart.controllers.radar', function() {
     expect(withoutFiller.toBase64Image()).toBe(withFiller.toBase64Image());
   });
 
-  it('should not throw when the first update of a dataset is a resize', function() {
+  it('should draw the line when the first update of a dataset is a resize', function() {
     const chart = window.acquireChart({
       type: 'radar',
       data: {
@@ -126,7 +126,11 @@ describe('Chart.controllers.radar', function() {
 
     chart.data.datasets.push({data: [3, 1, 2], tension: 0.4});
 
-    expect(() => chart.resize(300, 300)).not.toThrow();
+    chart.resize(300, 300);
+    const resized = chart.toBase64Image();
+    chart.update();
+
+    expect(resized).toBe(chart.toBase64Image());
   });
 
   it('should draw all elements with object notation and default key', function() {
