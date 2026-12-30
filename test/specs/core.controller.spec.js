@@ -1580,6 +1580,41 @@ describe('Chart', function() {
       await complete;
     });
 
+    // https://github.com/chartjs/Chart.js/issues/12900
+    it('should honor dataset visibility changes on reattach after hide, show and reset', async function() {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}, {data: [3, 4], hidden: true}]
+        },
+        options: {responsive: true, animation: false}
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 400px'}
+      });
+      const wrapper = chart.canvas.parentNode;
+      const parent = wrapper.parentNode;
+
+      wrapper.remove();
+      await Promise.resolve();
+      expect(chart.attached).toBe(false);
+
+      chart.hide(0);
+      chart.show(1);
+      chart.show(0, 1);
+      chart.hide(1, 0);
+      chart.reset();
+      expect(chart.isDatasetVisible(0)).toBe(false);
+      expect(chart.isDatasetVisible(1)).toBe(true);
+      expect(chart.getDatasetMeta(0).controller).toBeNull();
+
+      parent.appendChild(wrapper);
+      await Promise.resolve();
+      expect(chart.attached).toBe(true);
+      expect(chart.getSortedVisibleDatasetMetas().map(meta => meta.index)).toEqual([1]);
+    });
+
     // https://github.com/chartjs/Chart.js/issues/3521
     it('should resize the canvas after the wrapper has been re-attached to the DOM', async function() {
       let done;
