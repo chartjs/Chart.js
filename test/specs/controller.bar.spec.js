@@ -1802,6 +1802,24 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  it('should ignore points past a wide axis when sizing the bars', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c', 'd'],
+        datasets: [{data: [1, 2, 3, 4]}]
+      },
+      options: {
+        responsive: false,
+        scales: {x: {min: 'b', max: 'b'}}
+      }
+    }, {canvas: {width: 40000, height: 100}});
+    const bar = chart.getDatasetMeta(0).data[1];
+
+    // the only category in view, so the bar gets the whole axis
+    expect(bar.width).toBeCloseTo(chart.scales.x.width * 0.8 * 0.9);
+  });
+
   it('should not give a slot to a line dataset on a second index axis', function() {
     var chart = window.acquireChart({
       type: 'bar',
