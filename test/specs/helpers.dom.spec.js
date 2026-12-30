@@ -391,6 +391,38 @@ describe('DOM helpers tests', function() {
       expect(Math.abs(pos3.y - Math.round((event.clientY - rect3.y - 10) / 360 * 400))).toBeLessThanOrEqual(1);
     });
 
+    it.each([
+      {style: '', scaleX: 0.5, scaleY: 0.5, expected: {x: 50, y: 100}},
+      {style: '', scaleX: 2, scaleY: 0.5, expected: {x: 50, y: 100}},
+      {style: 'padding: 10px; border: 5px solid black', scaleX: 1, scaleY: 1, expected: {x: 41, y: 100}},
+      {style: 'padding: 10px; border: 5px solid black', scaleX: 1.5, scaleY: 1.5, expected: {x: 41, y: 100}}
+    ])('should account for scale($scaleX, $scaleY) in the clientX/Y fallback with style "$style"', function({style, scaleX, scaleY, expected}) {
+      const chart = window.acquireChart({options: {devicePixelRatio: 2}}, {canvas: {height: 200, width: 200, style}});
+      const {canvas} = chart;
+      canvas.parentNode.style.transform = `scale(${scaleX}, ${scaleY})`;
+      const rect = canvas.getBoundingClientRect();
+      const touch = {
+        clientX: rect.left + 50 * scaleX,
+        clientY: rect.top + 100 * scaleY
+      };
+
+      expect(helpers.getRelativePosition({touches: [touch]}, chart)).toEqual(expected);
+      // offsetX/Y of a mouse event are right without the scale.
+      let mouse;
+      canvas.addEventListener('mousemove', (event) => {
+        mouse = helpers.getRelativePosition(event, chart);
+      });
+      canvas.dispatchEvent(new MouseEvent('mousemove', touch));
+      expect(mouse).toEqual(expected);
+    });
+
+    it('should return a position for a touch on a hidden canvas', function() {
+      const chart = window.acquireChart({}, {canvas: {height: 200, width: 200}});
+      chart.canvas.style.display = 'none';
+
+      expect(helpers.getRelativePosition({touches: [{clientX: 50, clientY: 100}]}, chart)).toEqual({x: 50, y: 100});
+    });
+
     it ('should get the correct relative position for a node in a ShadowRoot', function() {
       const event = {
         offsetX: 50,

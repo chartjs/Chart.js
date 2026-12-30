@@ -1712,6 +1712,51 @@ describe('Chart', function() {
       await complete;
     });
 
+    it('should redraw a chart detached while a resize is pending', async function() {
+      var chart = acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'width: 320px; height: 350px'
+        }
+      });
+
+      var wrapper = chart.canvas.parentNode;
+      var parent = wrapper.parentNode;
+
+      // remove the canvas after a resize observation, before its throttled callback runs on the next frame
+      await new Promise((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          parent.removeChild(wrapper);
+          resolve();
+        });
+        observer.observe(wrapper);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(chart.attached).toBe(false);
+      expect(chart.width).toBe(0);
+
+      const render = vi.spyOn(chart, 'render');
+      parent.appendChild(wrapper);
+      await vi.waitFor(() => expect(render).toHaveBeenCalled());
+
+      expect(chart).toBeChartOfSize({
+        dw: 320, dh: 350,
+        rw: 320, rh: 350,
+      });
+    });
+
     it('should detect attach/detach in series', async function() {
       let done;
       const complete = new Promise((resolve) => {
@@ -2176,6 +2221,80 @@ describe('Chart', function() {
       var finalY = chart.scales.y.getPixelForValue(5);
       expect(point.y).toBeCloseTo(baseY, 0);
       expect(point.y).not.toBeCloseTo(finalY, 0);
+    });
+  });
+
+  // https://github.com/chartjs/Chart.js/issues/11550
+  // https://github.com/chartjs/Chart.js/issues/11555
+  describe('initial animation in a container that is hidden at first', function() {
+    function createHidden(type) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 5, 2]}]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {duration: 1000},
+          plugins: {legend: false}
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'display: none; width: 300px; height: 200px; position: relative'
+        }
+      });
+
+      expect(chart.width).toBe(0);
+      return chart;
+    }
+
+    // Resolves after the update with the new size, before the next animation frame
+    function show(chart) {
+      return new Promise((resolve) => {
+        const update = chart.update;
+        chart.update = function(mode) {
+          update.call(this, mode);
+          resolve();
+        };
+        chart.canvas.parentNode.style.display = 'block';
+      });
+    }
+
+    it('should start the bars from the base', async function() {
+      const chart = createHidden('bar');
+      chart.stop();
+      await show(chart);
+
+      const bar = chart.getDatasetMeta(0).data[1];
+      expect(bar.y).toBeCloseToPixel(chart.scales.y.getBasePixel());
+      expect(bar.x).toBeCloseToPixel(chart.scales.x.getPixelForValue(1));
+      expect(bar.width).toBeCloseToPixel(bar.getProps(['width'], true).width);
+    });
+
+    it('should not scale the arcs of a pie', async function() {
+      const chart = createHidden('pie');
+      chart.stop();
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
+      expect(arc.x).toBeCloseToPixel(150);
+      expect(arc.y).toBeCloseToPixel(100);
+      expect(arc.circumference).toBe(0);
+    });
+
+    it('should start over when shown while the hidden chart still animates', async function() {
+      const chart = createHidden('doughnut');
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.circumference).toBe(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
     });
   });
 
@@ -3018,6 +3137,39 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(1)).toBe(true);
       expect(chart.getDataVisibility(2)).toBe(false);
       expect(chart.getDataVisibility(3)).toBe(true);
+    });
+
+    describe('when several data items are hidden', function() {
+      function getHidden(values, hidden, change) {
+        const chart = acquireChart({
+          type: 'pie',
+          data: {
+            labels: [],
+            datasets: [{data: values}]
+          }
+        });
+        hidden.forEach(value => chart.toggleDataVisibility(values.indexOf(value)));
+
+        change(chart.data.datasets[0].data);
+        chart.update();
+
+        return values.filter((value, index) => !chart.getDataVisibility(index));
+      }
+
+      it('should keep all of them hidden when data is inserted before them', function() {
+        expect(getHidden([1, 2, 3, 4], [2, 3], data => data.unshift(0))).toEqual([2, 3]);
+        expect(getHidden([1, 2, 3, 4], [1, 2, 3], data => data.splice(1, 0, 0))).toEqual([1, 2, 3]);
+      });
+
+      it('should not hide other data when some of them are removed', function() {
+        expect(getHidden([1, 2, 3, 4, 5], [3, 5], data => data.splice(1, 3))).toEqual([5]);
+        expect(getHidden([1, 2, 3], [2, 3], data => data.splice(1, 2))).toEqual([]);
+      });
+
+      it('should not hide data that was shown again', function() {
+        // 1 is hidden and shown again
+        expect(getHidden([1, 2, 3], [1, 1, 2], data => data.unshift(0))).toEqual([2]);
+      });
     });
 
     it('should leave data visibility indices intact when data changes in non-uniform way', function() {

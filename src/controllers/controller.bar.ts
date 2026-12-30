@@ -509,7 +509,7 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale}} = this;
+    const {index, _cachedMeta: {vScale, _stacked}} = this;
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
@@ -519,7 +519,8 @@ export default class BarController extends DatasetController {
       const parsed: BarParsed = this.getParsed(i);
       const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
-      const stack = (parsed._stacks || {})[vScale.axis];
+      // The parsed items can keep their stacks after the dataset is no longer stacked
+      const stack = _stacked && parsed._stacks ? parsed._stacks[vScale.axis] : undefined;
 
       const properties: BarProperties = {
         horizontal,
@@ -611,8 +612,8 @@ export default class BarController extends DatasetController {
 
   getFirstScaleIdForIndexAxis(): string {
     const scales = this.chart.scales;
-    const indexScaleId = this.chart.options.indexAxis;
-    return Object.keys(scales).filter(key => scales[key].axis === indexScaleId).shift();
+    const indexAxis = this._cachedMeta.indexAxis;
+    return Object.keys(scales).filter(key => scales[key].axis === indexAxis).shift();
   }
 
   /**
@@ -629,7 +630,7 @@ export default class BarController extends DatasetController {
         continue;
       }
       axis[valueOrDefault(
-        this.chart.options.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
+        this._cachedMeta.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
       )] = true;
     }
     return Object.keys(axis);
@@ -793,7 +794,7 @@ export default class BarController extends DatasetController {
       const range = options.barThickness === 'flex'
         ? computeFlexCategoryTraits(index, ruler, options, stackCount * axisCount)
         : computeFitCategoryTraits(index, ruler, options, stackCount * axisCount);
-      const axisID = this.chart.options.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
+      const axisID = this._cachedMeta.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
       const axisNumber = this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis()));
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);

@@ -1,5 +1,5 @@
 import adapters from '../core/core.adapters.js';
-import {callback as call, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
+import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
@@ -369,9 +369,14 @@ export default class TimeScale extends Scale {
     min = isFinite(min) && !isNaN(min) ? min : +adapter.startOf(Date.now(), unit);
     max = isFinite(max) && !isNaN(max) ? max : +adapter.endOf(Date.now(), unit) + 1;
 
-    // Make sure that max is strictly higher than min (required by the timeseries lookup table)
-    this.min = Math.min(min, max - 1);
-    this.max = Math.max(min + 1, max);
+    // Keep max above min for the timeseries lookup table without moving a lone user bound.
+    // With offset, pad both sides for a bar at that bound, or it can be cut off.
+    const singleBound = minDefined !== maxDefined;
+    const barAtBound = singleBound && options.offset && options.bounds === 'data' && min === max
+      && this.getDataTimestamps().includes(min);
+    const keepBound = singleBound && !barAtBound;
+    this.min = keepBound && minDefined ? min : Math.min(min, max - 1);
+    this.max = keepBound && maxDefined ? max : Math.max(min + 1, max);
     this._paddedValue = min === max ? min : undefined;
   }
 
@@ -402,9 +407,10 @@ export default class TimeScale extends Scale {
     let {min, max} = this;
 
     if (options.bounds === 'ticks' && timestamps.length) {
-      min = this._userMin || timestamps[0];
-      max = this._userMax || timestamps[timestamps.length - 1];
-      Object.assign(this, padRange(min, max, !!this._userMin, !!this._userMax));
+      const {minDefined, maxDefined} = this.getUserBounds();
+      min = finiteOrDefault(this._userMin, timestamps[0]);
+      max = finiteOrDefault(this._userMax, timestamps[timestamps.length - 1]);
+      Object.assign(this, padRange(min, max, minDefined, maxDefined));
     }
 
     // Filter with the resolved bounds, not with the padded range

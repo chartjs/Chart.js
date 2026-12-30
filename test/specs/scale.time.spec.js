@@ -783,6 +783,23 @@ describe('Time scale tests', function() {
     });
   });
 
+  it.each([true, false])('should space shrinking millisecond gaps evenly (normalized=%s)', function(normalized) {
+    const times = [0, 4, 7, 9, 10];
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {datasets: [{data: times.map((x, y) => ({x, y}))}]},
+      options: {normalized, scales: {x: {type: 'timeseries'}}}
+    });
+    const scale = chart.scales.x;
+    const points = chart.getDatasetMeta(0).data;
+
+    times.forEach((time, index) => {
+      const pixel = scale.left + scale.width * index / (times.length - 1);
+      expect(points[index].x).toBeCloseToPixel(pixel);
+      expect(scale.getValueForPixel(pixel)).toBeCloseTo(time);
+    });
+  });
+
   describe.each([true, false])('when normalized is %s and scale type', function(normalized) {
     describe('is "timeseries"', function() {
       let chart;
@@ -993,6 +1010,39 @@ describe('Time scale tests', function() {
         expect(scale.getPixelForValue(moment('02/23 11:00', 'MM/DD HH:mm').valueOf())).toBeCloseToPixel(426);
         expect(getLabels(scale)).toEqual([
           'Feb 20', 'Feb 21', 'Feb 22', 'Feb 23', 'Feb 24']);
+      });
+    });
+  });
+
+  describe('when min or max is the epoch', function() {
+    ['time', 'timeseries'].forEach(function(type) {
+      ['auto', 'data', 'labels'].forEach(function(source) {
+        ['data', 'ticks'].forEach(function(bounds) {
+          function createTimeScale(labels, options) {
+            return window.acquireChart({
+              type: 'line',
+              data: {
+                labels: labels,
+                datasets: [{data: [1, 2]}]
+              },
+              options: {
+                scales: {
+                  x: {type: type, bounds: bounds, ticks: {source: source}, ...options}
+                }
+              }
+            }).scales.x;
+          }
+
+          it('should use it for type "' + type + '", ticks.source "' + source + '" and bounds "' + bounds + '"', function() {
+            const start = createTimeScale([1000, 2000], {min: 0});
+            expect(start.min).toBe(0);
+            expect(start.max).toBe(2000);
+
+            const end = createTimeScale([-2000, -1000], {max: 0});
+            expect(end.min).toBe(-2000);
+            expect(end.max).toBe(0);
+          });
+        });
       });
     });
   });

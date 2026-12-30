@@ -123,7 +123,7 @@ function isStacked(scale, meta) {
 }
 
 // The parsed items of a radial chart have no index: its only scale holds the value
-const isRadial = ({iScale, vScale}) => iScale === vScale;
+const isRadial = ({iScale, vScale}) => Boolean(vScale) && iScale === vScale;
 
 function getStackKey(indexScale, valueScale, meta) {
   return `${indexScale.id}.${valueScale.id}.${meta.stack || meta.type}`;
@@ -155,13 +155,14 @@ function getLastIndexInStack(stack, metas, positive) {
 }
 
 function updateStacks(controller, parsed, start = 0) {
-  if (!parsed.length) {
+  const {chart, _cachedMeta: meta} = controller;
+  const {iScale, vScale, index: datasetIndex} = meta;
+  // Doughnut and pie datasets have no scales to stack on
+  if (!parsed.length || !vScale) {
     return;
   }
 
-  const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
-  const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
