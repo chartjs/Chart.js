@@ -991,6 +991,40 @@ describe('Core.scale', function() {
     });
   });
 
+  describe('Vertical tick label alignment', () => {
+    it.each([
+      {align: 'start', baseline: 'top', anchorLine: 0},
+      {align: 'center', baseline: 'middle', anchorLine: 1},
+      {align: 'end', baseline: 'bottom', anchorLine: 2}
+    ])('should align a three-line label with its tick using $align', ({align, baseline, anchorLine}) => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A', 'B'], datasets: [{data: [10, 20]}]},
+        options: {
+          scales: {
+            y: {
+              min: 10,
+              max: 20,
+              ticks: {
+                align,
+                autoSkip: false,
+                callback: value => [String(value), 'energy', 'kWh']
+              }
+            }
+          }
+        }
+      });
+
+      const scale = chart.scales.y;
+      const items = scale.getLabelItems();
+      expect(items.length).toBeGreaterThan(1);
+      items.forEach(({font, textOffset, options}, index) => {
+        expect(options.textBaseline).toBe(baseline);
+        expect(options.translation[1] + textOffset + anchorLine * font.lineHeight).toBeCloseTo(scale.getPixelForTick(index));
+      });
+    });
+  });
+
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({
