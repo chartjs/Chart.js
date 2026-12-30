@@ -36,7 +36,7 @@ export default class PolarAreaController extends DatasetController {
           generateLabels(chart) {
             const data = chart.data;
             if (data.labels.length && data.datasets.length) {
-              const {labels: {pointStyle, color}} = chart.legend.options;
+              const {labels: {pointStyle, color, useBorderRadius, borderRadius}} = chart.legend.options;
 
               return data.labels.map((label, i) => {
                 const meta = chart.getDatasetMeta(0);
@@ -47,8 +47,12 @@ export default class PolarAreaController extends DatasetController {
                   fillStyle: style.backgroundColor,
                   strokeStyle: style.borderColor,
                   fontColor: color,
+                  lineDash: style.borderDash,
+                  lineDashOffset: style.borderDashOffset,
+                  lineJoin: style.borderJoinStyle,
                   lineWidth: style.borderWidth,
                   pointStyle: pointStyle,
+                  borderRadius: useBorderRadius && (borderRadius || style.borderRadius),
                   hidden: !chart.getDataVisibility(i),
 
                   // Extra data used for toggling the correct item

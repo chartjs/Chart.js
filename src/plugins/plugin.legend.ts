@@ -545,7 +545,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       ctx.lineWidth = lineWidth;
       ctx.strokeStyle = valueOrDefault(legendItem.strokeStyle, defaultColor);
 
-      ctx.setLineDash(valueOrDefault(legendItem.lineDash, []));
+      ctx.setLineDash(legendItem.lineDash || []);
 
       if (usePointStyle) {
         const drawOptions = {
