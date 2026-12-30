@@ -1,6 +1,6 @@
 ## Why
 
-The legend works out its layout three times: once when it is fitted, once when its hit boxes are placed, and once more while it is drawn, each time with its own measuring and wrapping. When the three disagree, items go missing, overlap, crash the chart or cannot be clicked (#12345, #12196, #11824, #12067, #11805, #11850). Around the legend, clicking, hovering and hiding datasets also misbehave (#11538, #11801, #10882, #10120), and two legend callbacks break type inference (#10442).
+The legend works out its layout three times: once when it is fitted, once when its hit boxes are placed, and once more while it is drawn, each time with its own measuring and wrapping. When the three disagree, items go missing, overlap, crash the chart or cannot be clicked (#12345, #12196, #11824, #12067, #11805, #11850). Around the legend, clicking, hovering and hiding datasets also misbehave (#11538, #11801, #10882), and two legend callbacks break type inference (#10442).
 
 ## What Changes
 
@@ -23,9 +23,8 @@ The legend works out its layout three times: once when it is fitted, once when i
   - a legend item's `textDecoration` and `labels.decorationWidth` style the text (strike-through, underline or none);
   - `padding` sets the space around the legend's items and title.
 - Data visibility changes (minor release):
-  - when `data.labels` is replaced by a new array, the hidden state follows the labels instead of the indices;
   - a hidden bar data item (hidden with `toggleDataVisibility` or `hide`) no longer counts towards the value axis or stack totals, so bars and lines stacked on it move toward the base.
-- No change is **BREAKING**. The behaviour changes that users can notice are listed in the release notes of their pieces: the tooltip closing outside the chart area, hidden state following labels, and, for hidden bars, the value axis shrinking and stacked bars and lines moving.
+- No change is **BREAKING**. The behaviour changes that users can notice are listed in the release notes of their pieces: the tooltip closing outside the chart area and, for hidden bars, the value axis shrinking and stacked bars and lines moving.
 
 ## Capabilities
 
@@ -35,7 +34,7 @@ The legend works out its layout three times: once when it is fitted, once when i
 - `legend-item-style`: how a legend item's symbol and text are styled.
 - `legend-events`: which pointer events run the legend's (and the chart's) click, hover and leave callbacks.
 - `active-elements`: which elements are active, and when the pointer's active elements end.
-- `data-visibility`: how hidden datasets and data items behave when they are hidden, replaced or measured by an axis.
+- `data-visibility`: how hidden datasets and data items behave when they are hidden or measured by an axis.
 - `legend-typings`: what the TypeScript types infer from legend options.
 
 ### Modified Capabilities
@@ -57,7 +56,7 @@ None. `openspec/specs/` holds no specs yet.
   - `docs/developers/api.md`;
   - `docs/samples/legend/html.md`, and a new legend item styling sample.
 - Public fields `legendHitBoxes`, `lineWidths` and `columnSizes` keep their meaning. The hit boxes gain private fields.
-- Releases: P1 to P13 and P19 are fixes, docs and refactors for patch releases (4.6.x). P14 to P18 add options or change visible defaults, so they go in 4.7.0.
+- Releases: P1 to P13 and P19 are fixes, docs and refactors for patch releases (4.6.x). P14 to P16 and P18 add options or change visible defaults, so they go in 4.7.0. P17 was withdrawn (design.md, decision 27).
 - Open pull requests:
   - #12346, #12330, #12187 and #12316 are the first pieces, in that order. #12187 and #12316 need changes by their authors.
   - #12205 is superseded by #12346; its test moves into P1 with credit.
