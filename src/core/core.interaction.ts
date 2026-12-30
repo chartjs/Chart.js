@@ -76,7 +76,7 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
       const el = data[0] as InteractionElement;
       const range = typeof el.getRange === 'function' && el.getRange(axis as 'x' | 'y');
       if (range) {
-        // On a reversed index scale the pixels descend, so the low index is at the high pixel
+        // Where the pixels descend (e.g. a reversed x scale, or a linear y scale without reverse), the low index is at the high pixel
         const delta = iScale._reversePixels ? -range : range;
         const start = lookupMethod(data as unknown as LookupTable, axis, value - delta);
         const end = lookupMethod(data as unknown as LookupTable, axis, value + delta);
@@ -258,7 +258,7 @@ function getNearestCartesianItems(
     }
   }
 
-  evaluateInteractionItems(chart, axis, position, evaluationFunc);
+  evaluateInteractionItems(chart, axis, position, evaluationFunc, intersect);
   return items;
 }
 
