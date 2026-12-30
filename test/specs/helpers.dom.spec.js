@@ -529,6 +529,56 @@ describe('DOM helpers tests', function() {
       expect(chartPosition).not.toBeNull();
       expect(nativePosition).toEqual({x: chartPosition.x, y: chartPosition.y});
     });
+
+    const acquireBarChart = (wrapperStyle = '', canvasStyle = '') => window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [10, 20, 30]}]},
+      options: {responsive: false, animation: false}
+    }, {
+      canvas: {height: 200, width: 300, style: canvasStyle},
+      wrapper: {style: 'position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; ' + wrapperStyle}
+    });
+
+    it.each([
+      {on: 'the container', style: 'zoom: 2', zoom: 2},
+      {on: 'the container', style: 'zoom: 0.5', zoom: 0.5},
+      {on: 'the canvas', style: 'zoom: 2', zoom: 2},
+      {on: 'the container', style: 'transform: rotate(90deg)', zoom: 1, rotated: true},
+      {on: 'the container', style: 'zoom: 1.5; transform: rotate(90deg)', zoom: 1.5, rotated: true}
+    ])('should activate the hovered element with $style on $on', async function({on, style, zoom, rotated}) {
+      const chart = on === 'the canvas' ? acquireBarChart('', style) : acquireBarChart(style);
+      const {x, y} = chart.getDatasetMeta(0).data[1].getCenterPoint();
+      const {width} = chart.canvas.getBoundingClientRect();
+
+      // Relative to the top left corner of the canvas on the screen, in zoomed pixels.
+      const point = rotated ? {x: width - y * zoom, y: x * zoom} : {x: x * zoom, y: y * zoom};
+      await triggerMouseEvent(chart, 'mousemove', point);
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+    });
+
+    it('should activate the hovered element in a browser without currentCSSZoom', async function() {
+      const chart = acquireBarChart();
+      Object.defineProperty(chart.canvas, 'currentCSSZoom', {value: undefined});
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1].getCenterPoint());
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+    });
+
+    // Firefox on a desktop has no Touch.
+    it.skipIf(typeof Touch === 'undefined')('should activate the touched element with zoom: 2 on the container', async function() {
+      const chart = acquireBarChart('zoom: 2');
+      const {x, y} = chart.getDatasetMeta(0).data[1].getCenterPoint();
+      const {left, top} = chart.canvas.getBoundingClientRect();
+      const touch = new Touch({identifier: 1, target: chart.canvas, clientX: left + x * 2, clientY: top + y * 2});
+
+      const touched = new Promise((resolve) => window.afterEvent(chart, 'touchmove', resolve));
+      chart.canvas.dispatchEvent(new TouchEvent('touchmove', {touches: [touch]}));
+      await touched;
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+    });
   });
 
   it('should respect aspect ratio and container width', () => {
