@@ -1765,7 +1765,45 @@ describe('Chart.DatasetController', function() {
     });
   });
 
+  /** Segment callbacks receive the point elements, not their data contexts. */
+  it.each(['line', 'scatter'])('should expose raw object values on %s segment endpoints', function(type) {
+    // 1. Use numeric keys that overlap the element indices.
+    const borderColor = vi.fn(() => 'red');
+    acquireChart({
+      type,
+      data: {datasets: [{data: {1: '5', 2: '7'}, showLine: true, segment: {borderColor}}]},
+      options: {animation: false}
+    });
+
+    // 2. The original strings must survive numeric parsing.
+    const {p0, p1} = borderColor.mock.calls[0][0];
+    expect([p0.raw, p1.raw]).toEqual(['5', '7']);
+  });
+
   describe('getContext', function() {
+    /** String values distinguish the raw input from the parsed coordinates. */
+    it.each([
+      [{a: '1', b: '2'}, ['1', '2'], 'x'],
+      [{1: 5, 2: 7}, [5, 7], 'y']
+    ])('should expose raw values in data contexts and tooltips for %j', function(data, expected, indexAxis) {
+      // 1. Activate both items to check the order used by the tooltip.
+      const chart = acquireChart({
+        type: 'bar',
+        data: {datasets: [{data}]},
+        options: {animation: false, indexAxis}
+      });
+      const {controller} = chart.getDatasetMeta(0);
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+
+      expect([controller.getContext(0).raw, controller.getContext(1).raw]).toEqual(expected);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual(expected);
+
+      // 2. Switching to an array must restore positional lookup.
+      chart.data.datasets[0].data = [3, 4];
+      chart.update();
+      expect(controller.getContext(1).raw).toBe(4);
+    });
+
     it('should reflect updated data', function() {
       var chart = acquireChart({
         type: 'scatter',

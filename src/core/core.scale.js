@@ -1,7 +1,7 @@
 import Element from './core.element.js';
 import {_alignPixel, _measureText, renderText, clipArea, unclipArea} from '../helpers/helpers.canvas.js';
 import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault} from '../helpers/helpers.core.js';
-import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
+import {toDegrees, toRadians, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
 import {autoSkip} from './core.scale.autoskip.js';
@@ -9,6 +9,11 @@ import {autoSkip} from './core.scale.autoskip.js';
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
 const getTicksLimit = (ticksLength, maxTicksLimit) => Math.min(maxTicksLimit || ticksLength, ticksLength);
+
+// Keep distant points outside the chart even when the axis reaches the 16-bit limit.
+export function getPixelLimit(endPixel) {
+  return endPixel >= 32767 ? endPixel + 32767 : 32767;
+}
 
 /**
  * @typedef { import('../types/index.js').Chart } Chart
@@ -943,7 +948,8 @@ export default class Scale extends Element {
     }
 
     const pixel = this._startPixel + decimal * this._length;
-    return _int16Range(this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel);
+    const aligned = this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel;
+    return _limitValue(aligned, -32768, getPixelLimit(this._endPixel));
   }
 
   /**
@@ -1030,7 +1036,7 @@ export default class Scale extends Element {
   /**
 	 * @private
 	 */
-  _computeGridLineItems(chartArea) {
+  _computeGridLineItems(chartArea, borderOnly = false) {
     const axis = this.axis;
     const chart = this.chart;
     const options = this.options;
@@ -1103,6 +1109,11 @@ export default class Scale extends Element {
       x2 = chartArea.right;
     }
 
+    this._borderValue = borderValue;
+    if (borderOnly) {
+      return items;
+    }
+
     const limit = valueOrDefault(options.ticks.maxTicksLimit, ticksLength);
     const step = Math.max(1, Math.ceil(ticksLength / limit));
     for (i = 0; i < ticksLength; i += step) {
@@ -1156,7 +1167,6 @@ export default class Scale extends Element {
     }
 
     this._ticksLength = ticksLength;
-    this._borderValue = borderValue;
 
     return items;
   }
@@ -1280,7 +1290,12 @@ export default class Scale extends Element {
         }
       } else {
         y = pixel;
-        textOffset = (1 - lineCount) * lineHeight / 2;
+        textOffset = (1 - lineCount) * lineHeight;
+        if (textBaseline === 'top') {
+          textOffset = 0;
+        } else if (textBaseline === 'middle') {
+          textOffset /= 2;
+        }
       }
 
       let backdrop;
@@ -1293,12 +1308,13 @@ export default class Scale extends Element {
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
 
+        // `textOffset` is the baseline of the first line
         switch (textBaseline) {
         case 'middle':
-          top -= height / 2;
+          top -= lineHeight / 2;
           break;
         case 'bottom':
-          top -= height;
+          top -= lineHeight;
           break;
         default:
           break;
@@ -1544,6 +1560,10 @@ export default class Scale extends Element {
       return;
     }
     const lastLineWidth = grid.setContext(this.getContext(0)).lineWidth;
+    // A custom scale can pass a different area to drawGrid, so leave the grid lines for it to compute.
+    if (!this._gridLineItems) {
+      this._computeGridLineItems(chart.chartArea, true);
+    }
     const borderValue = this._borderValue;
     let x1, x2, y1, y2;
 
