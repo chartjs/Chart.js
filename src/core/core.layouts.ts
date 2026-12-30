@@ -28,7 +28,6 @@ interface LayoutBox {
 }
 
 interface LayoutStack {
-  count: number;
   placed?: number;
   weight?: number;
   size?: number;
@@ -86,7 +85,8 @@ function wrapBoxes(boxes: LayoutBoxItem[]) {
       pos,
       horizontal: box.isHorizontal(),
       weight: box.weight,
-      stack: stack && (pos + stack),
+      // only boxes at a static position are stacked
+      stack: stack && STATIC_POSITIONS.includes(pos) ? pos + stack : undefined,
       stackWeight
     });
   }
@@ -96,12 +96,11 @@ function wrapBoxes(boxes: LayoutBoxItem[]) {
 function buildStacks(layouts: LayoutBox[]) {
   const stacks: Record<string, LayoutStack> = {};
   for (const wrap of layouts) {
-    const {stack, pos, stackWeight} = wrap;
-    if (!stack || !STATIC_POSITIONS.includes(pos)) {
+    const {stack, stackWeight} = wrap;
+    if (!stack) {
       continue;
     }
-    const _stack = stacks[stack] || (stacks[stack] = {count: 0, placed: 0, weight: 0, size: 0});
-    _stack.count++;
+    const _stack = stacks[stack] || (stacks[stack] = {placed: 0, weight: 0, size: 0});
     _stack.weight += stackWeight;
   }
   return stacks;
@@ -167,14 +166,14 @@ function updateDims(chartArea: LayoutArea, params: LayoutParams, layout: LayoutB
 
   // dynamically placed boxes size is not considered
   if (!isObject(pos)) {
-    if (layout.size) {
-      // this layout was already counted for, lets first reduce old size
-      chartArea[pos] -= layout.size;
-    }
-    const stack = stacks[layout.stack] || {size: 0, count: 1};
-    stack.size = Math.max(stack.size, layout.horizontal ? box.height : box.width);
-    layout.size = stack.size / stack.count;
-    chartArea[pos] += layout.size;
+    // Stacked boxes share a column or a row, which is as large as the largest of them.
+    // A negative size, e.g. from a negative title padding, takes no room.
+    const stack = stacks[layout.stack];
+    const {size: oldSize = 0} = stack || layout;
+    const boxSize = layout.horizontal ? box.height : box.width;
+    const size = Math.max(stack ? oldSize : 0, boxSize);
+    (stack || layout).size = size;
+    chartArea[pos] += size - oldSize;
   }
 
   if (box.getPadding) {
@@ -254,16 +253,6 @@ function fitBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutParam
   return refit && fitBoxes(refitBoxes, chartArea, params, stacks) || changed;
 }
 
-// A stacked box's share of its column is only final once the widest box of the stack is fitted
-function fitVerticalBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutParams, stacks: Record<string, LayoutStack>) {
-  fitBoxes(boxes, chartArea, params, stacks);
-  for (const layout of boxes) {
-    if (stacks[layout.stack]) {
-      updateDims(chartArea, params, layout, stacks);
-    }
-  }
-}
-
 function setBoxDims(box: LayoutBoxItem, left: number, top: number, width: number, height: number) {
   box.top = top;
   box.left = left;
@@ -279,7 +268,7 @@ function placeBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutPar
 
   for (const layout of boxes) {
     const box = layout.box;
-    const stack = stacks[layout.stack] || {count: 1, placed: 0, weight: 1};
+    const stack = stacks[layout.stack] || {placed: 0, weight: 1};
     const weight = (layout.stackWeight / stack.weight) || 1;
     if (layout.horizontal) {
       const width = chartArea.w * weight;
@@ -432,7 +421,7 @@ export default {
     // Stacked boxes share a column, so each stack counts once
     const visibleVerticalBoxCount = new Set(verticalBoxes
       .filter(wrap => !(wrap.box.options && wrap.box.options.display === false))
-      .map(wrap => wrap.stack && STATIC_POSITIONS.includes(wrap.pos) ? wrap.stack : wrap)).size || 1;
+      .map(wrap => wrap.stack || wrap)).size || 1;
 
     const params = Object.freeze({
       outerWidth: width,
@@ -459,12 +448,12 @@ export default {
     fitBoxes(boxes.fullSize, chartArea, params, stacks);
 
     // Then fit vertical boxes
-    fitVerticalBoxes(verticalBoxes, chartArea, params, stacks);
+    fitBoxes(verticalBoxes, chartArea, params, stacks);
 
     // Then fit horizontal boxes
     if (fitBoxes(horizontalBoxes, chartArea, params, stacks)) {
       // if the area changed, re-fit vertical boxes
-      fitVerticalBoxes(verticalBoxes, chartArea, params, stacks);
+      fitBoxes(verticalBoxes, chartArea, params, stacks);
     }
 
     handleMaxPadding(chartArea);
