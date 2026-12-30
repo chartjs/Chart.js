@@ -1,4 +1,28 @@
 describe('Chart.DatasetController', function() {
+  it.each([
+    ['bar', 'bar', 'borderRadius'],
+    ['line', 'line', 'tension'],
+    ['line', 'point', 'radius']
+  ])('should keep %s dataset options when replacing %s defaults', function(type, element, key) {
+    const original = Chart.defaults.elements[element];
+    try {
+      Chart.defaults.elements[element] = {borderWidth: 2, custom: 0};
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a'],
+          datasets: [{data: [1], backgroundColor: '#ff0000', [key]: 5, custom: 7, hoverBackgroundColor: '#00ff00'}]
+        }
+      });
+      const meta = chart.getDatasetMeta(0);
+      const target = element === 'line' ? meta.dataset : meta.data[0];
+      expect(target.options).toMatchObject({backgroundColor: '#ff0000', [key]: 5, borderWidth: 2, custom: 7});
+      expect(meta.controller.getStyle(element === 'line' ? undefined : 0, true).backgroundColor).toBe('#00ff00');
+    } finally {
+      Chart.defaults.elements[element] = original;
+    }
+  });
+
   it('should listen for dataset data insertions or removals', function() {
     var data = [0, 1, 2, 3, 4, 5];
     var chart = acquireChart({
