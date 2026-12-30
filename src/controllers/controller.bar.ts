@@ -487,7 +487,7 @@ export default class BarController extends DatasetController {
   }
 
   /**
-   * A bar hidden by `chart.toggleDataVisibility` collapses to its base.
+   * A bar hidden by `chart.toggleDataVisibility` or `chart.hide(datasetIndex, dataIndex)` collapses to its base.
    */
   protected override _isDataVisible(index: number): boolean {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
@@ -763,9 +763,9 @@ export default class BarController extends DatasetController {
     if (base === vScale.getPixelForValue(actualBase)) {
       const halfGrid = vScale.getLineWidthForValue(actualBase) / 2;
       let offset = halfGrid;
-      // When the grid would consume the minimum length, only trim the excess.
-      if (minBarLength && halfGrid >= minBarLength) {
-        offset = Math.min(halfGrid, Math.abs(size) - minBarLength);
+      // Leave at least the smaller of minBarLength and half the grid line.
+      if (minBarLength) {
+        offset = Math.min(halfGrid, Math.abs(size) - Math.min(minBarLength, halfGrid));
       }
       offset *= sign(size);
       base += offset;
@@ -822,7 +822,7 @@ export default class BarController extends DatasetController {
   override draw(): void {
     const meta: BarMeta = this._cachedMeta;
     const vScale = meta.vScale;
-    // `hidden` is set on a data element by `chart.toggleDataVisibility` (core.controller.js).
+    // `hidden` is set on a data element by `chart.hide(datasetIndex, dataIndex)` (core.controller.js).
     const rects: (BarElement & {hidden?: boolean})[] = meta.data;
     const ilen = rects.length;
     let i = 0;

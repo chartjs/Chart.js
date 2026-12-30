@@ -2128,8 +2128,8 @@ describe('Chart.controllers.bar', function() {
     expect(bar.y).toBeCloseTo(zero + 10);
   });
 
-  ['x', 'y'].forEach(function(indexAxis) {
-    it(`should apply the grid offset consistently to short bars on indexAxis ${indexAxis}`, function() {
+  describe.each(['x', 'y'])('with indexAxis %s', function(indexAxis) {
+    it('should apply the grid offset consistently to short bars', function() {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
         type: 'bar',
@@ -2161,7 +2161,7 @@ describe('Chart.controllers.bar', function() {
       });
     });
 
-    it.each([10, 12])(`should preserve minBarLength with a %i px grid line on indexAxis ${indexAxis}`, (lineWidth) => {
+    it.each([10, 12])('should preserve minBarLength with a %i px grid line', (lineWidth) => {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
         type: 'bar',
@@ -2182,7 +2182,7 @@ describe('Chart.controllers.bar', function() {
       expect(bar[valueAxis] - bar.base).toBe(indexAxis === 'x' ? -5 : 5);
     });
 
-    it(`should keep hidden bars collapsed with minBarLength on indexAxis ${indexAxis}`, function() {
+    it('should keep hidden bars collapsed with minBarLength', function() {
       const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
         type: 'bar',
@@ -2208,6 +2208,49 @@ describe('Chart.controllers.bar', function() {
       chart.toggleDataVisibility(0);
       chart.update();
       expect(bar[valueAxis]).toBe(head);
+    });
+    it('should not shorten a bar when minBarLength grows', function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a'],
+          datasets: [{data: [0], minBarLength: 5}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10}}}
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[0];
+      expect(Math.abs(bar[valueAxis] - bar.base)).toBeCloseTo(5);
+
+      chart.data.datasets[0].minBarLength = 5.5;
+      chart.update();
+      expect(Math.abs(bar[valueAxis] - bar.base)).toBeCloseTo(5);
+    });
+
+    it('should collapse a non-zero bar hidden with chart.hide', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [2, 5]}]
+        },
+        options: {
+          animation: false,
+          indexAxis
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[1];
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      expect(bar[valueAxis]).not.toBe(bar.base);
+
+      chart.hide(0, 1);
+      expect(bar[valueAxis]).toBe(bar.base);
     });
   });
 
