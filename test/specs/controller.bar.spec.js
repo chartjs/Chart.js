@@ -2141,6 +2141,105 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  describe('minBarThickness', function() {
+    const getBars = (chart, indexAxis) => chart.data.datasets.flatMap((_, i) =>
+      chart.getDatasetMeta(i).data.map((bar) => ({
+        center: bar[indexAxis],
+        size: indexAxis === 'x' ? bar.width : bar.height
+      })));
+
+    const createBars = (count, dataset, indexAxis = 'x') => {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: Array.from({length: count}, () => ({
+            data: [0, 1, 500, 1000].map((value) => indexAxis === 'x' ? {x: value, y: 5} : {x: 5, y: value}),
+            ...dataset
+          }))
+        },
+        options: {
+          indexAxis,
+          scales: {
+            [indexAxis]: {type: 'linear'}
+          }
+        }
+      });
+
+      return getBars(chart, indexAxis);
+    };
+
+    const createWideBars = (dataset) => getBars(window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: Array.from({length: 3}, () => ({data: [1, 2, 3], ...dataset}))
+      }
+    }), 'x');
+
+    const expectBars = (bars, expected) => {
+      expect(bars.length).toBe(expected.length);
+      bars.forEach((bar, i) => {
+        expect(bar.center).toBeCloseTo(expected[i].center, 6);
+        expect(bar.size).toBeCloseTo(expected[i].size, 6);
+      });
+    };
+
+    it.each([
+      {grouped: true},
+      {grouped: true, barThickness: 'flex'},
+      {grouped: false},
+      {grouped: false, barThickness: 'flex'}
+    ])('should widen thin bars around their centers with %j', function(options) {
+      const thin = createBars(1, options);
+
+      expect(thin[0].size).toBeLessThan(1);
+      expectBars(
+        createBars(1, {...options, minBarThickness: 8}),
+        thin.map(({center, size}) => ({center, size: Math.max(8, size)}))
+      );
+    });
+
+    it.each([
+      {grouped: true},
+      {grouped: true, barThickness: 'flex'},
+      {grouped: false},
+      {grouped: false, barThickness: 'flex'}
+    ])('should not exceed maxBarThickness with %j', function(options) {
+      expect(createBars(1, {...options, minBarThickness: 10, maxBarThickness: 6})[0].size).toBe(6);
+    });
+
+    it.each(['x', 'y'])('should place grouped bars side by side on the %s axis', function(indexAxis) {
+      expectBars(createBars(3, {minBarThickness: 8}, indexAxis), createBars(3, {barThickness: 8}, indexAxis));
+    });
+
+    it('should place grouped bars by maxBarThickness when it is smaller', function() {
+      expectBars(createBars(3, {minBarThickness: 10, maxBarThickness: 6}), createBars(3, {barThickness: 6}));
+    });
+
+    it('should keep the overlap of a barPercentage above 1', function() {
+      expectBars(
+        createBars(3, {barPercentage: 1.5, minBarThickness: 9}),
+        createBars(3, {barThickness: 6}).map(({center}) => ({center, size: 9}))
+      );
+    });
+
+    it.each([0.9, 1.5])('should not change bars that are thick enough with barPercentage %d', function(barPercentage) {
+      const bars = createWideBars({barPercentage});
+
+      expectBars(createWideBars({barPercentage, minBarThickness: bars[0].size * 0.9}), bars);
+    });
+
+    it('should not move bars that still fit in their slots', function() {
+      const bars = createWideBars({barPercentage: 0.5});
+      const minBarThickness = bars[0].size * 1.5;
+
+      expectBars(
+        createWideBars({barPercentage: 0.5, minBarThickness}),
+        bars.map(({center}) => ({center, size: minBarThickness}))
+      );
+    });
+  });
+
   it('minBarLength settings should be used on Y axis on bar chart', function() {
     var minBarLength = 4;
     var chart = window.acquireChart({

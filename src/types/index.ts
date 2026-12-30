@@ -134,7 +134,7 @@ export interface BarControllerDatasetOptions
   maxBarThickness: number;
 
   /**
-   * Set this to ensure that bars have at least the specified thickness.
+   * Set this to ensure that bars are not sized thinner than this.
    */
   minBarThickness: number;
 
