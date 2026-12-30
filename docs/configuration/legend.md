@@ -77,6 +77,7 @@ Namespace: `options.plugins.legend.labels`
 | ---- | ---- | ------- | -----------
 | `boxWidth` | `number` | `40` | Width of coloured box.
 | `boxHeight` | `number` | `font.size` | Height of the coloured box.
+| `boxYOffset` | `number` | `0` | Moves the symbol (the coloured box or the point style) down by this many pixels, or up when negative. The text stays in place.
 | `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of label and the strikethrough.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | `number` | `10` | Padding between rows of colored boxes.
@@ -87,7 +88,6 @@ Namespace: `options.plugins.legend.labels`
 | `textAlign` | `string` | `undefined` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
 | `usePointStyle` | `boolean` | `false` | Label style will match corresponding point style (size is based on pointStyleWidth or the minimum value between boxWidth and font.size).
 | `pointStyleWidth` | `number` | `null` | If `usePointStyle` is true, the width of the point style used for the legend.
-| `pointStyleYOffset` | `number` | `0` | If `usePointStyle` is true, the vertical offset in pixels applied to the point style drawn for the legend item. Useful for visually centering asymmetric point styles such as `line` or `dash`, or for problematic fonts.
 | `useBorderRadius` | `boolean` | `false` | Label borderRadius will match corresponding borderRadius.
 | `borderRadius` | `number` | `undefined` | Override the borderRadius to use.
 

@@ -2126,6 +2126,7 @@ interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         padding: number;
         pointStyleWidth: number;
+        boxYOffset: number;
         generateLabels(chart: Chart): LegendItem[];
         filter(item: LegendItem, data: ChartData): boolean;
         sort(a: LegendItem, b: LegendItem, data: ChartData): number;

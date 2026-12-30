@@ -58,15 +58,15 @@ module.exports = {
 };
 ```
 
-For asymmetric point styles such as `line` or `dash`, you can nudge the symbol vertically using the `pointStyleYOffset` option set to a small positive number (e.g., `4` pixels).
+To move the symbols up or down next to the text, set `boxYOffset` to a negative or a positive number of pixels.
 
-## Docs
+## Docs 
 * [Data structures (`labels`)](../../general/data-structures.md)
 * [Line](../../charts/line.md)
 * [Legend](../../configuration/legend.md)
-   * [Legend Label Configuration](../../configuration/legend.md#legend-label-configuration)
-     * `usePointStyle`
-     * `pointStyleYOffset`
+  * [Legend Label Configuration](../../configuration/legend.md#legend-label-configuration)
+    * `usePointStyle`
+    * `boxYOffset`
 * [Elements](../../configuration/elements.md)
-   * [Point Configuration](../../configuration/elements.md#point-configuration)
-   * [Point Styles](../../configuration/elements.md#point-styles)
+  * [Point Configuration](../../configuration/elements.md#point-configuration)
+  * [Point Styles](../../configuration/elements.md#point-styles)

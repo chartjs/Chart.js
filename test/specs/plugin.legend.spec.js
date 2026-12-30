@@ -1392,6 +1392,31 @@ describe('Legend block tests', function() {
     }]);
   });
 
+  it.each([
+    {symbol: 'box', usePointStyle: false, method: 'rect'},
+    {symbol: 'point style', usePointStyle: true, method: 'arc'}
+  ])('should move the $symbol by boxYOffset and leave the text in place', function({usePointStyle, method}) {
+    const getPositions = function(labels) {
+      const {legend} = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A'], datasets: [{label: 'dataset1', data: [1]}]},
+        options: {plugins: {legend: {labels: {usePointStyle, ...labels}}}}
+      });
+      legend.ctx = window.createMockContext();
+      legend.draw();
+
+      const calls = legend.ctx.getCalls();
+      return {
+        // The legend clips to its own box first, with a rect() too.
+        symbolY: calls.findLast(({name}) => name === method).args[1],
+        textY: calls.find(({name}) => name === 'fillText').args[2]
+      };
+    };
+    const {symbolY, textY} = getPositions({});
+
+    expect(getPositions({boxYOffset: 6})).toEqual({symbolY: symbolY + 6, textY});
+  });
+
   it('should draw correctly when usePointStyle is true and pointStyle override is set', function() {
     var chart = window.acquireChart({
       type: 'line',
@@ -1466,55 +1491,6 @@ describe('Legend block tests', function() {
       textAlign: undefined,
       datasetIndex: 1
     }]);
-  });
-
-  it('should apply pointStyleYOffset to the legend point symbol only', function() {
-    function drawWithOffset(offset) {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          labels: ['A'],
-          datasets: [{
-            label: 'dataset1',
-            data: [1],
-            pointStyle: 'circle'
-          }]
-        },
-        options: {
-          plugins: {
-            legend: {
-              labels: {
-                usePointStyle: true,
-                pointStyleYOffset: offset
-              }
-            }
-          }
-        }
-      });
-
-      var mockContext = window.createMockContext();
-      chart.legend.ctx = mockContext;
-      chart.legend.draw();
-
-      var calls = mockContext.getCalls();
-      var arcCall = calls.filter(function(call) {
-        return call.name === 'arc';
-      })[0];
-      var fillTextCall = calls.filter(function(call) {
-        return call.name === 'fillText';
-      })[0];
-
-      return {
-        arcY: arcCall.args[1],
-        textY: fillTextCall.args[2]
-      };
-    }
-
-    var base = drawWithOffset(0);
-    var shifted = drawWithOffset(6);
-
-    expect(shifted.arcY - base.arcY).toBeCloseTo(6, 6);
-    expect(shifted.textY).toBeCloseTo(base.textY, 6);
   });
 
   it('should not crash when the legend defaults are false', function() {
