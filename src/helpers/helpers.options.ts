@@ -1,8 +1,8 @@
 import defaults from '../core/core.defaults.js';
 import {isArray, isObject, toDimension, valueOrDefault} from './helpers.core.js';
 import {toFontString} from './helpers.canvas.js';
-import type {ChartArea, FontSpec, Point} from '../types/index.js';
-import type {TRBL, TRBLCorners} from '../types/geometric.js';
+import type {ChartArea, FontSpec} from '../types/index.js';
+import type {Padding, TRBLCorners} from '../types/geometric.js';
 
 const LINE_HEIGHT = /^(normal|(\d+(?:\.\d+)?)(px|em|%)?)$/;
 const FONT_STYLE = /^(normal|italic|initial|inherit|unset|(oblique( -?[0-9]?[0-9]deg)?))$/;
@@ -72,7 +72,7 @@ export function _readValueToProps(value: number | Record<string, number>, props:
  * @returns The padding values (top, right, bottom, left)
  * @since 3.0.0
  */
-export function toTRBL(value: number | TRBL | Point) {
+export function toTRBL(value: Padding) {
   return _readValueToProps(value, {top: 'y', right: 'x', bottom: 'y', left: 'x'});
 }
 
@@ -95,7 +95,7 @@ export function toTRBLCorners(value: number | TRBLCorners) {
  * @returns The padding values (top, right, bottom, left, width, height)
  * @since 2.7.0
  */
-export function toPadding(value?: number | TRBL): ChartArea {
+export function toPadding(value?: Padding): ChartArea {
   const obj = toTRBL(value) as ChartArea;
 
   obj.width = obj.left + obj.right;
