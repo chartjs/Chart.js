@@ -1155,7 +1155,8 @@ class Chart {
     };
 
     const listener = (width, height) => {
-      if (this.canvas) {
+      // a throttled resize can still run after the canvas was detached
+      if (this.canvas && this.attached) {
         this.resize(width, height);
       }
     };

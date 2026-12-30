@@ -1712,6 +1712,51 @@ describe('Chart', function() {
       await complete;
     });
 
+    it('should redraw a chart detached while a resize is pending', async function() {
+      var chart = acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'width: 320px; height: 350px'
+        }
+      });
+
+      var wrapper = chart.canvas.parentNode;
+      var parent = wrapper.parentNode;
+
+      // remove the canvas after a resize observation, before its throttled callback runs on the next frame
+      await new Promise((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          parent.removeChild(wrapper);
+          resolve();
+        });
+        observer.observe(wrapper);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(chart.attached).toBe(false);
+      expect(chart.width).toBe(0);
+
+      const render = vi.spyOn(chart, 'render');
+      parent.appendChild(wrapper);
+      await vi.waitFor(() => expect(render).toHaveBeenCalled());
+
+      expect(chart).toBeChartOfSize({
+        dw: 320, dh: 350,
+        rw: 320, rh: 350,
+      });
+    });
+
     it('should detect attach/detach in series', async function() {
       let done;
       const complete = new Promise((resolve) => {
