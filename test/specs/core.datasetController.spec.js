@@ -1900,6 +1900,45 @@ describe('Chart.DatasetController', function() {
 });
 
 describe('Chart.DatasetController zero-duration updates', function() {
+  it.each(['line', 'scatter'])('calls updateElement on a %s subclass', function(type) {
+    class Custom extends Chart.registry.getController(type) {
+      static id = 'custom';
+
+      updateElement(element, index, properties, mode) {
+        super.updateElement(element, index, {...properties, extra: true}, mode);
+      }
+    }
+
+    Chart.register(Custom);
+    try {
+      const chart = acquireChart({
+        type: 'custom',
+        data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}]}]},
+        options: {
+          responsive: false,
+          animation: {duration: 0},
+          scales: {x: {type: 'linear'}, y: {type: 'linear'}}
+        }
+      });
+      expect(chart.getDatasetMeta(0).data[0].extra).toBe(true);
+    } finally {
+      Chart.unregister(Custom);
+    }
+  });
+
+  it('animates one property when another has a duration of zero', function() {
+    const chart = acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}]},
+      options: {
+        responsive: false,
+        animation: {duration: 0},
+        animations: {x: {duration: 0}, y: {duration: 500}}
+      }
+    });
+    expect(chart.getDatasetMeta(0).data[1].$animations.y.active()).toBe(true);
+  });
+
   it.each(['line', 'scatter'])('updates %s points directly but keeps animated transitions', function(type) {
     const onComplete = vi.fn();
     const data = [{x: 0, y: 1}, {x: 1, y: 2}];

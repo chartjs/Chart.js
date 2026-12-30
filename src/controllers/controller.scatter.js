@@ -128,7 +128,9 @@ export default class ScatterController extends DatasetController {
     const vAxis = vScale.axis;
     const {spanGaps, segment} = this.options;
     const maxGapLength = isNumber(spanGaps) ? spanGaps : Number.POSITIVE_INFINITY;
-    const directUpdate = _isDirectUpdate(this, mode);
+    const directUpdate = this.chart._animationsDisabled || reset || mode === 'none';
+    // Subclasses still need their updateElement hook when the duration is zero.
+    const elementMode = _isDirectUpdate(this, mode) ? 'none' : mode;
     let prevParsed = start > 0 && this.getParsed(start - 1);
 
     for (let i = start; i < start + count; ++i) {
@@ -151,7 +153,7 @@ export default class ScatterController extends DatasetController {
       }
 
       if (!directUpdate) {
-        this.updateElement(point, i, properties, mode);
+        this.updateElement(point, i, properties, elementMode);
       }
 
       prevParsed = parsed;

@@ -251,7 +251,7 @@ const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta.
   && {keys: getSortedDatasetIndices(chart, true), values: null};
 
 /**
- * Whether the point loop can write directly to the elements for this update.
+ * Whether updateElement can assign point properties without resolving animations per point.
  * @private
  */
 export function _isDirectUpdate(controller, mode) {
