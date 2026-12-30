@@ -3075,13 +3075,13 @@ export interface BorderOptions {
    * dash each grid line differently, use `GridLineOptions.dash`.
    * @default []
    */
-  dash: Scriptable<number[], ScriptableScaleContext>;
+  dash: Scriptable<number[], Omit<ScriptableScaleContext, 'index' | 'tick'>>;
   /**
    * Offset of the dashes on the border line. A function is called once per draw
    * with the scale's context, which has no `tick` and no `index`.
    * @default 0
    */
-  dashOffset: Scriptable<number, ScriptableScaleContext>;
+  dashOffset: Scriptable<number, Omit<ScriptableScaleContext, 'index' | 'tick'>>;
   color: Color;
   width: number;
   z: number;

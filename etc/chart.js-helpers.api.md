@@ -276,8 +276,8 @@ export function _bezierInterpolation(p1: SplinePoint, p2: SplinePoint, t: number
 interface BorderOptions {
     // (undocumented)
     color: Color_2;
-    dash: Scriptable<number[], ScriptableScaleContext>;
-    dashOffset: Scriptable<number, ScriptableScaleContext>;
+    dash: Scriptable<number[], Omit<ScriptableScaleContext, 'index' | 'tick'>>;
+    dashOffset: Scriptable<number, Omit<ScriptableScaleContext, 'index' | 'tick'>>;
     display: boolean;
     // (undocumented)
     width: number;

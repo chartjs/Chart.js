@@ -648,8 +648,8 @@ class BasicPlatform_2 extends BasePlatform_2 {
 export interface BorderOptions {
     // (undocumented)
     color: Color;
-    dash: Scriptable<number[], ScriptableScaleContext>;
-    dashOffset: Scriptable<number, ScriptableScaleContext>;
+    dash: Scriptable<number[], Omit<ScriptableScaleContext, 'index' | 'tick'>>;
+    dashOffset: Scriptable<number, Omit<ScriptableScaleContext, 'index' | 'tick'>>;
     display: boolean;
     // (undocumented)
     width: number;
