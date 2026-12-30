@@ -727,6 +727,24 @@ describe('Core.Interaction', function() {
     });
   });
 
+  describe('nearest mode along the index axis', function() {
+    it('should find the intersecting item among items at the same x value', function() {
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {
+          datasets: [{
+            data: [{x: 1, y: 10}, {x: 2, y: 20}, {x: 2, y: 50}, {x: 2, y: 80}, {x: 3, y: 30}]
+          }]
+        }
+      });
+      const point = chart.getDatasetMeta(0).data[3];
+      const evt = {type: 'click', chart, native: true, x: point.x, y: point.y};
+
+      const elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'x', intersect: true}).map(item => item.element);
+      expect(elements).toEqual([point]);
+    });
+  });
+
   describe('x mode', function() {
     let chart;
 
@@ -816,6 +834,72 @@ describe('Core.Interaction', function() {
 
       elements = Chart.Interaction.modes.x(chart, evt, {intersect: true}).map(item => item.element);
       expect(elements).toEqual([meta0.data[1], meta1.data[1]]);
+    });
+
+    it('should return every item at the same x value in sorted data', function() {
+      const scatter = window.acquireChart({
+        type: 'scatter',
+        data: {
+          datasets: [{
+            data: [{x: 1, y: 10}, {x: 2, y: 20}, {x: 2, y: 50}, {x: 2, y: 80}, {x: 3, y: 30}]
+          }]
+        }
+      });
+      const meta = scatter.getDatasetMeta(0);
+      const point = meta.data[3];
+      const evt = {
+        type: 'click',
+        chart: scatter,
+        native: true, // needed otherwise things its a DOM event
+        x: point.x,
+        y: point.y
+      };
+      const expected = [meta.data[1], meta.data[2], meta.data[3]];
+
+      expect(Chart.Interaction.modes.x(scatter, evt, {intersect: false}).map(item => item.element)).toEqual(expected);
+      expect(Chart.Interaction.modes.x(scatter, evt, {intersect: true}).map(item => item.element)).toEqual(expected);
+    });
+  });
+
+  describe('ranged lookup of the index scale', function() {
+    describe.each(['x', 'y'])('along %s', function(indexAxis) {
+      it.each([false, true])('should find the point under the position when its neighbours are within its range (reverse: %s)', function(reverse) {
+        const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            datasets: [{
+              data: Array.from({length: 20}, (_, i) => ({[indexAxis]: i, [valueAxis]: i * 5})),
+              pointRadius: 40
+            }]
+          },
+          options: {
+            indexAxis,
+            scales: {
+              [indexAxis]: {type: 'linear', reverse},
+              [valueAxis]: {type: 'linear'}
+            }
+          }
+        });
+        const meta = chart.getDatasetMeta(0);
+        const point = meta.data[10];
+
+        // The neighbours are within the hit range, so the lookup returns a range of indices
+        expect(Math.abs(meta.data[9][indexAxis] - point[indexAxis])).toBeLessThan(point.getRange(indexAxis));
+        const evt = {
+          type: 'click',
+          chart: chart,
+          native: true, // needed otherwise things its a DOM event
+          x: point.x,
+          y: point.y
+        };
+        const modes = Chart.Interaction.modes;
+        const expected = meta.data.filter(item => item.inRange(point.x, point.y));
+
+        expect(modes.point(chart, evt, {axis: indexAxis}).map(item => item.element)).toEqual(expected);
+        expect(modes[indexAxis](chart, evt, {intersect: false}).length).toBeGreaterThan(2);
+        expect(modes.index(chart, evt, {axis: indexAxis, intersect: true}).length).toBe(1);
+      });
     });
   });
 

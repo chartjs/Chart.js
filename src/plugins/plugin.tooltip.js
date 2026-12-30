@@ -1,4 +1,5 @@
 import Animations from '../core/core.animations.js';
+import {getRaw} from '../core/core.datasetController.js';
 import Element from '../core/core.element.js';
 import {addRoundedRectPath} from '../helpers/helpers.canvas.js';
 import {each, noop, isNullOrUndef, isArray, _elementsEqual, isObject, _pointerOwnsActive} from '../helpers/helpers.core.js';
@@ -169,7 +170,7 @@ function createTooltipItem(chart, item) {
     chart,
     label,
     parsed: controller.getParsed(index),
-    raw: chart.data.datasets[datasetIndex].data[index],
+    raw: getRaw(controller, index),
     formattedValue: value,
     dataset: controller.getDataset(),
     dataIndex: index,
@@ -1278,7 +1279,7 @@ export class Tooltip extends Element {
     }
 
     // Find Active Elements for tooltips
-    const active = this.chart.getElementsAtEventForMode(e, options.mode, options, replay);
+    const active = this.chart._filterActive(this.chart.getElementsAtEventForMode(e, options.mode, options, replay));
 
     if (options.reverse) {
       active.reverse();
