@@ -1069,13 +1069,18 @@ describe('Core.scale', function() {
     });
 
     it.each([
-      ['x', labels, 0],
-      ['x', labels, 45],
-      ['y', lines, 0]
-    ])('should mirror the %s axis when it is reversed', (axis, chartLabels, rotation) => {
-      const ticks = {minRotation: rotation, maxRotation: rotation};
-      const {chartArea} = getScale(axis, {reverse: true, ticks}, chartLabels).chart;
-      const mirrored = getScale(axis, {ticks}, chartLabels.slice().reverse()).chart.chartArea;
+      ['x', 'bottom', 0, 'center', labels],
+      ['x', 'bottom', 0, 'start', labels],
+      ['x', 'bottom', 0, 'end', labels],
+      ['x', 'bottom', 45, 'center', labels],
+      ['x', 'top', 45, 'center', labels],
+      ['y', 'left', 0, 'center', lines],
+      ['y', 'left', 0, 'start', lines],
+      ['y', 'left', 0, 'end', lines]
+    ])('should mirror the %s axis (%s, rotation %d, align %s) when it is reversed', (axis, position, rotation, align, chartLabels) => {
+      const ticks = {minRotation: rotation, maxRotation: rotation, align};
+      const {chartArea} = getScale(axis, {position, reverse: true, ticks}, chartLabels).chart;
+      const mirrored = getScale(axis, {position, ticks}, chartLabels.slice().reverse()).chart.chartArea;
 
       expect(chartArea.left).toBeCloseTo(mirrored.left);
       expect(chartArea.right).toBeCloseTo(mirrored.right);
