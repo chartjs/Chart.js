@@ -818,7 +818,7 @@ export default class Scale extends Element {
   }
 
   /**
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array, sampled: boolean }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _getLabelSizes() {
@@ -840,7 +840,7 @@ export default class Scale extends Element {
   /**
 	 * Returns {width, height, offset} objects for the first, last, widest, highest tick
 	 * labels where offset indicates the anchor point offset from the top in pixels.
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array, sampled: boolean }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _computeLabelSizes(ticks, length, maxTicksLimit) {
@@ -872,9 +872,6 @@ export default class Scale extends Element {
       last: valueAt(length - 1),
       widest: valueAt(widest),
       highest: valueAt(highest),
-      widths,
-      heights,
-      sampled: ticks !== this.ticks || increment > 1,
     };
   }
 
@@ -1276,10 +1273,8 @@ export default class Scale extends Element {
 
       if (optsAtIndex.showLabelBackdrop) {
         const labelPadding = toPadding(optsAtIndex.backdropPadding);
-        // Layout measurements for a sample are not indexed by the displayed ticks.
-        const {height, width} = labelSizes.sampled
-          ? measureLabel(this.ctx, this._longestTextCache, label, font)
-          : {height: labelSizes.heights[i], width: labelSizes.widths[i]};
+        // The layout can measure a sample of ticks, so measure the displayed label.
+        const {height, width} = measureLabel(this.ctx, this._longestTextCache, label, font);
 
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
