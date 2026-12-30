@@ -78,6 +78,49 @@ describe('Chart.Animation', function() {
     expect(target.testColor).toEqual('blue');
   });
 
+  it('should use the new easing when retargeting a running animation', function() {
+    const target = {value: 0};
+    const anim = new Chart.Animation({duration: 100, easing: 'linear'}, target, 'value', 8, 0);
+    anim.tick(50);
+    expect(target.value).toBe(4);
+
+    anim.update({duration: 100, easing: 'easeInQuad'}, 12, 50);
+    anim.tick(100);
+    expect(target.value).toBe(6);
+
+    anim.update({duration: 100}, 14, 100);
+    anim.tick(150);
+    expect(target.value).toBe(8);
+  });
+
+  it('should switch between custom and built-in interpolation on update', function() {
+    const target = {value: 0};
+    const anim = new Chart.Animation({duration: 100}, target, 'value', 8, 0);
+    anim.tick(50);
+
+    const hold = from => from;
+    anim.update({duration: 100, fn: hold}, 12, 50);
+    anim.tick(100);
+    expect(target.value).toBe(4);
+
+    anim.update({duration: 100, type: 'number'}, 16, 100);
+    anim.tick(150);
+    expect(target.value).toBe(10);
+  });
+
+  it('should keep the color interpolator when the new transition only sets a duration', function() {
+    const chart = {_animationDate: 100};
+    const target = {color: 'red'};
+    try {
+      new Chart.Animations(chart, {color: {type: 'color', duration: 100}}).update(target, {color: 'blue'});
+      new Chart.Animations(chart, {color: {duration: 100}}).update(target, {color: 'green'});
+      target.$animations.color.tick(150);
+      expect(target.color).toBe('#804000');
+    } finally {
+      Chart.animator.remove(chart);
+    }
+  });
+
   it('should release waiters after update and settle new waiters on completion', async function() {
     const target = {value: 0};
     const cfg = {duration: 100};
