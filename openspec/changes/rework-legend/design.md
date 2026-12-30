@@ -202,7 +202,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
     P17 moved each hidden index to its label's index at the update after `data.labels` was replaced by another array. Equal labels matched by occurrence, and a hidden label that was gone was dropped.
 
     Why it was withdrawn:
-    - Applications can do this themselves on master. Setting the hidden items with `toggleDataVisibility` gave the right result in each of the three call orders tested (0 of 1536 cases wrong in each). The cases: labels `[a, b, c]` with every set of them hidden, every ordered choice of one to four of `a` to `d` as the new labels, and three sets the application then wants hidden (the same items, those and `d`, or the other items). For unique string or number labels, about ten lines keep the items hidden by label; dates and multi-line labels must be compared by their content instead:
+    - Applications can do this themselves on master. Setting the hidden items with `toggleDataVisibility` gave the right result in each of the three call orders tested: before setting the new data, between setting it and `update()`, and after an `update()` (0 of 1536 cases wrong in each). The cases: labels `[a, b, c]` with every set of them hidden, every ordered choice of one to four of `a` to `d` as the new labels, and three sets the application then wants hidden (the same items, those and `d`, or those of `a` to `c` that were visible). For unique string or number labels, about ten lines keep the items hidden by label; dates and multi-line labels must be compared by their content instead:
 
       ```js
       function replaceData(chart, next) {
