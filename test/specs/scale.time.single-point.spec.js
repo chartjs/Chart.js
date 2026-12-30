@@ -488,6 +488,43 @@ describe('Time scale single point tests', function() {
       });
     }
 
+    it.each([
+      {type: 'time', bound: 'min'},
+      {type: 'time', bound: 'max'},
+      {type: 'timeseries', bound: 'min'},
+      {type: 'timeseries', bound: 'max'}
+    ])('should not cut off a single bar at $bound on a $type scale', function({type, bound}) {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [{data: [{x: timestamp, y: 4}]}]
+        },
+        options: {
+          scales: {
+            x: {type, time: {unit: 'day'}, [bound]: timestamp}
+          }
+        }
+      });
+      var scale = chart.scales.x;
+      var bar = chart.getDatasetMeta(0).data[0];
+
+      expect(bar.x - bar.width / 2).toBeGreaterThanOrEqual(scale.left);
+      expect(bar.x + bar.width / 2).toBeLessThanOrEqual(scale.right);
+    });
+
+    it.each(['time', 'timeseries'])('should not move min to a value below it on a %s scale with offset', function(type) {
+      var scale = createScale({type, offset: true, min: timestamp + 1});
+
+      expect(scale.min).toBe(timestamp + 1);
+      expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
+    });
+
+    it.each(['time', 'timeseries'])('should pad both sides when min and max are equal on a %s scale', function(type) {
+      var scale = createScale({type, min: timestamp, max: timestamp});
+
+      expect([scale.min - timestamp, scale.max - timestamp]).toEqual([-1, 1]);
+    });
+
     describe.each([
       {type: 'time', bounds: 'data'},
       {type: 'time', bounds: 'ticks'},
