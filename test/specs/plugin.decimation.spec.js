@@ -1,4 +1,17 @@
 describe('Plugin.decimation', function() {
+  function decimatePoints(data, algorithm) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {datasets: [{data}]},
+      options: {
+        parsing: false,
+        animation: false,
+        scales: {x: {type: 'linear'}},
+        plugins: {decimation: {enabled: true, algorithm}}
+      }
+    }, {canvas: {width: 200, height: 100}, wrapper: {width: 200, height: 100}});
+    return chart.data.datasets[0].data;
+  }
 
   describe('lttb', function() {
     const originalData = [
@@ -373,6 +386,111 @@ describe('Plugin.decimation', function() {
       expect(dataset.data).toBe(originalData);
       expect(dataset._data).toBeUndefined();
       expect(dataset._decimated).toBeUndefined();
+    });
+
+    it.each([
+      [null, 2012], [undefined, 2012], [NaN, 2012],
+      [null, 2030], [undefined, 2030], [NaN, 2030],
+    ])('should ignore %s at index %i and keep the real low point', function(missing, index) {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: 100 + x % 7}));
+      data[2010].y = 40;
+      data[index].y = missing;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2010]);
+      expect(points).not.toContain(data[index]);
+    });
+
+    it.each([
+      [null, 0], [undefined, 0], [NaN, 0],
+      [null, 1990], [undefined, 1990], [NaN, 1990],
+    ])('should keep a low point after a gap of %s from index %i', function(missing, start) {
+      const isGap = x => x >= start && x < start + 60;
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? missing : 100 + x % 7}));
+      data[start + 67].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[start + 67]);
+    });
+
+    it('should keep a low point between two gaps', function() {
+      const isGap = x => (x >= 1990 && x < 2050) || (x >= 2070 && x < 2130);
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? null : 100 + x % 7}));
+      data[2052].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2052]);
+    });
+
+    it.each([2510, 4998])('should keep a wide gap with a single null at index %i', function(index) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= index ? i : i + 5000, y: 100 + i % 7}));
+      data[index].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[index]);
+      expect(points.length).toBe(200);
+    });
+
+    it('should keep a low point next to a wide distance without missing values', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2510 ? i : i + 5000, y: 100 + i % 7}));
+      data[2505].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2505]);
+    });
+
+    it('should keep the values of sparse data', function() {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: x % 40 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(120);
+    });
+
+    it('should keep the values of descending data', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: 5000 - i, y: i % 25 === 3 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(190);
+    });
+
+    it('should not replace a point after missing values at the start', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2 ? i : i + 10000, y: i < 2 ? null : 100 + i % 7}));
+      data[10].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[10]);
+    });
+
+    it('should handle missing start points and all-null buckets', function() {
+      const data = Array.from({length: 100}, (_, x) => ({x, y: x >= 20 && x <= 40 ? null : 100}));
+      data[0].y = null;
+      data[55].y = 40;
+      const points = getSamples(data, 13);
+      expect(points.length).toBe(13);
+      expect(points.every(point => point !== undefined)).toBe(true);
+      expect(points).toContain(data[55]);
+
+      const beforeNull = Array.from({length: 100}, (_, x) => ({x, y: x >= 30 && x <= 45 ? null : 100}));
+      beforeNull[25].y = 40;
+      expect(getSamples(beforeNull, 13)).toContain(beforeNull[25]);
+    });
+  });
+
+  describe('min-max', function() {
+    it.each([
+      [null, 100, 40, 2012], [undefined, 100, 40, 2012], [NaN, 100, 40, 2012],
+      [null, -100, -40, 2012],
+      [null, 100, 40, 2000], [undefined, 100, 40, 2000], [NaN, 100, 40, 2000],
+    ])('should ignore %s with base %i and keep peak %i at index %i', function(missing, base, peak, index) {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: base + x % 7}));
+      const otherPeak = base < 0 ? base - 40 : base + 40;
+      data[2010].y = peak;
+      data[2015].y = otherPeak;
+      data[index].y = missing;
+      const points = decimatePoints(data, 'min-max');
+      expect(points.some(point => point.y === peak)).toBe(true);
+      expect(points.some(point => point.y === otherPeak)).toBe(true);
+      if (index !== 2000) {
+        expect(points.some(point => Object.is(point.y, missing))).toBe(false);
+      }
+    });
+
+    it('should not duplicate a single finite point or add intermediate nulls', function() {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: x >= 2000 && x <= 2024 ? null : 100 + x % 7}));
+      const allNullPoints = decimatePoints(data, 'min-max').filter(point => point.x >= 2000 && point.x <= 2024);
+      expect(allNullPoints.length).toBe(2);
+      expect(allNullPoints.every(point => point.y === null)).toBe(true);
+
+      data[2010].y = 40;
+      expect(decimatePoints(data, 'min-max').filter(point => point.y === 40).length).toBe(1);
     });
   });
 });
