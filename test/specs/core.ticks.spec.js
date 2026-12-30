@@ -247,4 +247,19 @@ describe('Test tick generators', function() {
       expect(Chart.Ticks.formatters.numeric.apply(scale, [1500, 1, [{value: 1000}, {value: 1500}, {value: 2000}]])).toEqual('€1,500.00');
     });
   });
+
+  describe('formatters.logarithmic', function() {
+    it('should count the decimals from the smallest ticks when the axis is reversed', function() {
+      const labels = [false, true].map((reverse) => {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {labels: ['a', 'b'], datasets: [{data: [0.0001, 1]}]},
+          options: {locale: 'en-US', scales: {y: {type: 'logarithmic', reverse, ticks: {autoSkip: false}}}}
+        });
+        return chart.scales.y.ticks.filter(tick => tick.major).map(tick => tick.label);
+      });
+      expect(labels[0]).toEqual(['0.0001', '0.0010', '0.0100', '0.1000', '1.0000']);
+      expect(labels[1]).toEqual(['1.0000', '0.1000', '0.0100', '0.0010', '0.0001']);
+    });
+  });
 });

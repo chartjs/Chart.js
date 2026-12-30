@@ -187,4 +187,12 @@ export default class ScatterController extends DatasetController {
     const lastPoint = data[data.length - 1].size(this.resolveDataElementOptions(data.length - 1));
     return Math.max(border, firstPoint, lastPoint) / 2;
   }
+
+  draw() {
+    const {dataset: line, iScale} = this._cachedMeta;
+    if (line) {
+      line.updateControlPoints(this.chart.chartArea, iScale.axis);
+    }
+    super.draw();
+  }
 }
