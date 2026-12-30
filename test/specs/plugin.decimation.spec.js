@@ -199,6 +199,27 @@ describe('Plugin.decimation', function() {
       return chart.data.datasets[0].data;
     }
 
+    it.each(['x', 'y'])('should keep the only point off a line after a large %s offset', function(axis) {
+      const data = Array.from({length: 1026}, (_, i) => ({x: i, y: i}));
+      data[100].y++;
+      for (const point of data) {
+        point[axis] += 1700000000000000;
+      }
+
+      // Only point 100 is off the line through the first point and the next bucket's average.
+      const points = getSamples(data, 4);
+      expect(points[1]).toEqual(data[100]);
+    });
+
+    it('should keep the first point when a fractional average gives equal areas', function() {
+      const values = [0, 1, 0, 1, 1, 2, 2];
+      const data = Array.from({length: 56}, (_, x) => ({x, y: values[x] || 0}));
+
+      // With A = (0, 0) and C = (5, 5/3), points 1 and 2 both give an area of 5/3.
+      const points = getSamples(data, 20);
+      expect(points[1]).toEqual(data[1]);
+    });
+
     it('should keep a spike at the end of the last bucket', function() {
       const data = Array.from({length: 100}, (_, x) => ({x, y: x === 98 ? 10 : 0}));
       const points = getSamples(data, 13);
