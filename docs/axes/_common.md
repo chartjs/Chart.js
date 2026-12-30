@@ -17,4 +17,4 @@ Namespace: `options.scales[scaleId]`
 | `suggestedMax` | `number` | | Adjustment used when calculating the maximum data value. [more...](/axes/index.md#axis-range-settings)
 | `suggestedMin` | `number` | | Adjustment used when calculating the minimum data value. [more...](/axes/index.md#axis-range-settings)
 | `ticks` | `object` | | Tick configuration. [more...](/axes/index.md#tick-configuration)
-| `weight` | `number` | `0` | The weight used to sort the axis. Higher weights are further away from the chart area.
+| `weight` | `number` | `0` | The weight used to sort the axis. Higher weights are further away from the chart area. For axes in the same `stack`, it sets their order in the stack. [more...](/axes/cartesian/index.md#stacked-axes)

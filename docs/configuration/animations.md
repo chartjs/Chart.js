@@ -138,7 +138,9 @@ Namespace: `options.animation`
 | `delay` | `number` | `undefined` | Delay before starting the animations.
 | `loop` | `boolean` | `undefined` | If set to `true`, the animations loop endlessly.
 
-These defaults can be overridden in `options.animation` or `dataset.animation` and `tooltip.animation`. These keys are also [Scriptable](../general/options.md#scriptable-options).
+These defaults can be overridden in `options.animation` or `dataset.animation`. These keys are also [Scriptable](../general/options.md#scriptable-options).
+
+The [tooltip](tooltip.md#tooltip-animations) has its own defaults in `options.plugins.tooltip.animation` and a separate duration for fading in and out.
 
 ## animations
 
