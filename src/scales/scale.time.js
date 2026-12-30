@@ -450,6 +450,18 @@ export default class TimeScale extends Scale {
     let end = 0;
     let first, last;
 
+    // A lone value at a configured bound needs a full offset on the bound's side.
+    const value = this._paddedValue;
+    if (this.options.offset && this.options.bounds === 'ticks' && value !== undefined) {
+      const {min, max, minDefined, maxDefined} = this.getUserBounds();
+      const atMin = minDefined && value === min && value === this.min;
+      const atMax = maxDefined && value === max && value === this.max;
+      if (atMin || atMax) {
+        this._offsets = {start: atMin ? 1 : 0, end: atMax ? 1 : 0, factor: 0.5};
+        return;
+      }
+    }
+
     if (this.options.offset && timestamps.length) {
       first = this.getDecimalForValue(timestamps[0]);
       if (timestamps.length === 1) {
