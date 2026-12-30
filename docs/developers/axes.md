@@ -52,14 +52,6 @@ Scale instances are given the following properties during the fitting process.
     width: number, // the same as right - left
     height: number, // the same as bottom - top
 
-    // Margin on each side. Like css, this is outside the bounding box.
-    margins: {
-        left: number,
-        right: number,
-        top: number,
-        bottom: number
-    },
-
     // Amount of padding on the inside of the bounding box (like CSS)
     paddingLeft: number,
     paddingRight: number,
@@ -111,7 +103,6 @@ Optionally, the following methods may also be overwritten, but an implementation
 
     // Fits the scale into the canvas.
     // this.maxWidth and this.maxHeight will tell you the maximum dimensions the scale instance can be. Scales should endeavour to be as efficient as possible with canvas space.
-    // this.margins is the amount of space you have on either side of your scale that you may expand in to. This is used already for calculating the best label rotation
     // You must set this.width to be the width and this.height to be the height of the scale
     fit: function() {},
 
@@ -128,7 +119,7 @@ The Core.Scale base class also has some utility functions that you may find usef
     // Returns true if the scale instance is horizontal
     isHorizontal: function() {},
 
-    // Returns the scale tick objects ({label, major})
+    // Returns the scale tick objects ({value, label, major})
     getTicks: function() {}
 }
 ```
