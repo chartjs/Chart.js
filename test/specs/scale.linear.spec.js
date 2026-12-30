@@ -1087,6 +1087,23 @@ describe('Linear Scale', function() {
       expect(getLabels(chart.scales.y)).toEqual(['0', '1', '2']);
     });
 
+    // 1.1 * 100 is 110.00000000000001
+    it.each([
+      {max: 3.3, ticks: {stepSize: 1.1, precision: 2}, expected: [0, 1.1, 2.2, 3.3]},
+      {max: 0.42, ticks: {stepSize: 0.14, precision: 2}, expected: [0, 0.14, 0.28, 0.42]},
+      {max: 0.0001, ticks: {precision: 7, maxTicksLimit: 6}, expected: [0, 0.00002, 0.00004, 0.00006, 0.00008, 0.0001]},
+      // A step size with more decimal places is still rounded up
+      {max: 0.5, ticks: {stepSize: 0.14, precision: 1}, expected: [0, 0.2, 0.4, 0.6]}
+    ])('Should only round up a step size with more decimal places than the precision: %j', function({max, ticks, expected}) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [0, max]}]},
+        options: {scales: {y: {ticks}}}
+      });
+
+      expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
+    });
+
     it('Should round the step size to the given number of decimal places', function() {
       var chart = window.acquireChart({
         type: 'bar',
