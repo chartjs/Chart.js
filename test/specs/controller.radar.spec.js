@@ -72,6 +72,28 @@ describe('Chart.controllers.radar', function() {
     expect(meta.data[3].draw.mock.calls.length).toBe(1);
   });
 
+  it.each([
+    ['without gaps', [20, 5, 18, 8, 15], false],
+    ['with a gap', [20, 5, null, 8, 15], false],
+    ['with a spanned gap', [20, 5, null, 8, 15], true]
+  ])('should curve the line without the filler plugin (%s)', function(_, data, spanGaps) {
+    const [withFiller, withoutFiller] = [{}, false].map((filler) => window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e'],
+        datasets: [{data, spanGaps, borderColor: 'red', fill: false, tension: 2}]
+      },
+      options: {
+        animation: false,
+        layout: {padding: 50},
+        plugins: {filler}
+      }
+    }));
+
+    expect(withFiller.getDatasetMeta(0).data[1].cp1x).toBeDefined();
+    expect(withoutFiller.toBase64Image()).toBe(withFiller.toBase64Image());
+  });
+
   it('should draw all elements with object notation and default key', function() {
     var chart = window.acquireChart({
       type: 'radar',

@@ -96,4 +96,10 @@ export default class RadarController extends DatasetController {
       this.updateElement(point, i, properties, mode);
     }
   }
+
+  override draw(): void {
+    const {dataset: line, iScale} = this._cachedMeta;
+    line.updateControlPoints(this.chart.chartArea, iScale.axis);
+    super.draw();
+  }
 }
