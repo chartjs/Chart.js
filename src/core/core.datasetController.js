@@ -261,6 +261,21 @@ function cancelAnimations(target) {
   }
 }
 
+function elementOptionNames(element) {
+  // Replacing an element's defaults must not remove options set on the dataset.
+  const names = new Set(Object.keys(defaults.elements[element.id]));
+  while (element.id) {
+    for (const key of Object.keys(element.defaults || {})) {
+      names.add(key);
+    }
+    for (const key of Object.keys(element.defaultRoutes || {})) {
+      names.add(key);
+    }
+    element = Object.getPrototypeOf(element);
+  }
+  return Array.from(names);
+}
+
 export default class DatasetController {
 
   /**
@@ -862,7 +877,7 @@ export default class DatasetController {
 	 * @protected
 	 */
   resolveDatasetElementOptions(mode) {
-    return this._resolveElementOptions(this.datasetElementType.id, mode);
+    return this._resolveElementOptions(this.datasetElementType, mode);
   }
 
   /**
@@ -871,13 +886,14 @@ export default class DatasetController {
 	 * @protected
 	 */
   resolveDataElementOptions(index, mode) {
-    return this._resolveElementOptions(this.dataElementType.id, mode, index);
+    return this._resolveElementOptions(this.dataElementType, mode, index);
   }
 
   /**
 	 * @private
 	 */
-  _resolveElementOptions(elementType, mode = 'default', index) {
+  _resolveElementOptions(element, mode = 'default', index) {
+    const elementType = element.id;
     const active = mode === 'active';
     const cache = this._cachedDataOpts;
     const cacheKey = elementType + '-' + mode;
@@ -890,7 +906,8 @@ export default class DatasetController {
     const scopeKeys = config.datasetElementScopeKeys(this._type, elementType);
     const prefixes = active ? [`${elementType}Hover`, 'hover', elementType, ''] : [elementType, ''];
     const scopes = config.getOptionScopes(this.getDataset(), scopeKeys);
-    const names = Object.keys(defaults.elements[elementType]);
+    const namesKey = `names-${elementType}`;
+    const names = cache[namesKey] || (cache[namesKey] = elementOptionNames(element));
     // context is provided as a function, and is called only if needed,
     // so we don't create a context for each element if not needed.
     const context = () => this.getContext(index, active, mode);
