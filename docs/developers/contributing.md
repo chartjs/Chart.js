@@ -28,7 +28,6 @@ We may close a pull request that has no accepted issue without reviewing it. We 
 ### Make it easy to review
 
 - Fix one problem in each pull request, and leave out unrelated refactoring and formatting.
-- Have at most two pull requests open at a time, so that others get their turn too.
 - For a bug fix, add a test that fails without the fix and passes with it. Run it both ways, and say in the description how it failed.
 - If the change affects what is drawn, add images from before and after it.
 
