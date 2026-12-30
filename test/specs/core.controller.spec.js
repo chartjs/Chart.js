@@ -1712,6 +1712,58 @@ describe('Chart', function() {
       await complete;
     });
 
+    it('should update when re-attached after a detach with a resize waiting for the next frame', async function() {
+      const modes = [];
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        },
+        plugins: [{
+          id: 'modes',
+          afterUpdate: (_chart, {mode}) => modes.push(mode)
+        }]
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'width: 320px; height: 350px'
+        }
+      });
+      const wrapper = chart.canvas.parentNode;
+      const parent = wrapper.parentNode;
+      const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+      // Called right after the chart's own observer, which delays the resize to the next frame
+      await new Promise(resolve => new ResizeObserver(resolve).observe(wrapper));
+      wrapper.remove();
+      await nextFrame();
+      await nextFrame();
+
+      expect(chart.attached).toBe(false);
+      expect(chart).toBeChartOfSize({
+        dw: 0, dh: 0,
+        rw: 0, rh: 0,
+      });
+
+      modes.length = 0;
+      parent.appendChild(wrapper);
+      await nextFrame();
+
+      expect(chart.attached).toBe(true);
+      expect(modes).toEqual(['attach']);
+      expect(chart).toBeChartOfSize({
+        dw: 320, dh: 350,
+        rw: 320, rh: 350,
+      });
+    });
+
     it('should detect attach/detach in series', async function() {
       let done;
       const complete = new Promise((resolve) => {

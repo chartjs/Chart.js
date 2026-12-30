@@ -1155,7 +1155,8 @@ class Chart {
     };
 
     const listener = (width, height) => {
-      if (this.canvas) {
+      // The resize can have waited for a frame while the chart was detached or destroyed
+      if (this.canvas && this.attached) {
         this.resize(width, height);
       }
     };
