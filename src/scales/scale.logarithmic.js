@@ -1,9 +1,8 @@
 import {finiteOrDefault, isFinite} from '../helpers/helpers.core.js';
-import {formatNumber} from '../helpers/helpers.intl.js';
 import {_setMinAndMaxByKey, log10} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import LinearScaleBase from './scale.linearbase.js';
-import Ticks from '../core/core.ticks.js';
+import Ticks, {formatValue} from '../core/core.ticks.js';
 
 const log10Floor = v => Math.floor(log10(v));
 const changeExponent = (v, m) => Math.pow(10, log10Floor(v) + m);
@@ -203,7 +202,7 @@ export default class LogarithmicScale extends Scale {
   getLabelForValue(value) {
     return value === undefined
       ? '0'
-      : formatNumber(value, this.chart.options.locale, this.options.ticks.format);
+      : formatValue(value, this.chart.options.locale, this.options.ticks.format);
   }
 
   /**

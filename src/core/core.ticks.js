@@ -152,6 +152,24 @@ function difference(a, b) {
 }
 
 /**
+ * Formats a data value, for example for the tooltip. `Intl.NumberFormat` shows at most three
+ * decimals by default, which turns 0.0004 into 0, so a small value gets enough decimals for
+ * three significant digits. 12 is the most, to still hide floating point error, such as the
+ * 5.55e-17 of 0.1 + 0.2 - 0.3.
+ * @param {number} value
+ * @param {string} locale
+ * @param {Intl.NumberFormatOptions} [format] - the `ticks.format` option, used as it is
+ * @return {string}
+ */
+export function formatValue(value, locale, format) {
+  const size = Math.abs(value);
+  if (!format && size > 0 && size < 0.1) {
+    format = {maximumFractionDigits: Math.min(2 - Math.floor(log10(size)), 12)};
+  }
+  return formatNumber(value, locale, format);
+}
+
+/**
  * Namespace to hold static tick generation functions
  * @namespace Chart.Ticks
  */

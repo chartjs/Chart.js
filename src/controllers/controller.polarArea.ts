@@ -1,5 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
-import {toRadians, PI, formatNumber, _parseObjectDataRadialScale} from '../helpers/index.js';
+import {formatValue} from '../core/core.ticks.js';
+import {toRadians, PI, _parseObjectDataRadialScale} from '../helpers/index.js';
 import type {AnyObject} from '../types/basic.js';
 import type {ChartMeta, UpdateMode} from '../types/index.js';
 import type ArcElement from '../elements/element.arc.js';
@@ -99,7 +100,7 @@ export default class PolarAreaController extends DatasetController {
     const meta = this._cachedMeta;
     const chart = this.chart;
     const label = (chart.data.labels || [])[index];
-    const value = formatNumber(meta._parsed[index].r, chart.options.locale);
+    const value = formatValue(meta._parsed[index].r, chart.options.locale);
 
     return {
       label: label === 0 ? '0' : label || '',

@@ -1,6 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
+import {formatValue} from '../core/core.ticks.js';
 import {isObject, resolveObjectKey, toPercentage, toDimension, valueOrDefault} from '../helpers/helpers.core.js';
-import {formatNumber} from '../helpers/helpers.intl.js';
 import {toRadians, PI, TAU, HALF_PI, _angleBetween, almostEquals} from '../helpers/helpers.math.js';
 
 /**
@@ -329,7 +329,7 @@ export default class DoughnutController extends DatasetController {
     const meta = this._cachedMeta;
     const chart = this.chart;
     const label = (chart.data.labels || [])[index];
-    const value = formatNumber(meta._parsed[index], chart.options.locale);
+    const value = formatValue(meta._parsed[index], chart.options.locale);
 
     return {
       label: label === 0 ? '0' : label || '',
