@@ -204,6 +204,8 @@ The `data` property of a dataset for a radar chart is specified as an array of n
 data: [20, 10]
 ```
 
+The numbers can also be given in an object, or as a property of the objects in an array. See [data structures](../general/data-structures.md).
+
 For a radar chart, to provide context of what each point means, we include an array of strings that show around each point in the chart.
 
 ```javascript
@@ -217,4 +219,4 @@ data: {
 
 ## Internal data format
 
-`{x, y}`
+`{r}`

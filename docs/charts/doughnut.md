@@ -204,6 +204,8 @@ We can also change these default values for each Doughnut type that is created, 
 
 For a pie chart, datasets need to contain an array of data points. The data points should be a number, Chart.js will total all the numbers and calculate the relative proportion of each.
 
+The numbers can also be given in an object, or as a property of the objects in an array. See [data structures](../general/data-structures.md).
+
 You also need to specify an array of labels so that tooltips appear correctly.
 
 ```javascript
