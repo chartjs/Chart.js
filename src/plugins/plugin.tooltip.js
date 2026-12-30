@@ -507,6 +507,8 @@ export class Tooltip extends Element {
     this._activeSetByCode = false;
     this._eventPosition = undefined;
     this._size = undefined;
+    // Where the tooltip was last placed. A plugin can have moved it since.
+    this._target = {};
     this._cachedAnimations = undefined;
     this._tooltipItems = [];
     this.$animations = undefined;
@@ -733,6 +735,7 @@ export class Tooltip extends Element {
         caretX: position.x,
         caretY: position.y
       };
+      this._target = properties;
     }
 
     this._tooltipItems = tooltipItems;
@@ -1065,7 +1068,9 @@ export class Tooltip extends Element {
   _updateAnimationTarget(options) {
     const chart = this.chart;
     const anims = this.$animations || {};
-    if (anims.x || anims.y || chart.options.animation) {
+    // A pointer move on the same element calls `external` only when the point is no longer at the caret.
+    const moveCaret = !options.external;
+    if (anims.x || anims.y || (chart.options.animation && moveCaret)) {
       const position = positioners[options.position].call(this, this._active, this._eventPosition);
       if (!position) {
         return;
@@ -1074,14 +1079,16 @@ export class Tooltip extends Element {
       const positionAndSize = Object.assign({}, position, this._size);
       const alignment = determineAlignment(chart, options, positionAndSize);
       const point = getBackgroundPoint(options, positionAndSize, alignment, chart);
-      const targetX = anims.x ? anims.x._to : this.x;
-      const targetY = anims.y ? anims.y._to : this.y;
-      if (!anims.caretX) {
+      const last = this._target;
+      const targetX = anims.x ? anims.x._to : last.x;
+      const targetY = anims.y ? anims.y._to : last.y;
+      if (moveCaret && !anims.caretX && last.caretX !== position.x) {
         this.caretX = position.x;
       }
-      if (!anims.caretY) {
+      if (moveCaret && !anims.caretY && last.caretY !== position.y) {
         this.caretY = position.y;
       }
+      this._target = {x: point.x, y: point.y, caretX: position.x, caretY: position.y};
       if (targetX !== point.x || targetY !== point.y) {
         this.xAlign = alignment.xAlign;
         this.yAlign = alignment.yAlign;
