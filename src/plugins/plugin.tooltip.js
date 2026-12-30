@@ -941,20 +941,19 @@ export class Tooltip extends Element {
       pt.y += bodyLineHeight + bodySpacing;
     };
 
-    const bodyAlignForCalculation = rtlHelper.textAlign(bodyAlign);
     let bodyItem, textColor, lines, i, j, ilen, jlen;
 
-    ctx.textAlign = bodyAlign;
+    ctx.textAlign = rtlHelper.textAlign(bodyAlign);
     ctx.textBaseline = 'middle';
     ctx.font = bodyFont.string;
 
-    pt.x = getAlignedX(this, bodyAlignForCalculation, options);
+    pt.x = getAlignedX(this, bodyAlign, options);
 
     // Before body lines
     ctx.fillStyle = options.bodyColor;
     each(this.beforeBody, fillLineOfText);
 
-    xLinePadding = displayColors && bodyAlignForCalculation !== 'right'
+    xLinePadding = displayColors && bodyAlign !== 'right'
       ? bodyAlign === 'center' ? (boxWidth / 2 + boxPadding) : (boxWidth + 2 + boxPadding)
       : 0;
 
