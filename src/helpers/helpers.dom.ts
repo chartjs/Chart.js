@@ -94,8 +94,11 @@ function getCanvasPosition(
     y = offsetY;
   } else {
     const rect = canvas.getBoundingClientRect();
-    x = source.clientX - rect.left;
-    y = source.clientY - rect.top;
+    // clientX/Y and the rect include CSS transforms, the chart size does not.
+    const scaleX = rect.width / canvas.offsetWidth || 1;
+    const scaleY = rect.height / canvas.offsetHeight || 1;
+    x = (source.clientX - rect.left) / scaleX;
+    y = (source.clientY - rect.top) / scaleY;
     box = true;
   }
   return {x, y, box};

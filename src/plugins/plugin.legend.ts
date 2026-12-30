@@ -705,8 +705,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
         if (_isBetween(x, hitBox.left, hitBox.left + hitBox.width)
           && _isBetween(y, hitBox.top, hitBox.top + hitBox.height)) {
-          // Touching an element
-          return this.legendItems[i];
+          // generateLabels can return fewer items after layout than fit() measured.
+          return this.legendItems[i] || null;
         }
       }
     }

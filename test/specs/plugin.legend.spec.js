@@ -1158,6 +1158,7 @@ describe('Legend block tests', function() {
   it('should update the hit boxes of a right legend whose generateLabels returns fewer items after the layout', function() {
     // fit() runs during the layout and sees 3 items. afterUpdate builds the
     // labels again and gets 1, so two hit boxes have no item.
+    const onLeave = vi.fn();
     let laidOut = false;
     const generateLabels = function() {
       const count = laidOut ? 1 : 3;
@@ -1180,12 +1181,18 @@ describe('Legend block tests', function() {
         }],
         options: {
           animation: false,
-          plugins: {legend: {position: 'right', labels: {generateLabels}}}
+          plugins: {legend: {position: 'right', labels: {generateLabels}, onLeave}}
         }
       });
     }).not.toThrow();
     expect(chart.legend.legendHitBoxes.length).toBe(3);
     expect(chart.legend.legendItems.length).toBe(1);
+
+    const [item, empty] = chart.legend.legendHitBoxes;
+    chart.legend.handleEvent({type: 'mousemove', x: item.left + 1, y: item.top + 1});
+    chart.legend.handleEvent({type: 'mousemove', x: empty.left + 1, y: empty.top + 1});
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(chart.legend._hoveredItem).toBeNull();
   });
 
   it('should pick up the first item when the property is an array', function() {
