@@ -277,5 +277,18 @@ describe('Test tick generators', function() {
       const labels = ticks.map(({value}, index) => Chart.Ticks.formatters.logarithmic.apply(scale, [value, index, ticks]));
       expect(labels).toEqual(['0.1', '0.2', '0.3', '', '0.5', '', '', '', '', '1.0']);
     });
+
+    it('should count the decimals from the smallest ticks when the axis is reversed', function() {
+      const labels = [false, true].map((reverse) => {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {labels: ['a', 'b'], datasets: [{data: [0.0001, 1]}]},
+          options: {locale: 'en-US', scales: {y: {type: 'logarithmic', reverse, ticks: {autoSkip: false}}}}
+        });
+        return chart.scales.y.ticks.filter(tick => tick.major).map(tick => tick.label);
+      });
+      expect(labels[0]).toEqual(['0.0001', '0.0010', '0.0100', '0.1000', '1.0000']);
+      expect(labels[1]).toEqual(['1.0000', '0.1000', '0.0100', '0.0010', '0.0001']);
+    });
   });
 });

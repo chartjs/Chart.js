@@ -684,23 +684,21 @@ describe('Chart.Config', function() {
       }
     });
 
-    Object.keys(configurations).forEach((name) => {
-      it(`should resolve the scale options of the "${name}" configuration, also after updates`, function() {
-        const chart = window.acquireChart(configurations[name]());
-        const config = configurations[name]();
-        const created = readScales(chart, config);
-        const pixel = firstPointPixel(chart);
+    it.each(Object.keys(configurations))('should resolve the scale options of the "%s" configuration, also after updates', function(name) {
+      const chart = window.acquireChart(configurations[name]());
+      const config = configurations[name]();
+      const created = readScales(chart, config);
+      const pixel = firstPointPixel(chart);
 
-        chart.update();
-        expect(readScales(chart, config)).toEqual(created);
-        expect(firstPointPixel(chart)).toEqual(pixel);
+      chart.update();
+      expect(readScales(chart, config)).toEqual(created);
+      expect(firstPointPixel(chart)).toEqual(pixel);
 
-        chart.update();
-        expect(readScales(chart, config)).toEqual(created);
-        expect(firstPointPixel(chart)).toEqual(pixel);
+      chart.update();
+      expect(readScales(chart, config)).toEqual(created);
+      expect(firstPointPixel(chart)).toEqual(pixel);
 
-        expect(created).toMatchSnapshot();
-      });
+      expect(created).toMatchSnapshot();
     });
   });
 
