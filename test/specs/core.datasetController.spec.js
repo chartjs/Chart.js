@@ -11,12 +11,22 @@ describe('Chart.DatasetController', function() {
         type,
         data: {
           labels: ['a'],
-          datasets: [{data: [1], backgroundColor: '#ff0000', [key]: 5, custom: 7, hoverBackgroundColor: '#00ff00'}]
+          datasets: [{
+            data: [1],
+            backgroundColor: '#ff0000',
+            hoverBackgroundColor: '#00ff00',
+            borderDash: [],
+            [key]: 5,
+            custom: 7
+          }]
         }
       });
       const meta = chart.getDatasetMeta(0);
       const target = element === 'line' ? meta.dataset : meta.data[0];
       expect(target.options).toMatchObject({backgroundColor: '#ff0000', [key]: 5, borderWidth: 2, custom: 7});
+      if (element === 'bar') {
+        expect(target.options.borderSkipped).toBeUndefined();
+      }
       expect(meta.controller.getStyle(element === 'line' ? undefined : 0, true).backgroundColor).toBe('#00ff00');
     } finally {
       Chart.defaults.elements[element] = original;
