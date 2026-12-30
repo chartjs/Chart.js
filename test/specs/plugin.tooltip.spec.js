@@ -1858,6 +1858,19 @@ describe('Plugin.Tooltip', function() {
         {name: 'restore', args: []}
       ]));
     });
+
+    it('Should draw afterBody in bodyColor', function() {
+      mockContext.resetCalls();
+      Chart.helpers.merge(tooltip, Object.assign(makeView('left', 'left', 'left'), {
+        afterBody: ['afterBody'],
+        labelTextColors: ['red']
+      }));
+      tooltip.draw(mockContext);
+
+      const calls = mockContext.getCalls();
+      const index = calls.findIndex(call => call.args[0] === 'afterBody');
+      expect(calls[index - 1]).toEqual({name: 'setFillStyle', args: ['#fff']});
+    });
   });
 
   describe('active elements', function() {

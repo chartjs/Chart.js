@@ -987,7 +987,10 @@ export class Tooltip extends Element {
     bodyLineHeight = bodyFont.lineHeight;
 
     // After body lines
-    each(this.afterBody, fillLineOfText);
+    if (this.afterBody.length) {
+      ctx.fillStyle = options.bodyColor;
+      each(this.afterBody, fillLineOfText);
+    }
     pt.y -= bodySpacing; // Remove last body spacing
   }
 
