@@ -348,7 +348,19 @@ export default class DatasetController {
   }
 
   getDataset() {
-    return this._cachedMeta._dataset;
+    return this.chart.data.datasets[this._getDatasetIndex()];
+  }
+
+  /**
+   * The current index of the dataset, also when it moved since the last update.
+   * When it is gone, its old index, where another dataset or none can be now.
+   * @private
+   */
+  _getDatasetIndex() {
+    const {datasets} = this.chart.data;
+    const dataset = this._cachedMeta._dataset;
+    const moved = datasets[this.index] !== dataset && datasets.includes(dataset);
+    return moved ? datasets.indexOf(dataset) : this.index;
   }
 
   getMeta() {
@@ -852,12 +864,8 @@ export default class DatasetController {
     }
     // Point contexts inherit the dataset index. Keep it in sync even if the
     // datasets moved before update() could change the controller's index.
-    const {datasets} = this.chart.data;
     const datasetContext = this.$context;
-    if (datasets[datasetContext.datasetIndex] !== dataset) {
-      const current = datasets[this.index] === dataset ? this.index : datasets.indexOf(dataset);
-      datasetContext.index = datasetContext.datasetIndex = current;
-    }
+    datasetContext.index = datasetContext.datasetIndex = this._getDatasetIndex();
 
     context.active = !!active;
     context.mode = mode;
@@ -1015,11 +1023,9 @@ export default class DatasetController {
 	 */
   _setStyle(element, index, mode, active) {
     element.active = active;
-    // A scriptable option may look up the dataset by index. Once removed,
-    // it has no index and only the active flag needs clearing.
-    const {datasets} = this.chart.data;
-    const dataset = this.getDataset();
-    if (!active && datasets[this.index] !== dataset && !datasets.includes(dataset)) {
+    // A scriptable option may look up the dataset by index. Once removed, another
+    // dataset or none is at its index, and only the active flag needs clearing.
+    if (!active && !this.chart.data.datasets.includes(this._cachedMeta._dataset)) {
       return;
     }
     const options = this.getStyle(index, active);

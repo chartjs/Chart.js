@@ -3865,6 +3865,58 @@ describe('Chart', function() {
       expect(meta.data[0].options).toBe(meta.data[1].options);
     });
 
+    it('should give a plugin the new datasets before an update that replaces them', function() {
+      let datasets;
+      const beforeUpdate = (chart) => {
+        datasets = chart.getSortedVisibleDatasetMetas().map(({controller}) => controller.getDataset());
+      };
+      const chart = acquireDatasetModeChart({}, [{id: 'test', beforeUpdate}]);
+
+      chart.data.datasets = [{data: [4, 5, 6]}, {data: [6, 5, 4]}];
+      chart.update();
+
+      expect(datasets[0]).toBe(chart.data.datasets[0]);
+      expect(datasets[1]).toBe(chart.data.datasets[1]);
+    });
+
+    it('should give point options an index of the data when a removed dataset is hovered', async function() {
+      const indexes = new Set();
+      const hoverRadius = (ctx) => {
+        indexes.add(ctx.datasetIndex);
+        return 9;
+      };
+      const chart = acquireDatasetModeChart({hover: {mode: 'nearest'}, elements: {point: {hoverRadius}}});
+      const point = chart.getDatasetMeta(0).data[0];
+
+      chart.data.datasets.shift();
+      chart.data.datasets.push({data: [4, 5, 6]});
+      indexes.clear();
+      await triggerMouseEvent(chart, 'mousemove', point);
+
+      expect(point.active).toBe(true);
+      expect(point.options.radius).toBe(9);
+      expect([...indexes]).toEqual([0]);
+    });
+
+    it('should end the hover of a point whose dataset an update moves away from the pointer', async function() {
+      const chart = acquireDatasetModeChart({
+        animation: false,
+        interaction: {mode: 'nearest', intersect: true},
+        elements: {point: {radius: () => 3, hoverRadius: 9}}
+      });
+      const [first, second] = chart.data.datasets;
+      const point = chart.getDatasetMeta(0).data[0];
+      await triggerMouseEvent(chart, 'mousemove', point);
+      expect(point.options.radius).toBe(9);
+
+      [first.data[0], second.data[0]] = [second.data[0], first.data[0]];
+      chart.data.datasets.reverse();
+      chart.update();
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+    });
+
     function acquireScriptableChart() {
       const radius = ctx => ctx.chart.data.datasets[ctx.datasetIndex].data[ctx.dataIndex];
       return acquireDatasetModeChart({
