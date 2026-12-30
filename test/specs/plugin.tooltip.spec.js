@@ -47,6 +47,9 @@ describe('Plugin.Tooltip', function() {
       {value: 1234.56789, expected: '1,234.568'},
       {value: 0, expected: '0'},
       {value: 0.1 + 0.2 - 0.3, expected: '0'},
+      {value: 15000.1 - 4999.95 - 10000.15, expected: '0'},
+      // Eight decimals are the most
+      {value: 0.0000000123, expected: '0.00000001'},
       // ticks.format decides alone when it is set
       {value: 0.012345, format: {maximumFractionDigits: 2}, expected: '0.01'},
       {value: 0.012345, format: {style: 'percent'}, expected: '1%'},
