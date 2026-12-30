@@ -385,5 +385,16 @@ describe('Chart.animations', function() {
       expect(controller._resolveAnimations(0, 'default')._properties.get('y').delay).toBe(0);
       expect(controller._resolveAnimations(1, 'default')._properties.get('y').delay).toBe(100);
     });
+
+    it('should fade in the colors of a shown dataset from transparent', function() {
+      Chart.defaults.animation = {duration: 400};
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {animation: {}}
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller._resolveAnimations(0, 'show')._properties.get('backgroundColor').from).toBe('transparent');
+    });
   });
 });
