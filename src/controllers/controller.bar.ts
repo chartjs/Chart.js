@@ -306,7 +306,7 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
   return direction * (vScale.min >= actualBase ? 1 : -1);
 }
 
-function borderProps(properties: BarProperties) {
+function borderProps(properties: BarProperties, reversedScale: boolean) {
   let reverse: boolean, start: string, end: string, top: string, bottom: string;
   if (properties.horizontal) {
     reverse = properties.base > properties.x;
@@ -317,7 +317,9 @@ function borderProps(properties: BarProperties) {
     start = 'bottom';
     end = 'top';
   }
-  if (reverse) {
+  // `top` is the edge the highest bar of a stack shares with the bar below it, `bottom` the one the
+  // lowest bar shares with the bar above it. A reversed scale has its lower values on the other side.
+  if (reverse !== reversedScale) {
     top = 'end';
     bottom = 'start';
   } else {
@@ -327,7 +329,7 @@ function borderProps(properties: BarProperties) {
   return {start, end, reverse, top, bottom};
 }
 
-function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number) {
+function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, stack: BarStack | undefined, index: number, reversedScale: boolean) {
   let edge: string | boolean = options.borderSkipped;
   const res: {[edge: string]: boolean} = {};
 
@@ -341,7 +343,7 @@ function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, st
     return;
   }
 
-  const {start, end, reverse, top, bottom} = borderProps(properties);
+  const {start, end, reverse, top, bottom} = borderProps(properties, reversedScale);
 
   if (edge === 'middle' && stack) {
     properties.enableBorderRadius = true;
@@ -536,7 +538,7 @@ export default class BarController extends DatasetController {
         properties.options = sharedOptions || this.resolveDataElementOptions(i, bars[i].active ? 'active' : mode);
       }
       const options = properties.options || bars[i].options;
-      setBorderSkipped(properties, options, stack, index);
+      setBorderSkipped(properties, options, stack, index, !!vScale.options.reverse);
       setInflateAmount(properties, options, ruler.ratio);
       this.updateElement(bars[i], i, properties, mode);
     }
