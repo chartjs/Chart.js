@@ -33,6 +33,21 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     && lastIndex >= bucketStart(bucket - 1)
     && isFinite(data[lastIndex].y)
     && Math.abs(data[index].x - data[lastIndex].x) > maxGap;
+  // Puts a gap in the place of the last selected point, or of the one before it, when the last point
+  // differs more from the values before and after the two. The points stay in the order of the data.
+  const addGap = (gap, isGapBeforeLast, nextY) => {
+    const last = decimated[sampledIndex - 1];
+    const [beforeY, previousY, lastY] = decimated.slice(-3).map(({y}) => y);
+    const differences = y => [Math.abs(y - beforeY), Math.abs(y - nextY)];
+    const keepsLast = [beforeY, previousY, lastY].every(isFinite)
+      && Math.min(...differences(lastY)) > Math.max(...differences(previousY));
+
+    if (keepsLast) {
+      decimated.splice(-2, 2, ...(isGapBeforeLast ? [gap, last] : [last, gap]));
+    } else {
+      decimated[sampledIndex - 1] = gap;
+    }
+  };
   // Starting from offset
   let a = start;
   let i, maxAreaPoint, maxArea, area, nextA;
@@ -69,7 +84,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     // A bucket without values keeps its first point, and `a` stays at the last value.
     maxAreaPoint = data[rangeOffs];
     nextA = a;
-    let gapPoint;
+    let gapIndex = -1;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
       const {x, y} = data[j];
@@ -77,7 +92,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
         continue;
       }
       if (isLostGap(j, i)) {
-        gapPoint = data[j - 1];
+        gapIndex = j - 1;
       }
       lastIndex = j;
 
@@ -97,14 +112,17 @@ function lttbDecimation(data, start, count, availableWidth, options) {
       }
     }
 
-    decimated[sampledIndex++] = gapPoint || maxAreaPoint;
+    decimated[sampledIndex++] = maxAreaPoint;
+    if (gapIndex >= 0) {
+      addGap(data[gapIndex], gapIndex < Math.max(nextA, rangeOffs), avgCount > 0 ? avgY : undefined);
+    }
     a = nextA;
     rangeOffs = avgRangeStart;
     avgRangeStart = avgRangeEnd;
   }
 
   if (i > 0 && isFinite(data[endIndex].y) && isLostGap(endIndex, i)) {
-    decimated[sampledIndex - 1] = data[endIndex - 1];
+    addGap(data[endIndex - 1], false, data[endIndex].y);
   }
 
   // Include the last point

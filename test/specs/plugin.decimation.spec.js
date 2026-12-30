@@ -541,6 +541,156 @@ describe('Plugin.decimation', function() {
       expect(points.length).toBe(200);
     });
 
+    it.each([
+      [null, 2505], [undefined, 2505], [NaN, 2505],
+      [null, 2515], [undefined, 2515], [NaN, 2515],
+    ])('should keep both a wide gap of a single %s and the peak next to it at index %i', function(missing, peak) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: 100 + i % 7}));
+      data[2510].y = missing;
+      data[peak].y = 1000;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2510]);
+      expect(points).toContain(data[peak]);
+      expect(points.length).toBe(200);
+      expect(points.every((point, i) => i === 0 || point.x > points[i - 1].x)).toBe(true);
+    });
+
+    it('should keep a peak next to a wide gap before the last point', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 4998 ? i : i + 5000, y: 100 + i % 7}));
+      data[4998].y = null;
+      data[4990].y = 1000;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[4998]);
+      expect(points).toContain(data[4990]);
+      expect(points.every((point, i) => i === 0 || point.x > points[i - 1].x)).toBe(true);
+    });
+
+    it.each([2489, 2499])('should keep a peak at index %i in the bucket before a wide gap in noisy data', function(peak) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: 100 + i * 37 % 11}));
+      data[2510].y = null;
+      data[peak].y = 1000;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2510]);
+      expect(points).toContain(data[peak]);
+    });
+
+    it.each([2500, 2510])('should keep a peak before a wide gap at index %i where the values change level', function(gap) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= gap ? i : i + 5000, y: i <= gap ? 100 : 500}));
+      data[gap].y = null;
+      data[2489].y = 160;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[gap]);
+      expect(points).toContain(data[2489]);
+    });
+
+    it('should keep equal peaks in neighboring buckets before a wide gap', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2523 ? i : i + 200, y: 100 + i % 7}));
+      data[2449].y = 1000;
+      data[2495].y = 1000;
+      data[2523].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2449]);
+      expect(points).toContain(data[2495]);
+      expect(points).toContain(data[2523]);
+    });
+
+    it.each([
+      {gaps: [[2440, 2475], [2510, 2510]], peak: 2505},
+      {gaps: [[4940, 4980], [4998, 4998]], peak: 4990},
+      {gaps: [[4980, 4980], [4998, 4998]], peak: 4600},
+    ])('should select the same points for null and NaN with gaps $gaps', function({gaps, peak}) {
+      const getIndices = missing => {
+        const isGap = i => gaps.some(([from, to]) => i >= from && i <= to);
+        const data = Array.from({length: 5000}, (_, i) => ({x: i + 5000 * gaps.filter(([, to]) => i > to).length, y: isGap(i) ? missing : 100 + i % 7}));
+        data[peak].y = 1000;
+        return decimatePoints(data, 'lttb').map(point => data.indexOf(point));
+      };
+      expect(getIndices(null)).toEqual(getIndices(NaN));
+    });
+
+    it('should keep the order of the points when the next bucket has an invalid x', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2524 ? i : i + 5000, y: 100 + i % 7}));
+      data[2524].y = null;
+      data[2525].y = 1000;
+      data[2560].x = NaN;
+      const indices = decimatePoints(data, 'lttb').map(point => data.indexOf(point));
+      expect(indices).toContain(2524);
+      expect(indices).toEqual([...indices].sort((a, b) => a - b));
+    });
+
+    it('should keep a low point before a level change and a wide gap at the end', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 4998 ? i : i + 5000, y: (i < 4985 ? 100 : 500) + i % 7}));
+      data[4958].y = 0;
+      data[4998].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[4958]);
+      expect(points).toContain(data[4998]);
+    });
+
+    it.each([-500, 500])('should keep a peak before a wide gap in a curve around %i, when the next bucket has no values', function(level) {
+      const isGap = i => i === 2510 || (i >= 2525 && i < 2560);
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: isGap(i) ? null : level + 400 * Math.sin((i + 140) / 600 * 2 * Math.PI)}));
+      data[2492].y += 300;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2492]);
+      expect(points).toContain(data[2510]);
+    });
+
+    it('should replace only the point of the same bucket by a wide gap in a flat line', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: 100}));
+      data[2510].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(({x}) => x > 2440 && x < 2525).map(({x}) => x)).toEqual([2449, 2474, 2510]);
+    });
+
+    it('should keep a low point before a wide gap between buckets without values', function() {
+      const isGap = i => (i >= 2440 && i < 2475) || (i >= 2525 && i < 2560);
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: isGap(i) ? NaN : 100 + i % 7}));
+      data[2510].y = NaN;
+      data[2485].y = 40;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2510]);
+      expect(points).toContain(data[2485]);
+    });
+
+    it('should keep the first point before a wide gap', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 10 ? i : i + 5000, y: 100}));
+      data[10].y = null;
+      data[15].y = 1000;
+      const points = decimatePoints(data, 'lttb');
+      expect(points[0]).toBe(data[0]);
+      expect(points).toContain(data[10]);
+    });
+
+    it('should keep wide gaps in neighboring buckets', function() {
+      const gaps = [2510, 2530, 2560, 2580];
+      const data = Array.from({length: 5000}, (_, i) => ({x: i + 5000 * gaps.filter(gap => i > gap).length, y: 100 + i % 7}));
+      gaps.forEach(gap => {
+        data[gap].y = null;
+      });
+      const points = decimatePoints(data, 'lttb');
+      gaps.forEach(gap => expect(points).toContain(data[gap]));
+      expect(points.length).toBe(200);
+    });
+
+    it('should keep a long gap in the bucket before the last one and a wide gap before the last point', function() {
+      const isGap = i => i >= 4940 && i <= 4980;
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 4998 ? i : i + 5000, y: isGap(i) ? null : 100 + i % 7}));
+      data[4998].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points.some(point => point.y === null && isGap(point.x))).toBe(true);
+      expect(points).toContain(data[4998]);
+    });
+
+    it('should keep a peak in the bucket before a wide gap', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: 100 + i % 7}));
+      data[2510].y = null;
+      data[2480].y = 1000;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2510]);
+      expect(points).toContain(data[2480]);
+    });
+
     it('should keep a low point next to a wide distance without missing values', function() {
       const data = Array.from({length: 5000}, (_, i) => ({x: i < 2510 ? i : i + 5000, y: 100 + i % 7}));
       data[2505].y = 40;
