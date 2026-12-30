@@ -100,10 +100,32 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
+/**
+ * @param {DatasetController} controller - Controller owning the data elements
+ * @param {number} index - Element index, not necessarily an object key
+ * @return The original value before parsing.
+ */
+export function getRaw(controller, index) {
+  // 1. Array entries are already in element order, including arrays of points.
+  const data = controller.getDataset().data;
+  if (data === controller._data || !isObject(data)) {
+    return data[index];
+  }
+
+  // 2. Object keys need not match indices. Read the unparsed value stored
+  // by convertObjectDataToArray rather than enumerating the keys again.
+  const point = controller._data[index];
+  return point && point[valueAxisKey(controller._cachedMeta)];
+}
+
+/** The property holding the original value in a converted object entry. */
+function valueAxisKey(meta) {
+  return meta.vScale.axis === 'x' ? 'x' : 'y';
+}
+
 function convertObjectDataToArray(data, meta) {
-  const {iScale, vScale} = meta;
-  const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
-  const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
+  const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
+  const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
@@ -844,7 +866,7 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||

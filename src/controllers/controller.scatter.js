@@ -1,4 +1,4 @@
-import DatasetController from '../core/core.datasetController.js';
+import DatasetController, {getRaw} from '../core/core.datasetController.js';
 import {isFinite, isNullOrUndef} from '../helpers/index.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
@@ -120,7 +120,7 @@ export default class ScatterController extends DatasetController {
 
   updateElements(points, start, count, mode) {
     const reset = mode === 'reset';
-    const {iScale, vScale, _stacked, _dataset} = this._cachedMeta;
+    const {iScale, vScale, _stacked} = this._cachedMeta;
     const firstOpts = this.resolveDataElementOptions(start, mode);
     const sharedOptions = this.getSharedOptions(firstOpts);
     const includeOptions = this.includeOptions(mode, sharedOptions);
@@ -143,7 +143,7 @@ export default class ScatterController extends DatasetController {
       properties.stop = i > 0 && (Math.abs(parsed[iAxis] - prevParsed[iAxis])) > maxGapLength;
       if (segment) {
         properties.parsed = parsed;
-        properties.raw = _dataset.data[i];
+        properties.raw = getRaw(this, i);
       }
 
       if (includeOptions) {
