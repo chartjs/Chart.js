@@ -449,6 +449,15 @@ describe('Chart.helpers.core', function() {
       expect(helpers.resolveObjectKey(obj, 'level')).toEqual(undefined);
       expect(helpers.resolveObjectKey(obj, 'child.level.a')).toEqual(undefined);
     });
+    it('should keep resolving keys through falsy primitives', function() {
+      const obj = {zero: 0, flag: false, label: '', child: {value: 0}};
+      expect(helpers.resolveObjectKey(obj, 'zero.value')).toBeUndefined();
+      expect(helpers.resolveObjectKey(obj, 'flag.value')).toBeUndefined();
+      expect(helpers.resolveObjectKey(obj, 'label.value')).toBeUndefined();
+      expect(helpers.resolveObjectKey(obj, 'label.length')).toBe(0);
+      expect(helpers.resolveObjectKey(obj, 'child.value')).toBe(0);
+      expect(helpers.resolveObjectKey({empty: null}, 'empty.value')).toBeNull();
+    });
     it('should throw on invalid input', function() {
       expect(() => helpers.resolveObjectKey(undefined, undefined)).toThrow();
       expect(() => helpers.resolveObjectKey({}, null)).toThrow();

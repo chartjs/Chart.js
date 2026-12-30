@@ -215,6 +215,20 @@ describe('Chart.controllers.doughnut', function() {
     });
   });
 
+  it.each(['doughnut', 'pie'])('should keep zeros in %s items without the value', function(type) {
+    const chart = window.acquireChart({
+      type,
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [{m: {v: 5}}, {m: 0}, 0]}]
+      },
+      options: {parsing: {key: 'm.v'}}
+    });
+
+    const {controller} = chart.getDatasetMeta(0);
+    expect([0, 1, 2].map(i => controller.getLabelAndValue(i).value)).toEqual(['5', '0', '0']);
+  });
+
   it('should treat negative values as positive', function() {
     var chart = window.acquireChart({
       type: 'doughnut',

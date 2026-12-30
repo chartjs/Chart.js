@@ -159,7 +159,7 @@ export default class DoughnutController extends DatasetController {
 
       if (isObject(data[start])) {
         const {key = 'value'} = this._parsing;
-        getter = (i) => +resolveObjectKey(data[i], key);
+        getter = (i) => +valueOrDefault(resolveObjectKey(data[i], key), 0);
       }
 
       let i, ilen;

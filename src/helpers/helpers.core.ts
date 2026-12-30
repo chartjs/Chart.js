@@ -371,7 +371,7 @@ function _getKeyResolver(key: string) {
         // Chart.helpers.core resolveObjectKey should break at empty key
         break;
       }
-      obj = obj && obj[k];
+      obj = isNullOrUndef(obj) ? obj : obj[k];
     }
     return obj;
   };
