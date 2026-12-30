@@ -825,13 +825,16 @@ export default class Scale extends Element {
     const widths = [];
     const heights = [];
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
+    // Without autoSkip the last label is drawn too, so measure it even if the increment steps over it.
+    const end = this.options.ticks.autoSkip ? length : length - 1 + increment;
     let widestLabelSize = 0;
     let highestLabelSize = 0;
-    let i, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
+    let i, index, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
 
-    for (i = 0; i < length; i += increment) {
-      label = ticks[i].label;
-      tickFont = this._resolveTickFontOptions(i);
+    for (i = 0; i < end; i += increment) {
+      index = Math.min(i, length - 1);
+      label = ticks[index].label;
+      tickFont = this._resolveTickFontOptions(index);
       ctx.font = fontString = tickFont.string;
       cache = caches[fontString] = caches[fontString] || {data: {}, gc: []};
       lineHeight = tickFont.lineHeight;
@@ -865,7 +868,7 @@ export default class Scale extends Element {
 
     return {
       first: valueAt(0),
-      last: valueAt(length - 1),
+      last: valueAt(widths.length - 1),
       widest: valueAt(widest),
       highest: valueAt(highest),
       widths,
