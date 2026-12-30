@@ -2046,6 +2046,102 @@ describe('Chart', function() {
     });
   });
 
+  // https://github.com/chartjs/Chart.js/issues/12909
+  describe('resize() without a size', function() {
+    it.each([
+      {responsive: true, maintainAspectRatio: true, expected: {dw: 600, dh: 300, rw: 600, rh: 300}},
+      {responsive: false, maintainAspectRatio: true, expected: {dw: 600, dh: 300, rw: 600, rh: 300}},
+      {responsive: true, maintainAspectRatio: false, expected: {dw: 1000, dh: 300, rw: 1000, rh: 300}},
+    ])('should fit a fixed-height container (responsive: $responsive, maintainAspectRatio: $maintainAspectRatio)', function({responsive, maintainAspectRatio, expected}) {
+      const chart = acquireChart({
+        type: 'bar', // AR == 2
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}]
+        },
+        options: {
+          animation: false,
+          responsive,
+          maintainAspectRatio
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'position: relative; width: 1000px; height: 300px'
+        }
+      });
+
+      chart.resize();
+
+      expect(chart).toBeChartOfSize(expected);
+    });
+
+    it('should not limit the height to a container with no height of its own', function() {
+      const chart = acquireChart({
+        type: 'bar', // AR == 2
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: true
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'position: relative; width: 1000px'
+        }
+      });
+
+      chart.resize();
+
+      expect(chart).toBeChartOfSize({
+        dw: 1000, dh: 500,
+        rw: 1000, rh: 500,
+      });
+    });
+
+    it('should still respect container height after a resize observer update', async function() {
+      const chart = acquireChart({
+        type: 'bar', // AR == 2
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: true
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'position: relative; width: 1000px; height: 300px'
+        }
+      });
+
+      await new Promise((resolve) => waitForResize(chart, resolve));
+      expect(chart).toBeChartOfSize({
+        dw: 600, dh: 300,
+        rw: 600, rh: 300,
+      });
+
+      chart.resize();
+      expect(chart).toBeChartOfSize({
+        dw: 600, dh: 300,
+        rw: 600, rh: 300,
+      });
+    });
+  });
+
   describe('Retina scale (a.k.a. device pixel ratio)', function() {
     let devicePixelRatio;
 
