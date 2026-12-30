@@ -62,8 +62,10 @@ export function _createResolver<
      * A trap for getting property values.
      */
     get(target, prop: string) {
-      return _cached(target, prop,
-        () => _resolveWithPrefixes(prop, prefixes, scopes, target));
+      if (_isCached(target, prop)) {
+        return target[prop];
+      }
+      return _cache(target, prop, _resolveWithPrefixes(prop, prefixes, scopes, target));
     },
 
     /**
@@ -111,7 +113,7 @@ export function _createResolver<
  * Returns an Proxy for resolving option values with context.
  * @param proxy - The Proxy returned by `_createResolver`
  * @param context - Context object for scriptable/indexable options
- * @param subProxy - The proxy provided for scriptable options
+ * @param subProxy - The proxy, with context, provided for scriptable options
  * @param descriptorDefaults - Defaults for descriptors
  * @private
  */
@@ -121,7 +123,7 @@ export function _attachContext<
 >(
   proxy: ResolverProxy<T, R>,
   context: AnyObject,
-  subProxy?: ResolverProxy<T, R>,
+  subProxy?: ContextProxy<T, R>,
   descriptorDefaults?: DescriptorDefaults
 ) {
   const cache: ContextCache<T, R> = {
@@ -131,8 +133,10 @@ export function _attachContext<
     _subProxy: subProxy,
     _stack: new Set(),
     _descriptors: _descriptors(proxy, descriptorDefaults),
-    setContext: (ctx: AnyObject) => _attachContext(proxy, ctx, subProxy, descriptorDefaults),
-    override: (scope: AnyObject) => _attachContext(proxy.override(scope), context, subProxy, descriptorDefaults)
+    // The second proxy follows the new context and the override, so a scriptable option
+    // reads the options it is resolved with
+    setContext: (ctx: AnyObject) => _attachContext(proxy, ctx, subProxy && subProxy.setContext(ctx), descriptorDefaults),
+    override: (scope: AnyObject) => _attachContext(proxy.override(scope), context, subProxy && subProxy.override(scope), descriptorDefaults)
   };
   return new Proxy(cache, {
     /**
@@ -148,8 +152,10 @@ export function _attachContext<
      * A trap for getting property values.
      */
     get(target, prop: string, receiver) {
-      return _cached(target, prop,
-        () => _resolveWithContext(target, prop, receiver));
+      if (_isCached(target, prop)) {
+        return target[prop];
+      }
+      return _cache(target, prop, _resolveWithContext(target, prop, receiver));
     },
 
     /**
@@ -172,7 +178,7 @@ export function _attachContext<
     /**
      * A trap for the in operator.
      */
-    has(target, prop) {
+    has(_target, prop) {
       return Reflect.has(proxy, prop);
     },
 
@@ -187,6 +193,10 @@ export function _attachContext<
      * A trap for setting property values.
      */
     set(target, prop, value) {
+      const scopes = value && value._proxy && value._proxy._scopes;
+      if (scopes && isFunction(proxy._getTarget) && proxy._getTarget()[prop as string] === scopes[0]) {
+        return true;
+      }
       proxy[prop] = value; // set to proxy
       delete target[prop]; // remove from cache
       return true;
@@ -215,17 +225,13 @@ const readKey = (prefix: string, name: string) => prefix ? prefix + _capitalize(
 const needsSubResolver = (prop: string, value: unknown) => isObject(value) && prop !== 'adapters' &&
   (Object.getPrototypeOf(value) === null || value.constructor === Object);
 
-function _cached(
-  target: AnyObject,
-  prop: string,
-  resolve: () => unknown
-) {
-  if (Object.prototype.hasOwnProperty.call(target, prop) || prop === 'constructor') {
-    return target[prop];
-  }
+// The get traps check the cache before resolving: a closure passed to a shared helper
+// would be allocated on every read, also when the value is already cached.
+function _isCached(target: AnyObject, prop: string) {
+  return Object.prototype.hasOwnProperty.call(target, prop) || prop === 'constructor';
+}
 
-  const value = resolve();
-  // cache the resolved value
+function _cache(target: AnyObject, prop: string, value: unknown) {
   target[prop] = value;
   return value;
 }
@@ -260,7 +266,7 @@ function _resolveScriptable(
 ) {
   const {_proxy, _context, _subProxy, _stack} = target;
   if (_stack.has(prop)) {
-    throw new Error('Recursion detected: ' + Array.from(_stack).join('->') + '->' + prop);
+    throw new Error('Recursion detected: ' + [..._stack].join('->') + '->' + prop);
   }
   _stack.add(prop);
   let value = getValue(_context, _subProxy || receiver);
@@ -278,7 +284,7 @@ function _resolveArray(
   target: ContextCache,
   isIndexable: (key: string) => boolean
 ) {
-  const {_proxy, _context, _subProxy, _descriptors: descriptors} = target;
+  const {_proxy, _context, _descriptors: descriptors} = target;
 
   if (typeof _context.index !== 'undefined' && isIndexable(prop)) {
     return value[_context.index % value.length];
@@ -289,7 +295,9 @@ function _resolveArray(
     value = [];
     for (const item of arr) {
       const resolver = createSubResolver(scopes, _proxy, prop, item);
-      value.push(_attachContext(resolver, _context, _subProxy && _subProxy[prop], descriptors));
+      // No second proxy: a scriptable option in an item reads the item's own options,
+      // not the array of the second proxy
+      value.push(_attachContext(resolver, _context, undefined, descriptors));
     }
   }
   return value;
@@ -315,6 +323,10 @@ function addScopes(
 ) {
   for (const parent of parentScopes) {
     const scope = getScope(key, parent);
+    if (isArray(scope)) {
+      // The array holding the item being resolved has no options for that item
+      continue;
+    }
     if (scope) {
       set.add(scope);
       const fallback = resolveFallback(scope._fallback, key, value);
@@ -353,9 +365,12 @@ function createSubResolver(
       return false;
     }
   }
-  return _createResolver(Array.from(set), [''], rootScopes, fallback,
+  return _createResolver([...set], [''], rootScopes, fallback,
     () => subGetTarget(resolver, prop as string, value));
 }
+
+// Bound fallback traversal without assuming that a callback always returns the same key.
+const MAX_FALLBACK_STEPS = 100;
 
 function addScopesFromKey(
   set: Set<AnyObject>,
@@ -364,7 +379,10 @@ function addScopesFromKey(
   fallback: ResolverObjectKey,
   item: unknown
 ) {
-  while (key) {
+  for (let step = 0; key; step++) {
+    if (step === MAX_FALLBACK_STEPS) {
+      throw new Error('Circular _fallback detected: ' + String(key));
+    }
     key = addScopes(set, allScopes, key, fallback, item);
   }
   return key;
@@ -431,7 +449,7 @@ function resolveKeysFromAllScopes(scopes: AnyObject[]) {
       set.add(key);
     }
   }
-  return Array.from(set);
+  return [...set];
 }
 
 export function _parseObjectDataRadialScale(

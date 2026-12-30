@@ -11,13 +11,16 @@ export function fontString(pixelSize: number, fontStyle: string, fontFamily: str
 /**
 * Request animation polyfill
 */
-export const requestAnimFrame = (function() {
-  if (typeof window === 'undefined') {
-    return function(callback) {
-      return callback();
-    };
+export const requestAnimFrame = (function(): (callback: FrameRequestCallback) => any {
+  // A host without a DOM can provide its frames on a `window` shim only.
+  const host = typeof window !== 'undefined' && window.requestAnimationFrame ? window : globalThis;
+  const animationFrame = host.requestAnimationFrame;
+  if (typeof animationFrame === 'function') {
+    return (callback) => animationFrame.call(host, callback);
   }
-  return window.requestAnimationFrame;
+  // No animation frames (a SharedWorker, Node.js): a timer, so that the
+  // animator's loop does not call itself until the stack overflows.
+  return (callback) => Number(setTimeout(() => callback(performance.now()), 1000 / 60));
 }());
 
 /**
@@ -36,7 +39,7 @@ export function throttled<TArgs extends Array<any>>(
     argsToUse = args;
     if (!ticking) {
       ticking = true;
-      requestAnimFrame.call(window, () => {
+      requestAnimFrame(() => {
         ticking = false;
         fn.apply(thisArg, argsToUse);
       });
@@ -49,15 +52,18 @@ export function throttled<TArgs extends Array<any>>(
  */
 export function debounce<TArgs extends Array<any>>(fn: (...args: TArgs) => void, delay: number) {
   let timeout;
-  return function(...args: TArgs) {
+  const debounced = function(...args: TArgs) {
     if (delay) {
       clearTimeout(timeout);
-      timeout = setTimeout(fn, delay, args);
+      timeout = setTimeout(() => fn.apply(this, args), delay);
     } else {
       fn.apply(this, args);
     }
     return delay;
   };
+
+  debounced.cancel = () => clearTimeout(timeout);
+  return debounced;
 }
 
 /**

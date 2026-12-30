@@ -6,7 +6,7 @@ import {_detectPlatform} from '../platform/index.js';
 import PluginService from './core.plugins.js';
 import registry from './core.registry.js';
 import Config, {determineAxis, getIndexAxis} from './core.config.js';
-import {each, callback as callCallback, uid, valueOrDefault, _elementsEqual, isNullOrUndef, setsEqual, defined, isFunction, _isClickEvent} from '../helpers/helpers.core.js';
+import {each, callback as callCallback, uid, valueOrDefault, _elementsEqual, isNullOrUndef, setsEqual, defined, isFunction, _isClickEvent, _pointerOwnsActive} from '../helpers/helpers.core.js';
 import {clearCanvas, clipArea, createContext, unclipArea, _isPointInArea, _isDomSupported, retinaScale, getDatasetClipArea} from '../helpers/index.js';
 // @ts-ignore
 import {version} from '../../package.json';
@@ -69,18 +69,44 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
-function moveNumericKeys(obj, start, move) {
-  const keys = Object.keys(obj);
-  for (const key of keys) {
-    const intKey = +key;
-    if (intKey >= start) {
-      const value = obj[key];
-      delete obj[key];
-      if (move > 0 || intKey > start) {
-        obj[intKey + move] = value;
-      }
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const {datasetIndex, element} of lastActive) {
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const {controller, data} = chart.getDatasetMeta(datasetIndex);
+    const index = data.indexOf(element);
+    if (index === -1) {
+      element.active = false;
+    } else {
+      controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
+}
+
+/**
+ * Moves the numeric keys after items were inserted at `start` (positive `move`) or
+ * removed from there (negative `move`). The keys of the removed items are dropped.
+ */
+function moveNumericKeys(obj, start, move) {
+  // Collected first: a key can move to one that has not been moved yet
+  const moved = {};
+  for (const key of Object.keys(obj)) {
+    const intKey = +key;
+    if (intKey >= start) {
+      if (move > 0 || intKey >= start - move) {
+        moved[intKey + move] = obj[key];
+      }
+      delete obj[key];
+    }
+  }
+  Object.assign(obj, moved);
 }
 
 /**
@@ -98,6 +124,28 @@ function determineLastEvent(e, lastEvent, inChartArea, isClick) {
     return lastEvent;
   }
   return e;
+}
+
+// Match by dataset and data index, even if an update replaced the elements.
+function getUnsharedItems(items, other) {
+  // Avoid allocating a lookup for the usual single-point hover.
+  if (items.length <= 1 || other.length <= 1) {
+    return items.filter(x => !other.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
+  }
+
+  const byDataset = new Map();
+  for (const {datasetIndex, index} of other) {
+    let indices = byDataset.get(datasetIndex);
+    if (!indices) {
+      indices = new Set();
+      byDataset.set(datasetIndex, indices);
+    }
+    indices.add(index);
+  }
+  return items.filter(({datasetIndex, index}) => {
+    const indices = byDataset.get(datasetIndex);
+    return !indices || !indices.has(index);
+  });
 }
 
 class Chart {
@@ -153,11 +201,16 @@ class Chart {
     this._aspectRatio = this.aspectRatio;
     this._layers = [];
     this._metasets = [];
+    // The meta of each dataset object in _metasets, so that getDatasetMeta
+    // finds it without searching the array.
+    this._metasetByDataset = new Map();
     this._stacks = undefined;
     this.boxes = [];
     this.currentDevicePixelRatio = undefined;
     this.chartArea = undefined;
     this._active = [];
+    // Whether `_active` was set by `setActiveElements`: such a set stays outside chartArea.
+    this._activeSetByCode = false;
     this._lastEvent = undefined;
     this._listeners = {};
     /** @type {?{attach?: function, detach?: function, resize?: function}} */
@@ -167,23 +220,26 @@ class Chart {
     this._plugins = new PluginService();
     this.$proxies = {};
     this._hiddenIndices = {};
+    /** @private */
+    this._animationDate = undefined;
     this.attached = false;
     this._animationsDisabled = undefined;
     this.$context = undefined;
     this._doResize = debounce(mode => this.update(mode), options.resizeDelay || 0);
     this._dataChanges = [];
 
-    // Add the chart instance to the global namespace
-    instances[this.id] = this;
-
     if (!context || !canvas) {
       // The given item is not a compatible context2d element, let's return before finalizing
       // the chart initialization but after setting basic chart / controller properties that
       // can help to figure out that the chart is not valid (e.g chart.canvas !== null);
       // https://github.com/chartjs/Chart.js/issues/2807
+      // The chart is not registered, so it does not block a later chart or show up in Chart.instances.
       console.error("Failed to create chart: can't acquire context from the given item");
       return;
     }
+
+    // Add the chart instance to the global namespace
+    instances[this.id] = this;
 
     animator.listen(this, 'complete', onAnimationsComplete);
     animator.listen(this, 'progress', onAnimationProgress);
@@ -279,7 +335,9 @@ class Chart {
     const canvas = this.canvas;
     const aspectRatio = options.maintainAspectRatio && this.aspectRatio;
     const newSize = this.platform.getMaximumSize(canvas, width, height, aspectRatio);
-    const newRatio = options.devicePixelRatio || this.platform.getDevicePixelRatio();
+    // The default is a function, and `options` keeps its result until the next update
+    const {devicePixelRatio} = options.setContext(this.getContext());
+    const newRatio = devicePixelRatio || this.platform.getDevicePixelRatio();
     const mode = this.width ? 'resize' : 'attach';
 
     this.width = newSize.width;
@@ -293,8 +351,12 @@ class Chart {
 
     callCallback(options.onResize, [this, newSize], this);
 
-    if (this.attached) {
-      if (this._doResize(mode)) {
+    if (this.attached && this.canvas) {
+      if (mode === 'attach' || !this.chartArea) {
+        // A delayed update is preceded by a draw of the current state. There is no such state
+        // before the first update or after the chart was detached, so update right away.
+        this.update(mode);
+      } else if (this._doResize(mode)) {
         // The resize update is delayed, only draw without updating.
         this.render();
       }
@@ -405,8 +467,9 @@ class Chart {
     if (metasets.length > datasets.length) {
       delete this._stacks;
     }
+    const referenced = new Set(datasets);
     metasets.forEach((meta, index) => {
-      if (datasets.filter(x => x === meta._dataset).length === 0) {
+      if (!referenced.has(meta._dataset)) {
         this._destroyDatasetMeta(index);
       }
     });
@@ -425,7 +488,7 @@ class Chart {
       const type = dataset.type || this.config.type;
 
       if (meta.type && meta.type !== type) {
-        this._destroyDatasetMeta(i);
+        this._destroyDatasetMeta(this._metasets.indexOf(meta));
         meta = this.getDatasetMeta(i);
       }
       meta.type = type;
@@ -513,11 +576,17 @@ class Chart {
     if (!animsDisabled) {
       // Can only reset the new controllers after the scales have been updated
       // Reset is done to get the starting point for the initial animation
-      each(newControllers, (controller) => {
-        controller.reset();
-      });
+      if (mode === 'attach') {
+        // The chart had no size before, eg. in a hidden container, so all its elements start over
+        this._resetElements();
+      } else {
+        each(newControllers, (controller) => {
+          controller.reset();
+        });
+      }
     }
 
+    this._deactivateHidden();
     this._updateDatasets(mode);
 
     // Do this before render so that any plugins that need final scale updates can use it
@@ -525,15 +594,83 @@ class Chart {
 
     this._layers.sort(compare2Level('z', '_idx'));
 
-    // Replay last event from before update, or set hover styles on active elements
+    this._replayActive();
+
+    this.render();
+  }
+
+  /**
+   * Drops the hidden and removed data from the active elements before the datasets update, so
+   * the update resolves their normal options. Their hover style ends without the
+   * un-hover animation: the update animates them in its own mode, such as 'hide'.
+   * @private
+   */
+  _deactivateHidden() {
+    const lastActive = this._active;
+    if (!lastActive.length) {
+      return;
+    }
+    const isShown = this._activeFilter();
+    const active = [];
+    const dropped = new Set();
+    let datasetIndex, controller;
+    for (const item of lastActive) {
+      if (isShown(item)) {
+        active.push(item);
+        continue;
+      }
+      if (item.datasetIndex !== datasetIndex) {
+        datasetIndex = item.datasetIndex;
+        dropped.add(datasetIndex);
+        // A removed dataset has no meta left, and getDatasetMeta would make one.
+        controller = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex).controller;
+      }
+      if (controller) {
+        controller._clearHoverStyle(item.element, item.index);
+      } else {
+        item.element.active = false;
+      }
+    }
+    if (active.length === lastActive.length) {
+      return;
+    }
+    this._active = active;
+    if (this.options.hover.mode === 'dataset') {
+      this._deactivateDatasetElements(dropped, active);
+    }
+  }
+
+  /**
+   * In hover mode 'dataset', ends the active state of the dataset elements whose
+   * items were all dropped. A dataset with an item still active keeps its hover style.
+   * @param {Set<number>} dropped - indices of the datasets that lost active items
+   * @param {import('../types/index.js').ActiveElement[]} active - the items kept
+   * @private
+   */
+  _deactivateDatasetElements(dropped, active) {
+    for (const {datasetIndex} of active) {
+      dropped.delete(datasetIndex);
+    }
+    for (const datasetIndex of dropped) {
+      // A removed dataset has no meta left, and getDatasetMeta would make one.
+      const meta = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex);
+      if (meta && meta.dataset) {
+        meta.dataset.active = false;
+      }
+    }
+  }
+
+  /**
+   * Replays the last event from before the update, or sets the hover styles on the active elements.
+   * @private
+   */
+  _replayActive() {
     const {_active, _lastEvent} = this;
     if (_lastEvent) {
       this._eventHandler(_lastEvent, true);
     } else if (_active.length) {
       this._updateHoverStyles(_active, _active, true);
     }
-
-    this.render();
   }
 
   /**
@@ -568,6 +705,11 @@ class Chart {
    */
   _updateHiddenIndices() {
     const {_hiddenIndices} = this;
+    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
+      this._dataChanges = [];
+      return;
+    }
+
     const changes = this._getUniformDataChanges() || [];
     for (const {method, start, count} of changes) {
       const move = method === '_removeElements' ? -count : count;
@@ -598,7 +740,7 @@ class Chart {
         return;
       }
     }
-    return Array.from(changeSet)
+    return [...changeSet]
       .map(c => c.split(','))
       .map(a => ({method: a[1], start: +a[2], count: +a[3]}));
   }
@@ -654,8 +796,14 @@ class Chart {
       this.getDatasetMeta(i).controller.configure();
     }
 
-    for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
-      this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+    // The datasets update one after another, but their animations start together.
+    this._animationDate = Date.now();
+    try {
+      for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+        this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+      }
+    } finally {
+      this._animationDate = undefined;
     }
 
     this.notifyPlugins('afterDatasetsUpdate', {mode});
@@ -828,8 +976,7 @@ class Chart {
 
   getDatasetMeta(datasetIndex) {
     const dataset = this.data.datasets[datasetIndex];
-    const metasets = this._metasets;
-    let meta = metasets.filter(x => x && x._dataset === dataset).pop();
+    let meta = this._metasetByDataset.get(dataset);
 
     if (!meta) {
       meta = {
@@ -846,7 +993,8 @@ class Chart {
         _parsed: [],
         _sorted: false
       };
-      metasets.push(meta);
+      this._metasets.push(meta);
+      this._metasetByDataset.set(dataset, meta);
     }
 
     return meta;
@@ -918,8 +1066,11 @@ class Chart {
 	 */
   _destroyDatasetMeta(datasetIndex) {
     const meta = this._metasets[datasetIndex];
-    if (meta && meta.controller) {
-      meta.controller._destroy();
+    if (meta) {
+      if (meta.controller) {
+        meta.controller._destroy();
+      }
+      this._metasetByDataset.delete(meta._dataset);
     }
     delete this._metasets[datasetIndex];
   }
@@ -929,7 +1080,7 @@ class Chart {
     this.stop();
     animator.remove(this);
 
-    for (i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+    for (i = 0, ilen = this._metasets.length; i < ilen; ++i) {
       this._destroyDatasetMeta(i);
     }
   }
@@ -939,6 +1090,7 @@ class Chart {
     const {canvas, ctx} = this;
 
     this._stop();
+    this._doResize.cancel();
     this.config.clearCache();
 
     if (canvas) {
@@ -1013,7 +1165,8 @@ class Chart {
     };
 
     const listener = (width, height) => {
-      if (this.canvas) {
+      // a throttled resize can still run after the canvas was detached
+      if (this.canvas && this.attached) {
         this.resize(width, height);
       }
     };
@@ -1095,7 +1248,7 @@ class Chart {
 	 */
   setActiveElements(activeElements) {
     const lastActive = this._active || [];
-    const active = activeElements.map(({datasetIndex, index}) => {
+    const active = this._filterActive(activeElements.map(({datasetIndex, index}) => {
       const meta = this.getDatasetMeta(datasetIndex);
       if (!meta) {
         throw new Error('No dataset found at index ' + datasetIndex);
@@ -1106,7 +1259,9 @@ class Chart {
         element: meta.data[index],
         index,
       };
-    });
+    }).filter(({element}) => element));
+    // Before the "changed" test: setting the elements that are already active still makes them the code's.
+    this._activeSetByCode = true;
     const changed = !_elementsEqual(active, lastActive);
 
     if (changed) {
@@ -1144,17 +1299,49 @@ class Chart {
 	 */
   _updateHoverStyles(active, lastActive, replay) {
     const hoverOptions = this.options.hover;
-    const diff = (a, b) => a.filter(x => !b.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
-    const deactivated = diff(lastActive, active);
-    const activated = replay ? active : diff(active, lastActive);
+    const deactivated = getUnsharedItems(lastActive, active);
+    const activated = replay ? active : getUnsharedItems(active, lastActive);
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
     }
 
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
+    }
+
     if (activated.length && hoverOptions.mode) {
       this.updateHoverStyle(activated, hoverOptions.mode, true);
     }
+  }
+
+  /**
+   * Returns a test of whether an active item may stay active: its dataset is visible, and
+   * its data item still exists and is not hidden. The dataset is checked once for each run of its items.
+   * @returns {(item: {datasetIndex: number, index: number}) => boolean}
+   * @private
+   */
+  _activeFilter() {
+    let datasetIndex, controller;
+    return (item) => {
+      if (item.datasetIndex !== datasetIndex) {
+        datasetIndex = item.datasetIndex;
+        controller = this.isDatasetVisible(datasetIndex) && this.getDatasetMeta(datasetIndex).controller;
+      }
+      // An index past the data has no element left: its data item was removed.
+      return !!controller && !!controller._cachedMeta.data[item.index] && controller._isDataVisible(item.index);
+    };
+  }
+
+  /**
+   * Leaves out the items whose dataset or data item is hidden, or whose data item was removed:
+   * hidden data cannot be active. The tooltip uses it for the elements set by code.
+   * @param {import('../types/index.js').ActiveElement[]} items
+   * @returns {import('../types/index.js').ActiveElement[]}
+   * @private
+   */
+  _filterActive(items) {
+    return items.length ? items.filter(this._activeFilter()) : items;
   }
 
   /**
@@ -1210,8 +1397,9 @@ class Chart {
     // This is done so we do not have to evaluate the active elements each animation frame
     // - it would be expensive.
     const useFinalPosition = replay;
-    const active = this._getActiveElements(e, lastActive, inChartArea, useFinalPosition);
-    const isClick = _isClickEvent(e);
+    let active = this._filterActive(this._getActiveElements(e, lastActive, inChartArea, useFinalPosition));
+    let previous = lastActive;
+    const isClick = _isClickEvent(e, options.events);
     const lastEvent = determineLastEvent(e, this._lastEvent, inChartArea, isClick);
 
     if (inChartArea) {
@@ -1225,12 +1413,22 @@ class Chart {
       if (isClick) {
         callCallback(options.onClick, [e, active, this], this);
       }
+
+      // A handler may hide data. If it updates the chart, the update has already
+      // dropped that data from `_active`, so compare with what the update left.
+      active = this._filterActive(active);
+      previous = this._active;
     }
 
-    const changed = !_elementsEqual(active, lastActive);
+    const changed = !_elementsEqual(active, previous);
     if (changed || replay) {
       this._active = active;
-      this._updateHoverStyles(active, lastActive, replay);
+      this._updateHoverStyles(active, previous, replay);
+    }
+    // After the handlers: in the chart area the pointer's set is written over any other set a
+    // handler wrote, so a set a handler made that is still active is the pointer's too.
+    if (_pointerOwnsActive(inChartArea, replay, changed)) {
+      this._activeSetByCode = false;
     }
 
     this._lastEvent = lastEvent;
@@ -1252,8 +1450,8 @@ class Chart {
     }
 
     if (!inChartArea) {
-      // Let user control the active elements outside chartArea. Eg. using Legend.
-      return lastActive;
+      // Outside chartArea, the elements set by code stay (eg. by a legend onHover), and the pointer's end.
+      return this._activeSetByCode ? lastActive : [];
     }
 
     const hoverOptions = this.options.hover;

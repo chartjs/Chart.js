@@ -75,6 +75,8 @@ This is also the internal format used for parsed data. In this mode, parsing can
 
 The values provided must be parsable by the associated scales or in the internal format of the associated scales. For example, the `category` scale uses integers as an internal format, where each integer represents an index in the labels array; but, if parsing is enabled, it can also parse string labels.
 
+For a multi-line category label, the value on the category axis can be an array with one entry per line, such as `{x: ['Net', 'sales'], y: 20}`. It matches a label with the same lines, so it does not have to be the same array as in `labels`.
+
 `null` can be used for skipped values.
 
 ## Object[] using custom properties
@@ -160,7 +162,7 @@ In this mode, the property name is used for the `index` scale and value for the 
 | Name | Type | Description
 | ---- | ---- | -----------
 | `label` | `string` | The label for the dataset which appears in the legend and tooltips.
-| `clip` | `number`\|`object` | How to clip relative to chartArea. Positive value allows overflow, negative value clips that many pixels inside chartArea. 0 = clip at chartArea. Clipping can also be configured per side: clip: {left: 5, top: false, right: -2, bottom: 0}
+| `clip` | `number`\|`object`\|`false` | How to clip relative to the chart area, or to the area of the dataset's scales when axes are stacked. A positive value allows overflow, a negative value clips that many pixels inside the area, and `0` clips at its edge. Set to `false` to disable dataset clipping. Clipping can also be configured per side, with all four sides given: `clip: {left: 5, top: false, right: -2, bottom: 0}`.
 | `order` | `number` | The drawing order of dataset. Also affects order for stacking, tooltip and legend.
 | `stack` | `string` | The ID of the group to which this dataset belongs to (when stacked, each group will be a separate stack). Defaults to dataset `type`.
 | `parsing` | `boolean`\|`object` | How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
