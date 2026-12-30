@@ -152,13 +152,14 @@ function getLastIndexInStack(stack, metas, positive) {
 }
 
 function updateStacks(controller, parsed) {
-  if (!parsed.length) {
+  const {chart, _cachedMeta: meta} = controller;
+  const {iScale, vScale, index: datasetIndex} = meta;
+  // Doughnut and pie datasets have no scales to stack on
+  if (!parsed.length || !vScale) {
     return;
   }
 
-  const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
-  const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
