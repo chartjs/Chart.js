@@ -1101,6 +1101,11 @@ export class Tooltip extends Element {
     }
   }
 
+  _hasAnimatedPosition() {
+    const anims = this.$animations || {};
+    return !!(anims.x || anims.y);
+  }
+
   /**
    * Determine if the tooltip will draw anything
    * @returns {boolean} True if the tooltip will render
@@ -1117,7 +1122,9 @@ export class Tooltip extends Element {
       return;
     }
 
-    this._updateAnimationTarget(options);
+    if (this._hasAnimatedPosition()) {
+      this._updateAnimationTarget(options);
+    }
 
     const tooltipSize = {
       width: this.width,
@@ -1350,6 +1357,11 @@ export default {
       const args = {
         tooltip
       };
+
+      // Without animations it moves at once, so do that before a plugin can move it.
+      if (!tooltip._hasAnimatedPosition()) {
+        tooltip._updateAnimationTarget(tooltip.options.setContext(tooltip.getContext()));
+      }
 
       if (chart.notifyPlugins('beforeTooltipDraw', {...args, cancelable: true}) === false) {
         return;
