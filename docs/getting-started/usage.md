@@ -23,13 +23,12 @@ In a new folder, create the `package.json` file with the following contents:
     "parcel": "^2.6.2"
   },
   "dependencies": {
-    "@cubejs-client/core": "^0.31.0",
     "chart.js": "^4.0.0"
   }
 }
 ```
 
-Modern front-end applications often use JavaScript module bundlers, so we’ve picked [Parcel](https://parceljs.org) as a nice zero-configuration build tool. We’re also installing Chart.js v4 and a JavaScript client for [Cube](https://cube.dev/?ref=eco-chartjs), an open-source API for data apps we’ll use to fetch real-world data (more on that later).
+Modern front-end applications often use JavaScript module bundlers, so we’ve picked [Parcel](https://parceljs.org) as a nice zero-configuration build tool. We’re also installing Chart.js v4.
 
 Run `npm install`, `yarn install`, or `pnpm install` to install the dependencies, then create the `src` folder. Inside that folder, we’ll need a very simple `index.html` file:
 
@@ -96,7 +95,7 @@ Time to run the example with `npm run dev`, `yarn dev`, or `pnpm dev` and naviga
 
 ![result](./usage-1.png)
 
-With just a few lines of code, we’ve got a chart with a lot of features: a [legend](../configuration/legend.md), [grid lines](../samples/scale-options/grid.md), [ticks](../samples/scale-options/ticks.md), and [tooltips](../configuration/tooltip.md) shown on hover. Refresh the web page a few times to see that the chart is also [animated](../configuration/animations.md#animations). Try clicking on the “Acquisitions by year” label to see that you’re also able to toggle datasets visibility (especially useful when you have multiple datasets). 
+With just a few lines of code, we’ve got a chart with a lot of features: a [legend](../configuration/legend.md), [grid lines](../samples/scale-options/grid.md), [ticks](../samples/scale-options/ticks.md), and [tooltips](../configuration/tooltip.md) shown on hover. Refresh the web page a few times to see that the chart is also [animated](../configuration/animations.md#animations). Try clicking on the “Acquisitions by year” label to see that you’re also able to toggle datasets visibility (especially useful when you have multiple datasets).
 
 ### Simple customizations
 
@@ -141,105 +140,38 @@ You should be able to see the updated minimalistic chart in your browser.
 
 ### Real-world data
 
-With hardcoded, limited-size, unrealistic data, it’s hard to show the full potential of Chart.js. Let’s quickly connect to a data API to make our example application closer to a production use case.
+With hardcoded, limited-size, unrealistic data, it’s hard to show the full potential of Chart.js. Let’s load a real dataset to make our example application closer to a production use case.
+
+Download [`artworks.json`](https://raw.githubusercontent.com/chartjs/Chart.js/master/docs/getting-started/artworks.json) and save it in the `src` folder. It contains numbers we’ve calculated from a December 2020 copy of a [public dataset](https://github.com/MuseumofModernArt/collection) of ~140,000 records representing the artworks in the collection of the [Museum of Modern Art](https://www.moma.org) in New York, USA. Certainly, a more real-world dataset than what we’ve got now.
 
 Let’s create the `src/api.js` file with the following contents:
 
 ```jsx
-import { CubejsApi } from '@cubejs-client/core';
+import artworks from './artworks.json'
 
-const apiUrl = 'https://heavy-lansford.gcp-us-central1.cubecloudapp.dev/cubejs-api/v1';
-const cubeToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjEwMDAwMDAwMDAsImV4cCI6NTAwMDAwMDAwMH0.OHZOpOBVKr-sCwn8sbZ5UFsqI3uCs6e4omT7P6WVMFw';
-
-const cubeApi = new CubejsApi(cubeToken, { apiUrl });
-
-export async function getAquisitionsByYear() {
-  const acquisitionsByYearQuery = {
-    dimensions: [
-      'Artworks.yearAcquired',
-    ],
-    measures: [
-      'Artworks.count'
-    ],
-    filters: [ {
-      member: 'Artworks.yearAcquired',
-      operator: 'set'
-    } ],
-    order: {
-      'Artworks.yearAcquired': 'asc'
-    }
-  };
-
-  const resultSet = await cubeApi.load(acquisitionsByYearQuery);
-
-  return resultSet.tablePivot().map(row => ({
-    year: parseInt(row['Artworks.yearAcquired']),
-    count: parseInt(row['Artworks.count'])
-  }));
+export async function getAcquisitionsByYear() {
+  return artworks.acquisitions;
 }
 
 export async function getDimensions() {
-  const dimensionsQuery = {
-    dimensions: [
-      'Artworks.widthCm',
-      'Artworks.heightCm'
-    ],
-    measures: [
-      'Artworks.count'
-    ],
-    filters: [
-      {
-        member: 'Artworks.classification',
-        operator: 'equals',
-        values: [ 'Painting' ]
-      },
-      {
-        member: 'Artworks.widthCm',
-        operator: 'set'
-      },
-      {
-        member: 'Artworks.widthCm',
-        operator: 'lt',
-        values: [ '500' ]
-      },
-      {
-        member: 'Artworks.heightCm',
-        operator: 'set'
-      },
-      {
-        member: 'Artworks.heightCm',
-        operator: 'lt',
-        values: [ '500' ]
-      }
-    ]
-  };
-
-  const resultSet = await cubeApi.load(dimensionsQuery);
-
-  return resultSet.tablePivot().map(row => ({
-    width: parseInt(row['Artworks.widthCm']),
-    height: parseInt(row['Artworks.heightCm']),
-    count: parseInt(row['Artworks.count'])
-  }));
+  return artworks.dimensions;
 }
 ```
 
 Let’s see what’s happening there:
 
-- We `import` the JavaScript client library for [Cube](https://cube.dev/?ref=eco-chartjs), an open-source API for data apps, configure it with the API URL (`apiUrl`) and the authentication token (`cubeToken`), and finally instantiate the client (`cubeApi`).
-- Cube API is hosted in [Cube Cloud](https://cube.dev/cloud/?ref=eco-chartjs) and connected to a database with a [public dataset](https://github.com/MuseumofModernArt/collection) of ~140,000 records representing all of the artworks in the collection of the [Museum of Modern Art](https://www.moma.org) in New York, USA. Certainly, a more real-world dataset than what we’ve got now.
-- We define a couple of asynchronous functions to fetch data from the API: `getAquisitionsByYear` and `getDimensions`. The first one returns the number of artworks by the year of acquisition, the other returns the number of artworks for every width-height pair (we’ll need it for another chart).
-- Let’s take a look at `getAquisitionsByYear`. First, we create a declarative, JSON-based query in the `acquisitionsByYearQuery` variable. As you can see, we specify that for every `yearAcquired` we’d like to get the `count` of artworks; `yearAcquired` has to be set (i.e., not undefined); the result set would be sorted by `yearAcquired` in the ascending order.
-- Second, we fetch the `resultSet` by calling `cubeApi.load` and map it to an array of objects with desired `year` and `count` properties.
+- We `import` the JSON file, and Parcel includes it in the bundle. The functions are asynchronous, so in your own application you could load the data from an API here and leave the charts as they are.
+- `getAcquisitionsByYear` returns the number of artworks by the year of acquisition: an array of objects with `year` and `count` properties, just like our dummy data.
+- `getDimensions` returns the number of paintings less than 5 metres wide and high for every width-height pair, in centimetres: an array of objects with `width`, `height`, and `count` properties. We’ll need it for another chart.
 
 Now, let’s deliver the real-world data to our chart. Please apply a couple of changes to `src/acquisitions.js`: add an import and replace the definition of the `data` variable.
 
 ```jsx
-import { getAquisitionsByYear } from './api'
+import { getAcquisitionsByYear } from './api'
 
 // ...
 
-const data = await getAquisitionsByYear();
+const data = await getAcquisitionsByYear();
 ```
 
 Done! Now, our chart with real-world data looks like this. Looks like something interesting happened in 1964, 1968, and 2008!
@@ -276,7 +208,6 @@ import { getDimensions } from './api'
     {
       type: 'bubble',
       data: {
-        labels: data.map(x => x.year),
         datasets: [
           {
             label: 'Dimensions',
@@ -293,7 +224,7 @@ import { getDimensions } from './api'
 })();
 ```
 
-Probably, everything is pretty straightforward there: we get data from the API and render a new chart with the `bubble` type, passing three dimensions of data as `x`, `y`, and `r` (radius) properties.
+Probably, everything is pretty straightforward there: we get the data and render a new chart with the `bubble` type, passing three dimensions of data as `x`, `y`, and `r` (radius) properties.
 
 Now, reset caches with `rm -rf .parcel-cache` and start the application again with `npm run dev`, `yarn dev`, or `pnpm dev`. We can review the new chart now:
 
@@ -387,7 +318,7 @@ Perfect, now we have proper units on both axes:
 
 Chart.js plots each dataset independently and allows to apply custom styles to them.
 
-Take a look at the chart: there’s a visible “line” of bubbles with equal `x` and `y` coordinates representing square artworks. It would be cool to put these bubbles in their own dataset and paint them differently. Also, we can separate “taller” artworks from “wider” ones and paint them differently, too. 
+Take a look at the chart: there’s a visible “line” of bubbles with equal `x` and `y` coordinates representing square artworks. It would be cool to put these bubbles in their own dataset and paint them differently. Also, we can separate “taller” artworks from “wider” ones and paint them differently, too.
 
 Here’s how we can do that. Replace the `datasets` with the following code:
 
@@ -434,11 +365,11 @@ As you can see, we define three datasets with different labels. Each dataset get
 
 ![result](./usage-7.png)
 
-Here we rely on the default color palette. However, keep in mind every chart type supports a lot of [dataset options](../charts/bubble.md#dataset-properties) that you can feel free to customize.
+Here we rely on the default color palette. However, keep in mind that every chart type supports a lot of [dataset options](../charts/bubble.md#dataset-properties) that you can feel free to customize.
 
 ### Plugins
 
-Another—and very powerful!—way to customize Chart.js charts is to use plugins. You can find some in the [plugin directory](https://github.com/chartjs/awesome#plugins) or create your own, ad-hoc ones. In Chart.js ecosystem, it’s idiomatic and expected to fine tune charts with plugins. For example, you can customize [canvas background](../configuration/canvas-background.md) or [add a border](../samples/plugins/chart-area-border.md) to it with simple ad-hoc plugins. Let’s try the latter.
+An additional—and very powerful!—way to customize Chart.js charts is to use plugins. You can find some in the [plugin directory](https://github.com/chartjs/awesome#plugins) or create your own, ad-hoc ones. In Chart.js ecosystem, it’s idiomatic and expected to fine-tune charts with plugins. For example, you can customize [canvas background](../configuration/canvas-background.md) or [add a border](../samples/plugins/chart-area-border.md) to it with simple ad-hoc plugins. Let’s try the latter.
 
 Plugins have an [extensive API](../developers/plugins.md) but, in a nutshell, a plugin is defined as an object with a `name` and one or more callback functions defined in the extension points. Insert the following snippet before and in place of the `new Chart(...);` invocation in `src/dimensions.js`:
 
@@ -488,9 +419,9 @@ Our bubble chart looks fancier now:
 
 ### Tree-shaking
 
-In production, we strive to ship as little code as possible, so the end users can load our data applications faster and have better experience. For that, we’ll need to apply [tree-shaking](https://cube.dev/blog/how-to-build-tree-shakeable-javascript-libraries/?ref=eco-chartjs) which is fancy term for removing unused code from the JavaScript bundle.
+In production, we strive to ship as little code as possible, so the end users can load our data applications faster and have better experience. For that, we’ll need to apply [tree-shaking](https://cube.dev/blog/how-to-build-tree-shakeable-javascript-libraries/?ref=eco-chartjs) which is a fancy term for removing unused code from the JavaScript bundle.
 
-Chart.js fully supports tree-shaking with its component design. You can register all Chart.js components at once (which is convenient when you’re prototyping) and get them bundled with your application. Or, you can register only necessary components and get a minimal bundle, much less in size.
+Chart.js fully supports tree-shaking with its component design. You can register all Chart.js components at once (which is convenient when you’re prototyping) and get them bundled with your application. Or, you can register only necessary components and get a minimal bundle, much smaller in size.
 
 Let’s inspect our example application. What’s the bundle size? You can stop the application and run `npm run build`, or `yarn build`, or `pnpm build`. In a few moments, you’ll get something like this:
 
@@ -501,12 +432,12 @@ $ parcel build src/index.html
 ✨ Built in 88ms
 
 dist/index.html              381 B   164ms
-dist/index.74a47636.js   265.48 KB   1.25s
+dist/index.74a47636.js   289.04 KB   1.25s
 dist/index.ba0c2e17.js       881 B    63ms
 ✨ Done in 0.51s.
 ```
 
-We can see that Chart.js and other dependencies were bundled together in a single 265 KB file.
+We can see that Chart.js and our data were bundled together in a single 289 KB file.
 
 To reduce the bundle size, we’ll need to apply a couple of changes to `src/acquisitions.js` and `src/dimensions.js`. First, we’ll need to remove the following import statement from both files: `import Chart from 'chart.js/auto'`.
 
@@ -556,9 +487,9 @@ Chart.register(
 );
 ```
 
-You can see that, in addition to the `Chart` class, we’re also loading a controller for the chart type, scales, and other chart elements (e.g., bars or points). You can look all available components up in the [documentation](./integration.md#bundle-optimization).
+You can see that, in addition to the `Chart` class, we’re also loading a controller for the chart type, scales, and other chart elements (e.g., bars or points). You can find all available components in the [documentation](./integration.md#bundle-optimization).
 
-Alternatively, you can follow Chart.js advice in the console. For example, if you forget to import `BarController` for your bar chart, you’ll see the following message in the browser console:
+Alternatively, you can follow Chart.js' advice in the console. For example, if you forget to import `BarController` for your bar chart, you’ll see the following message in the browser console:
 
 ```
 Unhandled Promise Rejection: Error: "bar" is not a registered controller.
@@ -575,12 +506,12 @@ $ parcel build src/index.html
 ✨ Built in 88ms
 
 dist/index.html              381 B   176ms
-dist/index.5888047.js    208.66 KB   1.23s
+dist/index.5888047.js    237.85 KB   1.23s
 dist/index.dcb2e865.js       932 B    58ms
 ✨ Done in 0.51s.
 ```
 
-By importing and registering only select components, we’ve removed more than 56 KB of unnecessary code. Given that other dependencies take ~50 KB in the bundle, tree-shaking helps remove ~25% of Chart.js code from the bundle for our example application. 
+By importing and registering only select components, we’ve removed more than 50 KB of unnecessary code. Given that our data takes ~64 KB in the bundle, tree-shaking helps remove ~23% of Chart.js code from the bundle for our example application.
 
 ## Next steps
 

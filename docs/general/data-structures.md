@@ -2,8 +2,8 @@
 
 The `data` property of a dataset can be passed in various formats. By default, that `data` is parsed using the associated chart type and scales.
 
-If the `labels` property of the main `data` property is used, it has to contain the same amount of elements as the dataset with the most values. These labels are used to label the index axis (default x axes). The values for the labels have to be provided in an array.
-The provided labels can be of the type string or number to be rendered correctly. In case you want multiline labels you can provide an array with each line as one entry in the array.
+If the `labels` property of the main `data` property is used, it has to contain the same amount of elements as the dataset with the most values. These labels are used to label the index axis (default `x` axis). The values for the labels have to be provided in an array.
+On a [category axis](../axes/cartesian/category.md), the default index axis of bar and line charts, labels must be strings, or, for multiline labels, arrays of strings with each line as one entry. Convert numbers to strings, for example with `String(value)`, both in `labels` and in the data values on that axis, because a number there can also be read as an index into the labels.
 
 ## Primitive[]
 
@@ -19,7 +19,22 @@ const cfg = {
 }
 ```
 
-When the `data` is an array of numbers, values from `labels` array at the same index are used for the index axis (`x` for vertical, `y` for horizontal charts).
+When `data` is an array of numbers, values from the `labels` array at the same index are used for the index axis (`x` for vertical, `y` for horizontal charts).
+
+## Array[]
+
+```javascript
+const cfg = {
+  type: 'line',
+  data: {
+    datasets: [{
+      data: [[10, 20], [15, null], [20, 10]]
+    }]
+  }
+}
+```
+
+When `data` is an array of arrays (or what TypeScript would call tuples), the first element of each tuple is the index  (`x` for vertical, `y` for horizontal charts) and the second element is the value (`y` by default).
 
 ## Object[]
 
@@ -58,7 +73,11 @@ const cfg = {
 
 This is also the internal format used for parsed data. In this mode, parsing can be disabled by specifying `parsing: false` at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
 
-The values provided must be parsable by the associated scales or in the internal format of the associated scales. A common mistake would be to provide integers for the `category` scale, which uses integers as an internal format, where each integer represents an index in the labels array. `null` can be used for skipped values.
+The values provided must be parsable by the associated scales or in the internal format of the associated scales. For example, the `category` scale uses integers as an internal format, where each integer represents an index in the labels array; but, if parsing is enabled, it can also parse string labels.
+
+For a multi-line category label, the value on the category axis can be an array with one entry per line, such as `{x: ['Net', 'sales'], y: 20}`. It matches a label with the same lines, so it does not have to be the same array as in `labels`.
+
+`null` can be used for skipped values.
 
 ## Object[] using custom properties
 
@@ -117,7 +136,7 @@ const cfg = {
 ```
 
 :::warning
-When using object notation in a radar chart, you still need a labels array with labels for the chart to show correctly.
+When using object notation in a radar chart, you still need a `labels` array with labels for the chart to show correctly.
 :::
 
 ## Object
@@ -136,14 +155,14 @@ const cfg = {
 }
 ```
 
-In this mode, property name is used for `index` scale and value for `value` scale. For vertical charts, index scale is `x` and value scale is `y`.
+In this mode, the property name is used for the `index` scale and value for the `value` scale. For vertical charts, the index scale is `x` and value scale is `y`.
 
 ## Dataset Configuration
 
 | Name | Type | Description
 | ---- | ---- | -----------
 | `label` | `string` | The label for the dataset which appears in the legend and tooltips.
-| `clip` | `number`\|`object` | How to clip relative to chartArea. Positive value allows overflow, negative value clips that many pixels inside chartArea. 0 = clip at chartArea. Clipping can also be configured per side: clip: {left: 5, top: false, right: -2, bottom: 0}
+| `clip` | `number`\|`object`\|`false` | How to clip relative to the chart area, or to the area of the dataset's scales when axes are stacked. A positive value allows overflow, a negative value clips that many pixels inside the area, and `0` clips at its edge. Set to `false` to disable dataset clipping. Clipping can also be configured per side, with all four sides given: `clip: {left: 5, top: false, right: -2, bottom: 0}`.
 | `order` | `number` | The drawing order of dataset. Also affects order for stacking, tooltip and legend.
 | `stack` | `string` | The ID of the group to which this dataset belongs to (when stacked, each group will be a separate stack). Defaults to dataset `type`.
 | `parsing` | `boolean`\|`object` | How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
@@ -180,9 +199,9 @@ const cfg = {
 };
 ```
 
-## Typescript
+## TypeScript
 
-When using typescript, if you want to use a data structure that is not the default data structure, you will need to pass it to the type interface when instantiating the data variable.
+When using TypeScript, if you want to use a data structure that is not the default data structure, you will need to pass it to the type interface when instantiating the data variable.
 
 ```ts
 import {ChartData} from 'chart.js';

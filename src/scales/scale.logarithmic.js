@@ -47,9 +47,10 @@ function generateTicks(generationOptions, {min, max}) {
   let precision = exp < 0 ? Math.pow(10, Math.abs(exp)) : 1;
   const stepSize = Math.pow(10, exp);
   const base = minExp > exp ? Math.pow(10, minExp) : 0;
-  const start = Math.round((min - base) * precision) / precision;
+  const start = Math.round((min - base) * precision);
   const offset = Math.floor((min - base) / stepSize / 10) * stepSize * 10;
-  let significand = Math.floor((start - offset) / Math.pow(10, exp));
+  // Use scaled integers to avoid flooring a value just below its true integer.
+  let significand = Math.floor((start - Math.round(offset * precision)) / Math.round(stepSize * precision));
   let value = finiteOrDefault(generationOptions.min, Math.round((base + offset + significand * Math.pow(10, exp)) * precision) / precision);
   while (value < max) {
     ticks.push({value, major: isMajor(value), significand});
@@ -103,7 +104,6 @@ export default class LogarithmicScale extends Scale {
   parse(raw, index) {
     const value = LinearScaleBase.prototype.parse.apply(this, [raw, index]);
     if (value === 0) {
-      this._zero = true;
       return undefined;
     }
     return isFinite(value) && value > 0 ? value : null;
@@ -115,13 +115,17 @@ export default class LogarithmicScale extends Scale {
     this.min = isFinite(min) ? Math.max(0, min) : null;
     this.max = isFinite(max) ? Math.max(0, max) : null;
 
-    if (this.options.beginAtZero) {
-      this._zero = true;
-    }
+    // `_userMin` and `_suggestedMin` are `undefined` when the option is 0, and `null` when it is not set.
+    const hasZero = !isFinite(this._userMin) && (
+      this.options.beginAtZero
+      || this._userMin === undefined
+      || this._suggestedMin === undefined
+      || this.getMatchingVisibleMetas().some(({controller}) => controller._hasParsedZero(this))
+    );
 
     // if data has `0` in it or `beginAtZero` is true, min (non zero) value is at bottom
     // of scale, and it does not equal suggestedMin, lower the min bound by one exp.
-    if (this._zero && this.min !== this._suggestedMin && !isFinite(this._userMin)) {
+    if (hasZero && this.min !== this._suggestedMin) {
       this.min = min === changeExponent(this.min, 0) ? changeExponent(this.min, -1) : changeExponent(this.min, 0);
     }
 
@@ -164,12 +168,19 @@ export default class LogarithmicScale extends Scale {
       min: this._userMin,
       max: this._userMax
     };
-    const ticks = generateTicks(generationOptions, this);
+    let ticks = generateTicks(generationOptions, this);
 
     // At this point, we need to update our max and min given the tick values,
     // since we probably have expanded the range of the scale
     if (opts.bounds === 'ticks') {
       _setMinAndMaxByKey(ticks, this, 'value');
+    }
+
+    if (opts.bounds === 'data') {
+      // Drop the ticks outside the data, allowing for floating point error at the bounds
+      const min = this.min * (1 - 1e-12);
+      const max = this.max * (1 + 1e-12);
+      ticks = ticks.filter(tick => tick.value >= min && tick.value <= max);
     }
 
     if (opts.reverse) {
@@ -205,6 +216,15 @@ export default class LogarithmicScale extends Scale {
 
     this._startValue = log10(start);
     this._valueRange = log10(this.max) - log10(start);
+  }
+
+  /**
+   * A tick value in the space of `_startValue` and `_valueRange`, decades.
+   * @param {number} value
+   * @private
+   */
+  _valueToAxis(value) {
+    return log10(value);
   }
 
   getPixelForValue(value) {

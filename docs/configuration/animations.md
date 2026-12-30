@@ -127,7 +127,7 @@ These paths are valid under `defaults` for global configuration and `options` fo
 
 ## animation
 
-The default configuration is defined here: <a href="https://github.com/chartjs/Chart.js/blob/master/src/core/core.animations.js" target="_blank">core.animations.js</a>
+The default configuration is defined here: <a href="https://github.com/chartjs/Chart.js/blob/master/src/core/core.animations.defaults.ts" target="_blank">core.animations.defaults.ts</a>
 
 Namespace: `options.animation`
 
@@ -138,7 +138,9 @@ Namespace: `options.animation`
 | `delay` | `number` | `undefined` | Delay before starting the animations.
 | `loop` | `boolean` | `undefined` | If set to `true`, the animations loop endlessly.
 
-These defaults can be overridden in `options.animation` or `dataset.animation` and `tooltip.animation`. These keys are also [Scriptable](../general/options.md#scriptable-options).
+These defaults can be overridden in `options.animation` or `dataset.animation`. These keys are also [Scriptable](../general/options.md#scriptable-options).
+
+The [tooltip](tooltip.md#tooltip-animations) has its own defaults in `options.plugins.tooltip.animation` and a separate duration for fading in and out.
 
 ## animations
 
@@ -171,8 +173,8 @@ These default animations are overridden by most of the dataset controllers.
 ## transitions
 
 The core transitions are `'active'`, `'hide'`, `'reset'`, `'resize'`, `'show'`.
-A custom transition can be used by passing a custom `mode` to [update](../developers/api.md#updatemode).
-Transition extends the main [animation configuration](#animation-configuration) and [animations configuration](#animations-configuration).
+A custom transition can be used by passing a custom `mode` to [update](../developers/api.md#update-mode).
+Transition extends the main [animation configuration](#animation-configuration) and [animations configuration](#animations-2).
 
 ### Default transitions
 
@@ -182,9 +184,9 @@ Namespace: `options.transitions[mode]`
 | -----| ------ | ----- | -----
 | `'active'` | animation.duration | 400 | Override default duration to 400ms for hover animations
 | `'resize'` | animation.duration | 0 | Override default duration to 0ms (= no animation) for resize
-| `'show'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], from: 'transparent' }` | Colors are faded in from transparent when dataset is shown using legend / [api](../developers/api.md#showdatasetIndex).
+| `'show'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], from: 'transparent' }` | Colors are faded in from transparent when dataset is shown using legend / [api](../developers/api.md#show-datasetindex-dataindex).
 | `'show'` | animations.visible | `{ type: 'boolean', duration: 0 }` | Dataset visibility is immediately changed to true so the color transition from transparent is visible.
-| `'hide'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], to: 'transparent' }` | Colors are faded to transparent when dataset id hidden using legend / [api](../developers/api.md#hidedatasetIndex).
+| `'hide'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], to: 'transparent' }` | Colors are faded to transparent when dataset is hidden using legend / [api](../developers/api.md#hide-datasetindex-dataindex).
 | `'hide'` | animations.visible | `{ type: 'boolean', easing: 'easeInExpo' }` | Visibility is changed to false at a very late phase of animation
 
 ## Disabling animation

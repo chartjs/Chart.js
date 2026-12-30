@@ -5,10 +5,11 @@ This sample shows how to use the external tooltip functionality to generate an H
 ```js chart-editor
 // <block:external:2>
 const getOrCreateTooltip = (chart) => {
-  let tooltipEl = chart.canvas.parentNode.querySelector('div');
+  let tooltipEl = chart.canvas.parentNode.querySelector('.chartjs-tooltip');
 
   if (!tooltipEl) {
     tooltipEl = document.createElement('div');
+    tooltipEl.className = 'chartjs-tooltip';
     tooltipEl.style.background = 'rgba(0, 0, 0, 0.7)';
     tooltipEl.style.borderRadius = '3px';
     tooltipEl.style.color = 'white';
@@ -23,6 +24,11 @@ const getOrCreateTooltip = (chart) => {
 
     tooltipEl.appendChild(table);
     chart.canvas.parentNode.appendChild(tooltipEl);
+
+    // A table cell can be the canvas offset parent without positioning the tooltip.
+    if (chart.canvas.offsetParent !== tooltipEl.offsetParent) {
+      chart.canvas.parentNode.style.position = 'relative';
+    }
   }
 
   return tooltipEl;

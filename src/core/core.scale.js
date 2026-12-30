@@ -1,7 +1,7 @@
 import Element from './core.element.js';
 import {_alignPixel, _measureText, renderText, clipArea, unclipArea} from '../helpers/helpers.canvas.js';
 import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault} from '../helpers/helpers.core.js';
-import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
+import {toDegrees, toRadians, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
 import {autoSkip} from './core.scale.autoskip.js';
@@ -9,6 +9,11 @@ import {autoSkip} from './core.scale.autoskip.js';
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
 const getTicksLimit = (ticksLength, maxTicksLimit) => Math.min(maxTicksLimit || ticksLength, ticksLength);
+
+// Keep distant points outside the chart even when the axis reaches the 16-bit limit.
+export function getPixelLimit(endPixel) {
+  return endPixel >= 32767 ? endPixel + 32767 : 32767;
+}
 
 /**
  * @typedef { import('../types/index.js').Chart } Chart
@@ -119,13 +124,9 @@ function createTickContext(parent, index, tick) {
   });
 }
 
-function titleAlign(align, position, reverse) {
-  /** @type {CanvasTextAlign} */
-  let ret = _toLeftRightCenter(align);
-  if ((reverse && position !== 'right') || (!reverse && position === 'right')) {
-    ret = reverseAlign(ret);
-  }
-  return ret;
+function titleAlign(align, rotation) {
+  const textAlign = _toLeftRightCenter(align);
+  return rotation > 0 ? reverseAlign(textAlign) : textAlign;
 }
 
 function titleArgs(scale, offset, position, align) {
@@ -426,7 +427,12 @@ export default class Scale extends Element {
       this.beforeDataLimits();
       this.determineDataLimits();
       this.afterDataLimits();
-      this._range = _addGrace(this, grace, beginAtZero);
+      const range = _addGrace(this, grace, beginAtZero);
+      const {minDefined, maxDefined} = this.getUserBounds();
+      this._range = {
+        min: minDefined ? this.min : range.min,
+        max: maxDefined ? this.max : range.max
+      };
       this._dataLimitsCached = true;
     }
 
@@ -778,14 +784,17 @@ export default class Scale extends Element {
     this.generateTickLabels(ticks);
 
     // Ticks should be skipped when callback returns null or undef, so lets remove those.
-    let i, ilen;
+    // The kept ticks move down in a single pass: a splice for each removed tick is
+    // quadratic when the callback skips most of a large number of ticks.
+    let i, ilen, tick;
+    let count = 0;
     for (i = 0, ilen = ticks.length; i < ilen; i++) {
-      if (isNullOrUndef(ticks[i].label)) {
-        ticks.splice(i, 1);
-        ilen--;
-        i--;
+      tick = ticks[i];
+      if (!isNullOrUndef(tick.label)) {
+        ticks[count++] = tick;
       }
     }
+    ticks.length = count;
 
     this.afterTickToLabelConversion();
   }
@@ -923,7 +932,8 @@ export default class Scale extends Element {
     }
 
     const pixel = this._startPixel + decimal * this._length;
-    return _int16Range(this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel);
+    const aligned = this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel;
+    return _limitValue(aligned, -32768, getPixelLimit(this._endPixel));
   }
 
   /**
@@ -1010,7 +1020,7 @@ export default class Scale extends Element {
   /**
 	 * @private
 	 */
-  _computeGridLineItems(chartArea) {
+  _computeGridLineItems(chartArea, borderOnly = false) {
     const axis = this.axis;
     const chart = this.chart;
     const options = this.options;
@@ -1083,6 +1093,11 @@ export default class Scale extends Element {
       x2 = chartArea.right;
     }
 
+    this._borderValue = borderValue;
+    if (borderOnly) {
+      return items;
+    }
+
     const limit = valueOrDefault(options.ticks.maxTicksLimit, ticksLength);
     const step = Math.max(1, Math.ceil(ticksLength / limit));
     for (i = 0; i < ticksLength; i += step) {
@@ -1136,7 +1151,6 @@ export default class Scale extends Element {
     }
 
     this._ticksLength = ticksLength;
-    this._borderValue = borderValue;
 
     return items;
   }
@@ -1202,6 +1216,10 @@ export default class Scale extends Element {
     }
 
     const labelSizes = this._getLabelSizes();
+    // Linear, logarithmic and time scales reverse their ticks array when `reverse` is set,
+    // while the category scale does not, so use the tick pixels to find which end is first.
+    const lastTick = ticks.length - 1;
+    const firstTickOnRight = lastTick > 0 && this.getPixelForTick(0) > this.getPixelForTick(lastTick);
     for (i = 0, ilen = ticks.length; i < ilen; ++i) {
       tick = ticks[i];
       label = tick.label;
@@ -1222,9 +1240,9 @@ export default class Scale extends Element {
 
         if (textAlign === 'inner') {
           if (i === ilen - 1) {
-            tickTextAlign = !this.options.reverse ? 'right' : 'left';
+            tickTextAlign = !firstTickOnRight ? 'right' : 'left';
           } else if (i === 0) {
-            tickTextAlign = !this.options.reverse ? 'left' : 'right';
+            tickTextAlign = !firstTickOnRight ? 'left' : 'right';
           } else {
             tickTextAlign = 'center';
           }
@@ -1256,7 +1274,12 @@ export default class Scale extends Element {
         }
       } else {
         y = pixel;
-        textOffset = (1 - lineCount) * lineHeight / 2;
+        textOffset = (1 - lineCount) * lineHeight;
+        if (textBaseline === 'top') {
+          textOffset = 0;
+        } else if (textBaseline === 'middle') {
+          textOffset /= 2;
+        }
       }
 
       let backdrop;
@@ -1269,30 +1292,24 @@ export default class Scale extends Element {
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
 
+        // `textOffset` is the baseline of the first line
         switch (textBaseline) {
         case 'middle':
-          top -= height / 2;
+          top -= lineHeight / 2;
           break;
         case 'bottom':
-          top -= height;
+          top -= lineHeight;
           break;
         default:
           break;
         }
 
-        switch (textAlign) {
+        switch (tickTextAlign) {
         case 'center':
           left -= width / 2;
           break;
         case 'right':
           left -= width;
-          break;
-        case 'inner':
-          if (i === ilen - 1) {
-            left -= width;
-          } else if (i > 0) {
-            left -= width / 2;
-          }
           break;
         default:
           break;
@@ -1527,6 +1544,10 @@ export default class Scale extends Element {
       return;
     }
     const lastLineWidth = grid.setContext(this.getContext(0)).lineWidth;
+    // A custom scale can pass a different area to drawGrid, so leave the grid lines for it to compute.
+    if (!this._gridLineItems) {
+      this._computeGridLineItems(chart.chartArea, true);
+    }
     const borderValue = this._borderValue;
     let x1, x2, y1, y2;
 
@@ -1586,7 +1607,7 @@ export default class Scale extends Element {
 	 * @protected
 	 */
   drawTitle() {
-    const {ctx, options: {position, title, reverse}} = this;
+    const {ctx, options: {position, title}} = this;
 
     if (!title.display) {
       return;
@@ -1612,9 +1633,11 @@ export default class Scale extends Element {
       color: title.color,
       maxWidth,
       rotation,
-      textAlign: titleAlign(align, position, reverse),
+      textAlign: titleAlign(align, rotation),
       textBaseline: 'middle',
       translation: [titleX, titleY],
+      strokeColor: title.strokeColor,
+      strokeWidth: title.strokeWidth
     });
   }
 

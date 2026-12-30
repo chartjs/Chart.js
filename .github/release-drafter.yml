@@ -25,7 +25,7 @@ categories:
       - 'dependencies'
 exclude-labels:
   - 'type: infrastructure'
-change-template: '- #$NUMBER $TITLE'
+change-template: '- $CHANGE_REFERENCE $CHANGE_TITLE'
 change-title-escapes: '\<*_&`#@'
 version-resolver:
   major:
@@ -47,7 +47,7 @@ template: |
   * [Migration guide](https://www.chartjs.org/docs/$RESOLVED_VERSION/migration/v4-migration.html)
   * [Docs](https://www.chartjs.org/docs/$RESOLVED_VERSION/)
   * [API](https://www.chartjs.org/docs/$RESOLVED_VERSION/api/)
-  * [Samples](https://www.chartjs.org/docs/$RESOLVED_VERSION/samples/)
+  * [Samples](https://www.chartjs.org/docs/$RESOLVED_VERSION/samples/information.html)
 
   $CHANGES
 

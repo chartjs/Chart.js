@@ -1,7 +1,7 @@
 import DatasetController from '../core/core.datasetController.js';
 import {isObject, resolveObjectKey, toPercentage, toDimension, valueOrDefault} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {toRadians, PI, TAU, HALF_PI, _angleBetween} from '../helpers/helpers.math.js';
+import {toRadians, PI, TAU, HALF_PI, _angleBetween, almostEquals} from '../helpers/helpers.math.js';
 
 /**
  * @typedef { import('../core/core.controller.js').default } Chart
@@ -13,7 +13,8 @@ function getRatioAndOffset(rotation, circumference, cutout) {
   let offsetX = 0;
   let offsetY = 0;
   // If the chart's circumference isn't a full circle, calculate size as a ratio of the width/height of the arc
-  if (circumference < TAU) {
+  // The rounding of a rotation of more than a turn can leave a full circle just short of TAU
+  if (circumference < TAU && !almostEquals(circumference, TAU, 1e-6)) {
     const startAngle = rotation;
     const endAngle = startAngle + circumference;
     const startX = Math.cos(startAngle);
@@ -71,12 +72,15 @@ export default class DoughnutController extends DatasetController {
     // Spacing between arcs
     spacing: 0,
 
+    // Geometry used to apply spacing between arcs
+    spacingMode: 'angular',
+
     indexAxis: 'r',
   };
 
   static descriptors = {
-    _scriptable: (name) => name !== 'spacing',
-    _indexable: (name) => name !== 'spacing' && !name.startsWith('borderDash') && !name.startsWith('hoverBorderDash'),
+    _scriptable: (name) => name !== 'spacing' && name !== 'spacingMode',
+    _indexable: (name) => name !== 'spacing' && name !== 'spacingMode' && !name.startsWith('borderDash'),
   };
 
   /**
@@ -91,9 +95,8 @@ export default class DoughnutController extends DatasetController {
         labels: {
           generateLabels(chart) {
             const data = chart.data;
+            const {labels: {pointStyle, textAlign, color, useBorderRadius, borderRadius}} = chart.legend.options;
             if (data.labels.length && data.datasets.length) {
-              const {labels: {pointStyle, color}} = chart.legend.options;
-
               return data.labels.map((label, i) => {
                 const meta = chart.getDatasetMeta(0);
                 const style = meta.controller.getStyle(i);
@@ -101,12 +104,16 @@ export default class DoughnutController extends DatasetController {
                 return {
                   text: label,
                   fillStyle: style.backgroundColor,
-                  strokeStyle: style.borderColor,
                   fontColor: color,
-                  lineWidth: style.borderWidth,
-                  pointStyle: pointStyle,
                   hidden: !chart.getDataVisibility(i),
-
+                  lineDash: style.borderDash,
+                  lineDashOffset: style.borderDashOffset,
+                  lineJoin: style.borderJoinStyle,
+                  lineWidth: style.borderWidth,
+                  strokeStyle: style.borderColor,
+                  textAlign: textAlign,
+                  pointStyle: pointStyle,
+                  borderRadius: useBorderRadius && (borderRadius || style.borderRadius),
                   // Extra data used for toggling the correct item
                   index: i
                 };
@@ -128,6 +135,8 @@ export default class DoughnutController extends DatasetController {
     super(chart, datasetIndex);
 
     this.enableOptionSharing = true;
+    // The circumference of a hidden arc animates to 0, where the arc draws nothing.
+    this._drawHidden = true;
     this.innerRadius = undefined;
     this.outerRadius = undefined;
     this.offsetX = undefined;
@@ -179,8 +188,8 @@ export default class DoughnutController extends DatasetController {
 	 * across all visible datasets.
 	 */
   _getRotationExtents() {
-    let min = TAU;
-    let max = -TAU;
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
 
     for (let i = 0; i < this.chart.data.datasets.length; ++i) {
       if (this.chart.isDatasetVisible(i) && this.chart.getDatasetMeta(i).type === this._type) {
@@ -191,6 +200,11 @@ export default class DoughnutController extends DatasetController {
         min = Math.min(min, rotation);
         max = Math.max(max, rotation + circumference);
       }
+    }
+
+    // No visible dataset: lay out a full circle
+    if (min === Number.POSITIVE_INFINITY) {
+      return {rotation: 0, circumference: TAU};
     }
 
     return {
@@ -314,13 +328,21 @@ export default class DoughnutController extends DatasetController {
   getLabelAndValue(index) {
     const meta = this._cachedMeta;
     const chart = this.chart;
-    const labels = chart.data.labels || [];
+    const label = (chart.data.labels || [])[index];
     const value = formatNumber(meta._parsed[index], chart.options.locale);
 
     return {
-      label: labels[index] || '',
+      label: label === 0 ? '0' : label || '',
       value,
     };
+  }
+
+  /**
+   * An arc hidden by `chart.toggleDataVisibility` has no circumference.
+   * @protected
+   */
+  _isDataVisible(index) {
+    return this.chart.getDataVisibility(index) && super._isDataVisible(index);
   }
 
   getMaxBorderWidth(arcs) {
