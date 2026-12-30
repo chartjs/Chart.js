@@ -1009,6 +1009,53 @@ describe('Plugin.Tooltip', function() {
     }).not.toThrow();
   });
 
+  describe('when the pointer leaves before the tooltip has faded in', function() {
+    function acquireAnimatedChart(animation) {
+      return acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: [10, 20, 30]}],
+          labels: ['Point 1', 'Point 2', 'Point 3']
+        },
+        options: {
+          animation: {duration: 100},
+          plugins: {
+            tooltip: {animation}
+          }
+        }
+      });
+    }
+
+    it('should not show the tooltip after its delay', async function() {
+      const chart = acquireAnimatedChart({delay: 10000});
+      Chart.animator._update(Date.now() + 1000);
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1]);
+      expect(chart.tooltip.getActiveElements().length).toBe(1);
+      await triggerMouseEvent(chart, 'mouseout', {x: 0, y: 0});
+      Chart.animator._update(Date.now() + 20000);
+
+      expect(chart.tooltip.getActiveElements()).toEqual([]);
+      expect(chart.tooltip.opacity).toBe(0);
+    });
+
+    it('should not show the tooltip when both events come in the same frame', async function() {
+      const chart = acquireAnimatedChart({});
+      Chart.animator._update(Date.now() + 1000);
+
+      const {left, top} = chart.canvas.getBoundingClientRect();
+      const {x, y} = chart.getDatasetMeta(0).data[1];
+      const handled = new Promise((resolve) => afterEvent(chart, 'mouseout', resolve));
+      chart.canvas.dispatchEvent(new MouseEvent('mousemove', {clientX: left + x, clientY: top + y}));
+      chart.canvas.dispatchEvent(new MouseEvent('mouseout', {clientX: left, clientY: top - 1}));
+      await handled;
+      expect(chart.tooltip.body.length).toBe(1);
+      Chart.animator._update(Date.now() + 1000);
+
+      expect(chart.tooltip.opacity).toBe(0);
+    });
+  });
+
   it('should not report a position change for repeated events on filtered items', async function() {
     var chart = window.acquireChart({
       type: 'line',
