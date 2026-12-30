@@ -251,6 +251,33 @@ const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({},
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};
 
+/**
+ * Whether updateElement can assign point properties without resolving animations per point.
+ * @private
+ */
+export function _isDirectUpdate(controller, mode) {
+  const chart = controller.chart;
+  if (chart._animationsDisabled || isDirectUpdateMode(mode)) {
+    return true;
+  }
+  // A previous transition may still need to be retargeted, even with a duration of zero.
+  if (animator.has(chart)) {
+    return false;
+  }
+  // Only shared durations apply to every point. Check the resolved properties since
+  // the dataset or transition can override the chart's animation duration.
+  const animations = controller._resolveAnimations(undefined, mode, false, true);
+  if (!animations) {
+    return false;
+  }
+  for (const cfg of animations._properties.values()) {
+    if (cfg.duration !== 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function cancelAnimations(target) {
   const animations = target.$animations;
   if (animations) {
@@ -915,7 +942,7 @@ export default class DatasetController {
   /**
 	 * @private
 	 */
-  _resolveAnimations(index, transition, active) {
+  _resolveAnimations(index, transition, active, sharedOnly = false) {
     const chart = this.chart;
     const cache = this._cachedDataOpts;
     const cacheKey = `animation-${transition}`;
@@ -935,6 +962,9 @@ export default class DatasetController {
       if (cached === false || _animationsNeedContext(options)) {
         cacheable = false;
         cache[cacheKey] = false;
+        if (sharedOnly) {
+          return;
+        }
         options = config.createResolver(scopes, this.getContext(index, active, transition));
       }
     }
