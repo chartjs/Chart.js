@@ -56,9 +56,7 @@ export default class RadarController extends DatasetController {
     // In resize mode only point locations change, so no need to set the points or options.
     if (mode !== 'resize') {
       const options = this.resolveDatasetElementOptions(mode);
-      if (!this.options.showLine) {
-        options.borderWidth = 0;
-      }
+      this._applyShowLine(options);
 
       const properties = {
         _loop: true,

@@ -60,10 +60,7 @@ export default class LineController extends DatasetController {
     line.points = points;
 
     const options = this.resolveDatasetElementOptions(mode);
-    if (!this.options.showLine) {
-      options.borderWidth = 0;
-    }
-    options.segment = this.options.segment;
+    this._applyShowLine(options);
     this.updateElement(line, undefined, {
       animated: !animationsDisabled,
       options
@@ -79,7 +76,10 @@ export default class LineController extends DatasetController {
     const {sharedOptions, includeOptions} = this._getSharedOptions(start, mode);
     const iAxis = iScale.axis;
     const vAxis = vScale.axis;
-    const {spanGaps, segment} = this.options;
+    const {spanGaps} = this.options;
+    const line = this._cachedMeta.dataset;
+    // The line has no options when points are inserted before its first update
+    const segment = line && line.options && line.options.segment;
     const maxGapLength = isNumber(spanGaps) ? spanGaps : Number.POSITIVE_INFINITY;
     const directUpdate = this.chart._animationsDisabled || reset || mode === 'none';
     const end = start + count;
