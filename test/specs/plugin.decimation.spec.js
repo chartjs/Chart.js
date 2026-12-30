@@ -400,6 +400,55 @@ describe('Plugin.decimation', function() {
       expect(points).not.toContain(data[index]);
     });
 
+    it.each([
+      [null, 0], [undefined, 0], [NaN, 0],
+      [null, 1990], [undefined, 1990], [NaN, 1990],
+    ])('should keep a low point after a gap of %s from index %i', function(missing, start) {
+      const isGap = x => x >= start && x < start + 60;
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? missing : 100 + x % 7}));
+      data[start + 67].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[start + 67]);
+    });
+
+    it('should keep a low point between two gaps', function() {
+      const isGap = x => (x >= 1990 && x < 2050) || (x >= 2070 && x < 2130);
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? null : 100 + x % 7}));
+      data[2052].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2052]);
+    });
+
+    it.each([2510, 4998])('should keep a wide gap with a single null at index %i', function(index) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= index ? i : i + 5000, y: 100 + i % 7}));
+      data[index].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[index]);
+      expect(points.length).toBe(200);
+    });
+
+    it('should keep a low point next to a wide distance without missing values', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2510 ? i : i + 5000, y: 100 + i % 7}));
+      data[2505].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2505]);
+    });
+
+    it('should keep the values of sparse data', function() {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: x % 40 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(120);
+    });
+
+    it('should keep the values of descending data', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: 5000 - i, y: i % 25 === 3 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(190);
+    });
+
+    it('should not replace a point after missing values at the start', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2 ? i : i + 10000, y: i < 2 ? null : 100 + i % 7}));
+      data[10].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[10]);
+    });
+
     it('should handle missing start points and all-null buckets', function() {
       const data = Array.from({length: 100}, (_, x) => ({x, y: x >= 20 && x <= 40 ? null : 100}));
       data[0].y = null;

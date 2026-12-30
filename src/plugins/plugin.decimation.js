@@ -25,6 +25,14 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   let avgRangeStart = bucketStart(1);
   let sampledIndex = 0;
   const endIndex = start + count - 1;
+  // A bucket without values shows a gap. A gap without such a bucket takes the place of a
+  // selected point, when it is wider than two times the average distance between the samples.
+  const maxGap = 2 * Math.abs(data[endIndex].x - data[start].x) / samples;
+  let lastIndex = start;
+  const isLostGap = (index, bucket) => lastIndex < index - 1
+    && lastIndex >= bucketStart(bucket - 1)
+    && isFinite(data[lastIndex].y)
+    && Math.abs(data[index].x - data[lastIndex].x) > maxGap;
   // Starting from offset
   let a = start;
   let i, maxAreaPoint, maxArea, area, nextA;
@@ -56,20 +64,22 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     const {x: pointAx, y: pointAy} = data[a];
     const hasPointA = isFinite(pointAy);
 
-    // Note that this is changed from the original algorithm which initializes these
-    // values to 1. The reason for this change is that if the area is small, nextA
-    // would never be set and thus a crash would occur in the next loop as `a` would become
-    // `undefined`. Since the area is always positive, but could be 0 in the case of a flat trace,
-    // initializing with a negative number is the correct solution.
+    // A point with an area of 0, as in a flat trace, is still picked, so this starts below 0.
     maxArea = area = -1;
+    // A bucket without values keeps its first point, and `a` stays at the last value.
     maxAreaPoint = data[rangeOffs];
-    nextA = rangeOffs;
+    nextA = a;
+    let gapPoint;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
       const {x, y} = data[j];
       if (!isFinite(y)) {
         continue;
       }
+      if (isLostGap(j, i)) {
+        gapPoint = data[j - 1];
+      }
+      lastIndex = j;
 
       if (hasPointA && avgCount > 0) {
         area = 0.5 * Math.abs(
@@ -77,7 +87,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
           (pointAx - x) * (avgY - pointAy)
         );
       } else {
-        area = hasPointA ? Math.abs(y - pointAy) : 0;
+        area = Math.abs(y - (hasPointA ? pointAy : avgY));
       }
 
       if (area > maxArea) {
@@ -87,10 +97,14 @@ function lttbDecimation(data, start, count, availableWidth, options) {
       }
     }
 
-    decimated[sampledIndex++] = maxAreaPoint;
+    decimated[sampledIndex++] = gapPoint || maxAreaPoint;
     a = nextA;
     rangeOffs = avgRangeStart;
     avgRangeStart = avgRangeEnd;
+  }
+
+  if (i > 0 && isFinite(data[endIndex].y) && isLostGap(endIndex, i)) {
+    decimated[sampledIndex - 1] = data[endIndex - 1];
   }
 
   // Include the last point
