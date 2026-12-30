@@ -1014,7 +1014,7 @@ export default class Scale extends Element {
   /**
 	 * @private
 	 */
-  _computeGridLineItems(chartArea) {
+  _computeGridLineItems(chartArea, borderOnly = false) {
     const axis = this.axis;
     const chart = this.chart;
     const options = this.options;
@@ -1087,6 +1087,11 @@ export default class Scale extends Element {
       x2 = chartArea.right;
     }
 
+    this._borderValue = borderValue;
+    if (borderOnly) {
+      return items;
+    }
+
     const limit = valueOrDefault(options.ticks.maxTicksLimit, ticksLength);
     const step = Math.max(1, Math.ceil(ticksLength / limit));
     for (i = 0; i < ticksLength; i += step) {
@@ -1140,7 +1145,6 @@ export default class Scale extends Element {
     }
 
     this._ticksLength = ticksLength;
-    this._borderValue = borderValue;
 
     return items;
   }
@@ -1534,6 +1538,10 @@ export default class Scale extends Element {
       return;
     }
     const lastLineWidth = grid.setContext(this.getContext(0)).lineWidth;
+    // A custom scale can pass a different area to drawGrid, so leave the grid lines for it to compute.
+    if (!this._gridLineItems) {
+      this._computeGridLineItems(chart.chartArea, true);
+    }
     const borderValue = this._borderValue;
     let x1, x2, y1, y2;
 
