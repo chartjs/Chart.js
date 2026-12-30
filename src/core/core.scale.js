@@ -1596,8 +1596,7 @@ export default class Scale extends Element {
     const font = toFont(title.font);
     const padding = toPadding(title.padding);
     const align = title.align;
-    const oppositeDirection = position === 'left' ? 'clockwise' : 'counterclockwise';
-    const flipTitle = !this.isHorizontal() && title.direction === oppositeDirection;
+    const flipTitle = !this.isHorizontal() && title.rotation === (position === 'left' ? 90 : -90);
     const fromBottom = position === 'bottom' || position === 'center' || isObject(position);
     let offset = font.lineHeight / 2 + (fromBottom ? padding.bottom : padding.top);
     if (isArray(title.text) && fromBottom !== flipTitle) {

@@ -388,7 +388,7 @@ interface CartesianScaleOptions extends CoreScaleOptions {
     title: {
         display: boolean;
         align: Align;
-        direction?: 'auto' | 'clockwise' | 'counterclockwise';
+        rotation?: -90 | 90;
         text: string | string[];
         color: Color_2;
         strokeColor?: Color_2;

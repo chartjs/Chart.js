@@ -9,7 +9,7 @@ Namespace: `options.scales[scaleId].title`, it defines options for the scale tit
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
 | `display` | `boolean` | `false` | If true, display the axis title.
-| `direction` | `string` | `'auto'` | Direction of a vertical axis title. Choose `'clockwise'` or `'counterclockwise'` to give titles on both sides the same reading direction. |
+| `rotation` | `number` | depends on `position` | Rotation of the title of a vertical axis in degrees: `-90` reads from bottom to top, `90` from top to bottom. By default `-90` on a `'left'` axis and `90` otherwise; other values are ignored. Set the same value on both axes to make their titles read the same way.
 | `align` | `string` | `'center'` | Alignment of the axis title. Possible options are `'start'`, `'center'` and `'end'`
 | `text` | `string`\|`string[]` | `''` | The text for the title. (i.e. "# of People" or "Response Choices"). If specified as an array, text is rendered on multiple lines.
 | `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of label.

@@ -24,13 +24,13 @@ describe('Core.scale', function() {
           y: {
             position: 'left',
             reverse,
-            title: {display: true, direction: 'clockwise', align: 'start', text: ['Left', 'axis']}
+            title: {display: true, rotation: 90, align: 'start', text: 'Left'}
           },
           right: {
             axis: 'y',
             position: 'right',
             reverse,
-            title: {display: true, direction: 'clockwise', align: 'start', text: 'Right'}
+            title: {display: true, rotation: 90, align: 'start', text: ['Right', 'axis']}
           }
         }
       }
@@ -57,6 +57,60 @@ describe('Core.scale', function() {
     }
     expect(rotations).toEqual([Math.PI / 2, Math.PI / 2]);
     expect(textAlignments).toEqual(['right', 'right', 'right']);
+  });
+
+  describe('title rotation', function() {
+    function getLines(id, position, rotation) {
+      const chart = window.acquireChart({
+        type: 'scatter',
+        data: {datasets: [{data: [{x: 0, y: 0}, {x: 2, y: 2}]}]},
+        options: {
+          scales: {
+            [id]: {
+              position,
+              title: {display: true, rotation, align: 'end', padding: {top: 10, bottom: 2}, text: ['First', 'second']}
+            }
+          }
+        }
+      });
+      const ctx = chart.ctx;
+      const lines = [];
+      const spy = vi.spyOn(ctx, 'fillText').mockImplementation(function(text, x, y) {
+        const matrix = ctx.getTransform();
+        const point = matrix.transformPoint({x, y});
+        lines.push({
+          x: Math.round(point.x),
+          y: Math.round(point.y),
+          angle: Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI),
+          textAlign: ctx.textAlign
+        });
+      });
+      chart.scales[id].drawTitle();
+      spy.mockRestore();
+      return lines;
+    }
+
+    describe.each(['left', 'right', 'center', {x: 1}])('on a vertical axis with position %j', function(position) {
+      it.each([[-90, 'right'], [90, 'left']])('should turn the title to %d degrees in the same place', function(rotation, textAlign) {
+        const [first, second] = getLines('y', position);
+        const lines = getLines('y', position, rotation);
+        const xs = [first.x, second.x].sort((a, b) => a - b);
+        const [x1, x2] = rotation === 90 ? xs.reverse() : xs;
+
+        expect(lines).toEqual([
+          {x: x1, y: first.y, angle: rotation, textAlign},
+          {x: x2, y: first.y, angle: rotation, textAlign}
+        ]);
+      });
+    });
+
+    it.each(['top', 'bottom', 'center'])('should not change the title of a horizontal axis with position %s', function(position) {
+      const lines = getLines('x', position);
+
+      expect(lines.map((line) => line.angle)).toEqual([0, 0]);
+      expect(getLines('x', position, -90)).toEqual(lines);
+      expect(getLines('x', position, 90)).toEqual(lines);
+    });
   });
 
   describe('displaying xAxis ticks with autoSkip=true', function() {
