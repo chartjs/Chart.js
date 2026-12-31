@@ -116,13 +116,19 @@ describe('Chart.helpers.math', function() {
     expect(math.isNumber({toString: null, valueOf: () => 42})).toBe(true);
   });
 
-  it('should propagate other errors from conversion methods', function() {
+  it('should return false when a conversion method throws', function() {
     const value = {
       toString() {
         throw new RangeError('out of range');
       }
     };
-    expect(() => math.isNumber(value)).toThrow(RangeError);
+    expect(math.isNumber(value)).toBe(false);
+  });
+
+  it('should return false every time for an object read from the options', function() {
+    const options = math._attachContext(math._createResolver([{padding: {top: 1}}]), {});
+    expect(math.isNumber(options.padding)).toBe(false);
+    expect(math.isNumber(options.padding)).toBe(false);
   });
 
   it('should compute shortest distance between angles', function() {

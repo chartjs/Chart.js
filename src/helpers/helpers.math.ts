@@ -60,12 +60,9 @@ export function _factorize(value: number) {
 export function isNumber(n: unknown): n is number {
   try {
     return !isNaN(parseFloat(n as string)) && isFinite(n as number);
-  } catch (error) {
-    // Conversion methods may exist but fail to produce a primitive.
-    if (error instanceof TypeError) {
-      return false;
-    }
-    throw error;
+  } catch (e) {
+    // The value can't be converted to a number.
+    return false;
   }
 }
 
