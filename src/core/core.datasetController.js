@@ -115,7 +115,8 @@ export function getRaw(controller, index) {
   // 2. Object keys need not match indices. Read the unparsed value stored
   // by convertObjectDataToArray rather than enumerating the keys again.
   const point = controller._data[index];
-  return point && point[valueAxisKey(controller._cachedMeta)];
+  const meta = controller._cachedMeta;
+  return meta.iScale === meta.vScale ? point : point && point[valueAxisKey(meta)];
 }
 
 /** The property holding the original value in a converted object entry. */
@@ -124,6 +125,10 @@ function valueAxisKey(meta) {
 }
 
 function convertObjectDataToArray(data, meta) {
+  // Radial charts share one scale or have no scales (doughnut and pie).
+  if (meta.iScale === meta.vScale) {
+    return Object.values(data);
+  }
   const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
   const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);

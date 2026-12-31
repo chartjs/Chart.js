@@ -233,6 +233,31 @@ describe('Chart.DatasetController', function() {
     expect(parsedYValues2).toEqual([0, 1, 2, 3, 0]); // label indices
   });
 
+  describe.each([
+    ['doughnut', [2, 3, 1]],
+    ['pie', [2, 3, 1]],
+    ['polarArea', [{r: 2}, {r: 3}, {r: 1}]],
+    ['radar', [{r: 2}, {r: 3}, {r: 1}]]
+  ])('object data in %s charts', function(type, expected) {
+    it.each([
+      [{b: 2, c: 3, a: 1}, {}],
+      [{b: {count: 2}, c: {count: 3}, a: {count: 1}}, {key: 'count'}]
+    ])('should parse %j in key order and preserve raw values', function(data, parsing) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}]
+        },
+        options: {parsing}
+      });
+
+      const meta = chart.getDatasetMeta(0);
+      expect(meta._parsed).toEqual(expected);
+      expect(meta.controller.getContext(0).raw).toEqual(data.b);
+    });
+  });
+
   it('should parse using provided keys', function() {
     const chart = acquireChart({
       type: 'line',
