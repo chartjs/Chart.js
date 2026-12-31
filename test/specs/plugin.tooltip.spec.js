@@ -1887,6 +1887,27 @@ describe('Plugin.Tooltip', function() {
       ]));
     });
 
+    // The color box is 12px wide, at the right edge, and followed by a gap of 3px.
+    it.each([
+      {align: 'left', displayColors: false, textAlign: 'right', x: 195, bodyX: 195},
+      {align: 'left', displayColors: true, textAlign: 'right', x: 195, bodyX: 180},
+      {align: 'right', displayColors: false, textAlign: 'left', x: 105, bodyX: 105},
+      {align: 'right', displayColors: true, textAlign: 'left', x: 105, bodyX: 105},
+      {align: 'center', displayColors: false, textAlign: 'center', x: 150, bodyX: 150}
+    ])('should mirror $align aligned text with rtl and displayColors: $displayColors', function({align, displayColors, textAlign, x, bodyX}) {
+      const view = makeView(align, align, align);
+      Object.assign(view.options, {rtl: true, displayColors, boxWidth: 12, boxHeight: 12, boxPadding: 1});
+      view.labelPointStyles = [];
+      const rtlTooltip = new Tooltip({chart: tooltip.chart});
+      Chart.helpers.merge(rtlTooltip, view);
+      const ctx = window.createMockContext();
+      rtlTooltip.draw(ctx);
+
+      const calls = ctx.getCalls();
+      expect(calls.filter(({name}) => name === 'setTextAlign').map(({args}) => args[0])).toEqual([textAlign, textAlign, textAlign]);
+      expect(calls.filter(({name}) => name === 'fillText').map(({args}) => args.slice(0, 2))).toEqual([['title', x], ['label', bodyX], ['footer', x]]);
+    });
+
     it('Should allow mixed', function() {
       mockContext.resetCalls();
       Chart.helpers.merge(tooltip, makeView('right', 'center', 'left'));
