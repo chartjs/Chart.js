@@ -4084,6 +4084,8 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     afterUpdate(): void;
     // (undocumented)
     _alignToPixels: any;
+    // (undocumented)
+    protected _autoSkip(samplingEnabled: boolean): void;
     axis: string | undefined;
     // (undocumented)
     beforeBuildTicks(): void;
@@ -4146,6 +4148,15 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     getLabelForValue(value: any): string;
     getLabelItems(chartArea?: ChartArea): LabelItem[];
     getLabels(): string[];
+    // (undocumented)
+    protected _getLabelSizes(sampleLabels?: boolean): {
+        first: object;
+        last: object;
+        widest: object;
+        highest: object;
+        widths: number[];
+        heights: number[];
+    };
     // (undocumented)
     getLineWidthForValue(value: any): any;
     getMatchingVisibleMetas(type?: string): object[];
@@ -4228,6 +4239,8 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    // (undocumented)
+    protected _tickSize(padding?: number): number;
     // (undocumented)
     _ticksLength: number;
     top: number;

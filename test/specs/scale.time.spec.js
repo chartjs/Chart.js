@@ -5,7 +5,7 @@ describe('Time scale tests', function() {
     var height = (dimensions && dimensions.height) || 50;
 
     options = options || {};
-    options.type = 'time';
+    options.type = options.type || 'time';
     options.id = 'xScale0';
 
     var chart = window.acquireChart({
@@ -1558,6 +1558,63 @@ describe('Time scale tests', function() {
       });
 
       expect(getLabels(scale)).toEqual(['A', 'B', 'A wider label']);
+    });
+
+    it.each([0, 5])('should keep labels that are only closer than the padding at %i degrees', function(rotation) {
+      const scale = createScale({labels: ['2021-01-01', '2021-01-25', '2021-12-31']}, {
+        time: {unit: 'day'},
+        ticks: {
+          source: 'labels',
+          autoSkipPadding: 20,
+          minRotation: rotation,
+          maxRotation: rotation,
+          callback: (value, index) => `000${index}`
+        }
+      }, {width: 600});
+
+      expect(getLabels(scale)).toEqual(['0000', '0001', '0002']);
+    });
+
+    it.each([0, 5])('should not measure against a wide label that was skipped at %i degrees', function(rotation) {
+      const labels = ['01-05', '01-09', '01-13', '01-20', '01-25', '02-01', '02-09', '02-20', '03-06'].map(d => `2021-${d}`);
+      const scale = createScale({labels}, {
+        time: {unit: 'day'},
+        ticks: {
+          source: 'labels',
+          minRotation: rotation,
+          maxRotation: rotation,
+          callback: (value, index) => index === 5 ? 'February 2021' : moment(labels[index]).format('D')
+        }
+      }, {width: 600});
+
+      expect(getLabels(scale)).toEqual(['5', '13', '25', '9', '6']);
+    });
+
+    it('should skip clustered timeseries labels when there are more timestamps than labels', function() {
+      const day = n => +moment('2021-01-01').add(n, 'days');
+      const labels = [0, 1, 2, 200].map(day);
+      const data = Array.from({length: 60}, (_, y) => ({x: day(y + 3), y}));
+      const scale = createScale({labels, datasets: [{data}]}, {
+        type: 'timeseries',
+        time: {unit: 'day'},
+        ticks: {source: 'labels', maxRotation: 0}
+      });
+
+      expect(getLabels(scale)).toEqual(['Jan 1', 'Jul 20']);
+    });
+
+    it('should measure a wide label outside the initial sample', function() {
+      const scale = createScale({labels: ['2021-01-01', '2021-01-20', '2021-07-15', '2021-12-31']}, {
+        time: {unit: 'day'},
+        ticks: {
+          source: 'labels',
+          maxRotation: 0,
+          sampleSize: 2,
+          callback: value => moment(value).date() === 20 ? 'A much wider label' : moment(value).format('D')
+        }
+      });
+
+      expect(getLabels(scale)).toEqual(['1', '15', '31']);
     });
 
     it('should skip nearby dates when labels are sampled and limited', function() {

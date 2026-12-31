@@ -4,7 +4,7 @@ import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUnde
 import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
-import {autoSkip, skipOverlappingTicks} from './core.scale.autoskip.js';
+import {autoSkip} from './core.scale.autoskip.js';
 
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
@@ -456,11 +456,8 @@ export default class Scale extends Element {
 
     // Auto-skip
     if (tickOpts.display && (tickOpts.autoSkip || tickOpts.source === 'auto')) {
-      this._autoSkip();
-    }
-
-    if (samplingEnabled) {
-      // Generate labels using all non-skipped ticks
+      this._autoSkip(samplingEnabled);
+    } else if (samplingEnabled) {
       this._convertTicksToLabels(this.ticks);
     }
 
@@ -625,21 +622,17 @@ export default class Scale extends Element {
   }
   afterAutoSkip() {}
 
-  /** @private */
-  _autoSkip() {
-    const {ticks, options} = this;
-    const opts = options.ticks;
-    this.ticks = autoSkip(this, ticks);
-    const irregular = this.type === 'time' && opts.source !== 'auto' && this.ticks.length > 1;
-    // Measured widths correspond to the remaining ticks only if every
-    // label was measured and none has been skipped yet.
-    const widths = irregular ? this._getLabelSizes().widths : null;
-    const size = irregular ? this._tickSize() : 0;
+  /**
+   * @param {boolean} samplingEnabled
+   * @protected
+   */
+  _autoSkip(samplingEnabled) {
+    this.ticks = autoSkip(this, this.ticks);
     this._labelSizes = null;
     this.afterAutoSkip();
-    if (irregular) {
-      const useWidths = widths.length === ticks.length && ticks.length === this.ticks.length;
-      skipOverlappingTicks(this, useWidths ? widths : null, size);
+    if (samplingEnabled) {
+      // Ticks outside the original sample don't have a label yet.
+      this._convertTicksToLabels(this.ticks);
     }
   }
 
@@ -811,20 +804,23 @@ export default class Scale extends Element {
   }
 
   /**
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array }}
-	 * @private
+	 * @param {boolean} [sampleLabels] Whether to estimate sizes from a sample.
+	 * @return {{ first: object, last: object, widest: object, highest: object, widths: number[], heights: number[] }}
+	 * @protected
 	 */
-  _getLabelSizes() {
+  _getLabelSizes(sampleLabels = true) {
     let labelSizes = this._labelSizes;
 
-    if (!labelSizes) {
+    // A sample cached by a tick conversion hook cannot size every label.
+    if (!labelSizes || !sampleLabels) {
       const sampleSize = this.options.ticks.sampleSize;
       let ticks = this.ticks;
-      if (sampleSize < ticks.length) {
+      if (sampleLabels && sampleSize < ticks.length) {
         ticks = sample(ticks, sampleSize);
       }
 
-      this._labelSizes = labelSizes = this._computeLabelSizes(ticks, ticks.length, this.options.ticks.maxTicksLimit);
+      const limit = sampleLabels ? this.options.ticks.maxTicksLimit : ticks.length;
+      this._labelSizes = labelSizes = this._computeLabelSizes(ticks, ticks.length, limit);
     }
 
     return labelSizes;
@@ -991,19 +987,17 @@ export default class Scale extends Element {
   }
 
   /**
+	 * @param {number} [padding]
 	 * @return {number}
-	 * @private
+	 * @protected
 	 */
-  _tickSize() {
-    const optionTicks = this.options.ticks;
-
+  _tickSize(padding = this.options.ticks.autoSkipPadding || 0) {
     // Calculate space needed by label in axis direction.
     const rot = toRadians(this.labelRotation);
     const cos = Math.abs(Math.cos(rot));
     const sin = Math.abs(Math.sin(rot));
 
     const labelSizes = this._getLabelSizes();
-    const padding = optionTicks.autoSkipPadding || 0;
     const w = labelSizes ? labelSizes.widest.width + padding : 0;
     const h = labelSizes ? labelSizes.highest.height + padding : 0;
 

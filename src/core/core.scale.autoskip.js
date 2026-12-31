@@ -52,18 +52,18 @@ export function autoSkip(scale, ticks) {
  * in a cluster. Use a common size for majors so replacing a minor with a
  * major cannot cause a collision with the preceding label.
  * @param {import('./core.scale.js').default} scale
- * @param {number[] | null} widths
+ * @param {number[]} widths
  * @param {number} size
  * @private
  */
 export function skipOverlappingTicks(scale, widths, size) {
   const opts = scale.options.ticks;
-  const individual = widths && scale.isHorizontal() && !scale.labelRotation
+  const individual = scale.isHorizontal() && !scale.labelRotation
     && opts.align === 'center' && !opts.major.enabled;
   const reverse = isDescending(scale.ticks);
   const candidates = scale.ticks.map((tick, i) => ({
     tick,
-    size: individual ? widths[i] + opts.autoSkipPadding : size
+    size: individual ? widths[i] : size
   }));
   if (reverse) {
     candidates.reverse();
@@ -78,6 +78,7 @@ export function skipOverlappingTicks(scale, widths, size) {
     }
     candidates.length = kept;
     scale.ticks = candidates.map(c => c.tick);
+    scale._labelSizes = null;
     if (reverse) {
       scale.ticks.reverse();
     }
