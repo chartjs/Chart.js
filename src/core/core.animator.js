@@ -41,7 +41,7 @@ export class Animator {
     }
     this._running = true;
 
-    this._request = requestAnimFrame.call(window, () => {
+    this._request = requestAnimFrame(() => {
       this._update();
       this._request = null;
 
@@ -96,8 +96,11 @@ export class Animator {
         this._notify(chart, anims, date, 'complete');
         anims.initial = false;
       }
+    });
 
-      remaining += items.length;
+    // Count after the callbacks of all charts: they can start animations in a chart that had none
+    this._charts.forEach(({running, items}) => {
+      remaining += running ? items.length : 0;
     });
 
     this._lastDate = date;
@@ -167,7 +170,8 @@ export class Animator {
       return;
     }
     anims.running = true;
-    anims.start = Date.now();
+    // Dataset animations can already be underway when the chart starts rendering.
+    anims.start = anims.items.reduce((acc, cur) => cur._active ? Math.min(acc, cur._start) : acc, Date.now());
     anims.duration = anims.items.reduce((acc, cur) => Math.max(acc, cur._duration), 0);
     this._refresh();
   }

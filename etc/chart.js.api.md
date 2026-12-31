@@ -50,7 +50,7 @@ type Animation_3 = Animation_4;
 
 // @public (undocumented)
 class Animation_4 {
-    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown);
+    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown, date?: number);
     // (undocumented)
     active(): boolean;
     // @internal (undocumented)
@@ -1391,7 +1391,7 @@ export interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -1775,6 +1775,8 @@ class DatasetController_2 {
     draw(): void;
     // (undocumented)
     _drawCount: any;
+    // (undocumented)
+    _drawHidden: boolean;
     // (undocumented)
     _drawStart: any;
     // (undocumented)
@@ -2487,6 +2489,8 @@ class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
     // (undocumented)
+    $context?: AnyObject;
+    // (undocumented)
     active: boolean;
     // (undocumented)
     static defaultRoutes: any;
@@ -3084,7 +3088,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
-    interpolate(point: PointElement_2, property: string): PointElement_2 | undefined;
+    interpolate(point: PointElement_2, property: string): PointElement_2 | PointElement_2[] | undefined;
     last(): PointElement_2 | undefined;
     // @internal (undocumented)
     _loop: boolean;
@@ -3184,8 +3188,6 @@ class LogarithmicScale_2 extends Scale_2 {
     _startValue: number;
     // (undocumented)
     _valueRange: number;
-    // (undocumented)
-    _zero: boolean;
 }
 
 // @public (undocumented)
@@ -3635,6 +3637,8 @@ class RadarController_2 extends DatasetController_2 {
     // (undocumented)
     static defaults: any;
     // (undocumented)
+    draw(): void;
+    // (undocumented)
     protected getLabelAndValue(index: number): {
         label: string;
         value: string;
@@ -4067,7 +4071,7 @@ export class Scale {
 // @public (undocumented)
 class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;
@@ -4563,6 +4567,7 @@ class TimeScale_2 extends Scale_2 {
     _normalized: boolean;
     // (undocumented)
     _offsets: {};
+    _paddedValue: number | undefined;
     // (undocumented)
     parse(raw: any, index?: number | null): number;
     // (undocumented)

@@ -69,18 +69,44 @@ const getChart = (key) => {
   return Object.values(instances).filter((c) => c.canvas === canvas).pop();
 };
 
-function moveNumericKeys(obj, start, move) {
-  const keys = Object.keys(obj);
-  for (const key of keys) {
-    const intKey = +key;
-    if (intKey >= start) {
-      const value = obj[key];
-      delete obj[key];
-      if (move > 0 || intKey > start) {
-        obj[intKey + move] = value;
-      }
+/**
+ * An update can move a point while another takes its index. Once the event
+ * has replayed, clear hover only on elements no longer under the pointer.
+ * @private
+ */
+function deactivateMoved(chart, active, lastActive) {
+  const elements = new Set(active.map(({element}) => element));
+  for (const {datasetIndex, element} of lastActive) {
+    if (!element || !element.active || elements.has(element)) {
+      continue;
+    }
+    const {controller, data} = chart.getDatasetMeta(datasetIndex);
+    const index = data.indexOf(element);
+    if (index === -1) {
+      element.active = false;
+    } else {
+      controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
+}
+
+/**
+ * Moves the numeric keys after items were inserted at `start` (positive `move`) or
+ * removed from there (negative `move`). The keys of the removed items are dropped.
+ */
+function moveNumericKeys(obj, start, move) {
+  // Collected first: a key can move to one that has not been moved yet
+  const moved = {};
+  for (const key of Object.keys(obj)) {
+    const intKey = +key;
+    if (intKey >= start) {
+      if (move > 0 || intKey >= start - move) {
+        moved[intKey + move] = obj[key];
+      }
+      delete obj[key];
+    }
+  }
+  Object.assign(obj, moved);
 }
 
 /**
@@ -98,6 +124,28 @@ function determineLastEvent(e, lastEvent, inChartArea, isClick) {
     return lastEvent;
   }
   return e;
+}
+
+// Match by dataset and data index, even if an update replaced the elements.
+function getUnsharedItems(items, other) {
+  // Avoid allocating a lookup for the usual single-point hover.
+  if (items.length <= 1 || other.length <= 1) {
+    return items.filter(x => !other.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
+  }
+
+  const byDataset = new Map();
+  for (const {datasetIndex, index} of other) {
+    let indices = byDataset.get(datasetIndex);
+    if (!indices) {
+      indices = new Set();
+      byDataset.set(datasetIndex, indices);
+    }
+    indices.add(index);
+  }
+  return items.filter(({datasetIndex, index}) => {
+    const indices = byDataset.get(datasetIndex);
+    return !indices || !indices.has(index);
+  });
 }
 
 class Chart {
@@ -172,6 +220,8 @@ class Chart {
     this._plugins = new PluginService();
     this.$proxies = {};
     this._hiddenIndices = {};
+    /** @private */
+    this._animationDate = undefined;
     this.attached = false;
     this._animationsDisabled = undefined;
     this.$context = undefined;
@@ -285,7 +335,9 @@ class Chart {
     const canvas = this.canvas;
     const aspectRatio = options.maintainAspectRatio && this.aspectRatio;
     const newSize = this.platform.getMaximumSize(canvas, width, height, aspectRatio);
-    const newRatio = options.devicePixelRatio || this.platform.getDevicePixelRatio();
+    // The default is a function, and `options` keeps its result until the next update
+    const {devicePixelRatio} = options.setContext(this.getContext());
+    const newRatio = devicePixelRatio || this.platform.getDevicePixelRatio();
     const mode = this.width ? 'resize' : 'attach';
 
     this.width = newSize.width;
@@ -471,7 +523,10 @@ class Chart {
 	 */
   _resetElements() {
     each(this.data.datasets, (dataset, datasetIndex) => {
-      this.getDatasetMeta(datasetIndex).controller.reset();
+      const {controller} = this.getDatasetMeta(datasetIndex);
+      if (controller) {
+        controller.reset();
+      }
     }, this);
   }
 
@@ -524,9 +579,14 @@ class Chart {
     if (!animsDisabled) {
       // Can only reset the new controllers after the scales have been updated
       // Reset is done to get the starting point for the initial animation
-      each(newControllers, (controller) => {
-        controller.reset();
-      });
+      if (mode === 'attach') {
+        // The chart had no size before, eg. in a hidden container, so all its elements start over
+        this._resetElements();
+      } else {
+        each(newControllers, (controller) => {
+          controller.reset();
+        });
+      }
     }
 
     this._deactivateHidden();
@@ -543,7 +603,7 @@ class Chart {
   }
 
   /**
-   * Drops the hidden data from the active elements before the datasets update, so
+   * Drops the hidden and removed data from the active elements before the datasets update, so
    * the update resolves their normal options. Their hover style ends without the
    * un-hover animation: the update animates them in its own mode, such as 'hide'.
    * @private
@@ -648,6 +708,11 @@ class Chart {
    */
   _updateHiddenIndices() {
     const {_hiddenIndices} = this;
+    if (this._dataChanges.length && !Object.keys(_hiddenIndices).length) {
+      this._dataChanges = [];
+      return;
+    }
+
     const changes = this._getUniformDataChanges() || [];
     for (const {method, start, count} of changes) {
       const move = method === '_removeElements' ? -count : count;
@@ -678,7 +743,7 @@ class Chart {
         return;
       }
     }
-    return Array.from(changeSet)
+    return [...changeSet]
       .map(c => c.split(','))
       .map(a => ({method: a[1], start: +a[2], count: +a[3]}));
   }
@@ -734,8 +799,14 @@ class Chart {
       this.getDatasetMeta(i).controller.configure();
     }
 
-    for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
-      this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+    // The datasets update one after another, but their animations start together.
+    this._animationDate = Date.now();
+    try {
+      for (let i = 0, ilen = this.data.datasets.length; i < ilen; ++i) {
+        this._updateDataset(i, isFunction(mode) ? mode({datasetIndex: i}) : mode);
+      }
+    } finally {
+      this._animationDate = undefined;
     }
 
     this.notifyPlugins('afterDatasetsUpdate', {mode});
@@ -972,6 +1043,13 @@ class Chart {
   _updateVisibility(datasetIndex, dataIndex, visible) {
     const mode = visible ? 'show' : 'hide';
     const meta = this.getDatasetMeta(datasetIndex);
+    // Detach removes controllers and elements, but dataset visibility can still be set.
+    if (!meta.controller) {
+      if (!defined(dataIndex)) {
+        this.setDatasetVisibility(datasetIndex, visible);
+      }
+      return;
+    }
     const anims = meta.controller._resolveAnimations(undefined, mode);
 
     if (defined(dataIndex)) {
@@ -1097,7 +1175,8 @@ class Chart {
     };
 
     const listener = (width, height) => {
-      if (this.canvas) {
+      // a throttled resize can still run after the canvas was detached
+      if (this.canvas && this.attached) {
         this.resize(width, height);
       }
     };
@@ -1230,12 +1309,15 @@ class Chart {
 	 */
   _updateHoverStyles(active, lastActive, replay) {
     const hoverOptions = this.options.hover;
-    const diff = (a, b) => a.filter(x => !b.some(y => x.datasetIndex === y.datasetIndex && x.index === y.index));
-    const deactivated = diff(lastActive, active);
-    const activated = replay ? active : diff(active, lastActive);
+    const deactivated = getUnsharedItems(lastActive, active);
+    const activated = replay ? active : getUnsharedItems(active, lastActive);
 
     if (deactivated.length) {
       this.updateHoverStyle(deactivated, hoverOptions.mode, false);
+    }
+
+    if (replay && lastActive.length) {
+      deactivateMoved(this, active, lastActive);
     }
 
     if (activated.length && hoverOptions.mode) {

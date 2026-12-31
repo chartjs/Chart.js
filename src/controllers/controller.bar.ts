@@ -1,4 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
+import {getPixelLimit} from '../core/core.scale.js';
 import {
   _arrayUnique, _limitValue, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -149,10 +150,11 @@ function findParsed(meta: BarMeta, axis: BarAxis, value: number, dataIndex: numb
 function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
+  const limit = getPixelLimit(scale._endPixel);
   let min = scale._length;
   let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
-    if (curr === 32767 || curr === -32768) {
+    if (curr === limit || curr === -32768) {
       // Ignore truncated pixels
       return;
     }
@@ -307,7 +309,9 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
   }
-  return (vScale.isHorizontal() ? 1 : -1) * (vScale.min >= actualBase ? 1 : -1);
+  // The direction in which values increase, in pixels: it depends on `reverse`
+  const direction = sign(vScale.getPixelForDecimal(1) - vScale.getPixelForDecimal(0));
+  return direction * (vScale.min >= actualBase ? 1 : -1);
 }
 
 function borderProps(properties: BarProperties) {
@@ -491,7 +495,8 @@ export default class BarController extends DatasetController {
   }
 
   /**
-   * A bar hidden by `chart.toggleDataVisibility` collapses to its base.
+   * A bar hidden by `chart.toggleDataVisibility(index)` or `chart.hide(datasetIndex, dataIndex)`
+   * collapses to its base, kept inside the scale.
    */
   protected override _isDataVisible(index: number): boolean {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
@@ -517,7 +522,7 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale}} = this;
+    const {index, _cachedMeta: {vScale, _stacked}} = this;
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
@@ -527,7 +532,8 @@ export default class BarController extends DatasetController {
       const parsed: BarParsed = this.getParsed(i);
       const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
-      const stack = (parsed._stacks || {})[vScale.axis];
+      // The parsed items can keep their stacks after the dataset is no longer stacked
+      const stack = _stacked && parsed._stacks ? parsed._stacks[vScale.axis] : undefined;
 
       const properties: BarProperties = {
         horizontal,
@@ -619,8 +625,8 @@ export default class BarController extends DatasetController {
 
   getFirstScaleIdForIndexAxis(): string {
     const scales = this.chart.scales;
-    const indexScaleId = this.chart.options.indexAxis;
-    return Object.keys(scales).filter(key => scales[key].axis === indexScaleId).shift();
+    const indexAxis = this._cachedMeta.indexAxis;
+    return Object.keys(scales).filter(key => scales[key].axis === indexAxis).shift();
   }
 
   /**
@@ -637,7 +643,7 @@ export default class BarController extends DatasetController {
         continue;
       }
       axis[valueOrDefault(
-        this.chart.options.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
+        this._cachedMeta.indexAxis === 'x' ? dataset.xAxisID : dataset.yAxisID, firstScaleAxisId
       )] = true;
     }
     return Object.keys(axis);
@@ -799,13 +805,18 @@ export default class BarController extends DatasetController {
       const range = options.barThickness === 'flex'
         ? computeFlexCategoryTraits(index, ruler, options, stackCount * axisCount)
         : computeFitCategoryTraits(index, ruler, options, stackCount * axisCount);
-      const axisID = this.chart.options.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
+      const axisID = this._cachedMeta.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
       const axisNumber = this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis()));
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
+    } else if (options.barThickness === 'flex') {
+      // A non-grouped flex bar takes the whole range up to halfway to its neighbors
+      const range = computeFlexCategoryTraits(index, ruler, options, 1);
+      center = range.start + (range.chunk / 2);
+      size = Math.min(maxBarThickness, range.chunk * range.ratio);
     } else {
-      // For non-grouped bar charts, exact pixel values are used
+      // For other non-grouped bar charts, exact pixel values are used
       center = scale.getPixelForValue(this.getParsed(index)[scale.axis], index);
       size = Math.min(maxBarThickness, ruler.min * ruler.ratio);
     }
@@ -822,7 +833,7 @@ export default class BarController extends DatasetController {
   override draw(): void {
     const meta: BarMeta = this._cachedMeta;
     const vScale = meta.vScale;
-    // `hidden` is set on a data element by `chart.toggleDataVisibility` (core.controller.js).
+    // `hidden` is set on a data element by `chart.hide(datasetIndex, dataIndex)` (core.controller.js).
     const rects: (BarElement & {hidden?: boolean})[] = meta.data;
     const ilen = rects.length;
     let i = 0;

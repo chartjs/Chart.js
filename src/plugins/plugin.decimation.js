@@ -1,4 +1,4 @@
-import {_limitValue, _lookupByKey, isNullOrUndef, resolve} from '../helpers/index.js';
+import {_limitValue, _lookupByKey, isFinite, isNullOrUndef} from '../helpers/index.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
   /**
@@ -25,6 +25,14 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   let avgRangeStart = bucketStart(1);
   let sampledIndex = 0;
   const endIndex = start + count - 1;
+  // A bucket without values shows a gap. A gap without such a bucket takes the place of a
+  // selected point, when it is wider than two times the average distance between the samples.
+  const maxGap = 2 * Math.abs(data[endIndex].x - data[start].x) / samples;
+  let lastIndex = start;
+  const isLostGap = (index, bucket) => lastIndex < index - 1
+    && lastIndex >= bucketStart(bucket - 1)
+    && isFinite(data[lastIndex].y)
+    && Math.abs(data[index].x - data[lastIndex].x) > maxGap;
   // Starting from offset
   let a = start;
   let i, maxAreaPoint, maxArea, area, nextA;
@@ -34,33 +42,53 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   for (i = 0; i < samples - 2; i++) {
     let avgX = 0;
     let avgY = 0;
+    let avgCount = 0;
     let j;
 
     const avgRangeEnd = Math.min(bucketStart(i + 2), endIndex + 1);
-    const avgRangeLength = avgRangeEnd - avgRangeStart;
 
     for (j = avgRangeStart; j < avgRangeEnd; j++) {
-      avgX += data[j].x;
-      avgY += data[j].y;
+      const {x, y} = data[j];
+      if (isFinite(y)) {
+        avgX += x;
+        avgY += y;
+        avgCount++;
+      }
     }
 
-    avgX /= avgRangeLength;
-    avgY /= avgRangeLength;
+    if (avgCount > 0) {
+      avgX /= avgCount;
+      avgY /= avgCount;
+    }
 
     const {x: pointAx, y: pointAy} = data[a];
+    const hasPointA = isFinite(pointAy);
 
-    // Note that this is changed from the original algorithm which initializes these
-    // values to 1. The reason for this change is that if the area is small, nextA
-    // would never be set and thus a crash would occur in the next loop as `a` would become
-    // `undefined`. Since the area is always positive, but could be 0 in the case of a flat trace,
-    // initializing with a negative number is the correct solution.
+    // A point with an area of 0, as in a flat trace, is still picked, so this starts below 0.
     maxArea = area = -1;
+    // A bucket without values keeps its first point, and `a` stays at the last value.
+    maxAreaPoint = data[rangeOffs];
+    nextA = a;
+    let gapPoint;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
-      area = 0.5 * Math.abs(
-        (pointAx - avgX) * (data[j].y - pointAy) -
-        (pointAx - data[j].x) * (avgY - pointAy)
-      );
+      const {x, y} = data[j];
+      if (!isFinite(y)) {
+        continue;
+      }
+      if (isLostGap(j, i)) {
+        gapPoint = data[j - 1];
+      }
+      lastIndex = j;
+
+      if (hasPointA && avgCount > 0) {
+        area = 0.5 * Math.abs(
+          (pointAx - avgX) * (y - pointAy) -
+          (pointAx - x) * (avgY - pointAy)
+        );
+      } else {
+        area = Math.abs(y - (hasPointA ? pointAy : avgY));
+      }
 
       if (area > maxArea) {
         maxArea = area;
@@ -69,10 +97,14 @@ function lttbDecimation(data, start, count, availableWidth, options) {
       }
     }
 
-    decimated[sampledIndex++] = maxAreaPoint;
+    decimated[sampledIndex++] = gapPoint || maxAreaPoint;
     a = nextA;
     rangeOffs = avgRangeStart;
     avgRangeStart = avgRangeEnd;
+  }
+
+  if (i > 0 && isFinite(data[endIndex].y) && isLostGap(endIndex, i)) {
+    decimated[sampledIndex - 1] = data[endIndex - 1];
   }
 
   // Include the last point
@@ -100,12 +132,17 @@ function minMaxDecimation(data, start, count, availableWidth) {
 
     if (truncX === prevX) {
       // Determine `minY` / `maxY` and `avgX` while we stay within same x-position
-      if (y < minY) {
-        minY = y;
-        minIndex = i;
-      } else if (y > maxY) {
-        maxY = y;
-        maxIndex = i;
+      if (isFinite(y)) {
+        if (isNullOrUndef(minIndex)) {
+          minY = maxY = y;
+          minIndex = maxIndex = i;
+        } else if (y < minY) {
+          minY = y;
+          minIndex = i;
+        } else if (y > maxY) {
+          maxY = y;
+          maxIndex = i;
+        }
       }
       // For first point in group, countX is `0`, so average will be `x` / 1.
       // Use point.x here because we're computing the average data `x` value
@@ -128,7 +165,7 @@ function minMaxDecimation(data, start, count, availableWidth) {
             x: avgX,
           });
         }
-        if (intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
+        if (intermediateIndex2 !== intermediateIndex1 && intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
           decimated.push({
             ...data[intermediateIndex2],
             x: avgX
@@ -147,8 +184,13 @@ function minMaxDecimation(data, start, count, availableWidth) {
       decimated.push(point);
       prevX = truncX;
       countX = 0;
-      minY = maxY = y;
-      minIndex = maxIndex = startIndex = i;
+      startIndex = i;
+      if (isFinite(y)) {
+        minY = maxY = y;
+        minIndex = maxIndex = i;
+      } else {
+        minY = maxY = minIndex = maxIndex = undefined;
+      }
     }
   }
 
@@ -215,7 +257,7 @@ export default {
     const availableWidth = chart.width;
 
     chart.data.datasets.forEach((dataset, datasetIndex) => {
-      const {_data, indexAxis} = dataset;
+      const {_data} = dataset;
       const meta = chart.getDatasetMeta(datasetIndex);
       const data = _data || dataset.data;
 
@@ -223,7 +265,7 @@ export default {
         return;
       }
 
-      if (resolve([indexAxis, chart.options.indexAxis]) === 'y') {
+      if (meta.indexAxis !== 'x') {
         // Decimation is only supported for lines that have an X indexAxis
         return;
       }

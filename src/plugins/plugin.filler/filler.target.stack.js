@@ -5,15 +5,16 @@
  */
 
 import {LineElement} from '../../elements/index.js';
-import {_isBetween} from '../../helpers/index.js';
+import {_isBetween, isArray} from '../../helpers/index.js';
 import {_createBoundaryLine} from './filler.helper.js';
 
 /**
- * @param {{ chart: Chart; scale: Scale; index: number; line: LineElement; }} source
+ * @param {{ chart: Chart; axis: string; scale: Scale; index: number; line: LineElement; }} source
  * @return {LineElement}
  */
 export function _buildStackLine(source) {
   const {scale, index, line} = source;
+  const axis = source.axis === 'y' ? 'y' : 'x';
   const points = [];
   const segments = line.segments;
   const sourcePoints = line.points;
@@ -21,16 +22,17 @@ export function _buildStackLine(source) {
   const steppedLines = linesBelow.filter((below) => below.options.stepped);
   const aligned = steppedLines.length && steppedLines.every((below) =>
     below.points.length === sourcePoints.length &&
-    below.points.every((point, i) => point.x === sourcePoints[i].x &&
+    below.points.every((point, i) => point[axis] === sourcePoints[i][axis] &&
       !(below.options.spanGaps && point.skip))
   );
   const owners = aligned ? new Map() : null;
-  linesBelow.push(_createBoundaryLine({x: null, y: scale.bottom}, line));
+  const boundary = axis === 'y' ? {x: scale.getPixelForDecimal(0), y: null} : {x: null, y: scale.bottom};
+  linesBelow.push(_createBoundaryLine(boundary, line));
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     for (let j = segment.start; j <= segment.end; j++) {
-      addPointsBelow(points, sourcePoints[j], linesBelow, owners);
+      addPointsBelow(points, sourcePoints[j], linesBelow, owners, axis);
     }
   }
   return new LineElement({points: owners ? addSteps(points, owners) : points, options: {}});
@@ -82,11 +84,11 @@ function getLinesBelow(scale, index) {
  * @param {PointElement} sourcePoint
  * @param {LineElement[]} linesBelow
  */
-function addPointsBelow(points, sourcePoint, linesBelow, owners) {
+function addPointsBelow(points, sourcePoint, linesBelow, owners, axis) {
   const postponed = [];
   for (let j = 0; j < linesBelow.length; j++) {
     const line = linesBelow[j];
-    const {first, last, point} = findPoint(line, sourcePoint, 'x');
+    const {first, last, point} = findPoint(line, sourcePoint, axis);
 
     if (!point || (first && last)) {
       continue;
@@ -115,11 +117,13 @@ function addPointsBelow(points, sourcePoint, linesBelow, owners) {
  * @returns {{point?: PointElement, first?: boolean, last?: boolean}}
  */
 function findPoint(line, sourcePoint, property) {
-  const point = line.interpolate(sourcePoint, property);
-  if (!point) {
+  const interpolated = line.interpolate(sourcePoint, property);
+  if (!interpolated) {
     return {};
   }
-
+  // Use the first matching segment. At a shared vertex of a linear line,
+  // the matching points agree within rounding error.
+  const point = isArray(interpolated) ? interpolated[0] : interpolated;
   const pointValue = point[property];
   const segments = line.segments;
   const linePoints = line.points;
