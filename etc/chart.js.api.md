@@ -4232,6 +4232,7 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    protected _ticksAreSlots: boolean;
     // (undocumented)
     _ticksLength: number;
     top: number;
