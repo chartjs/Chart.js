@@ -686,6 +686,34 @@ describe('Test the radial linear scale', function() {
         labels: ['30', '20', '10', '0']
       });
     });
+
+    it('should keep the label in the center when min is negative', function() {
+      expect(getDrawn({min: -10, ticks: {stepSize: 10}})).toEqual({
+        rings: [0, 10, 20, 30, 40],
+        labels: ['-10', '0', '10', '20', '30', '40']
+      });
+    });
+
+    it('should keep the label in the center of a reversed scale', function() {
+      expect(getDrawn({min: 0, reverse: true, ticks: {stepSize: 10}})).toEqual({
+        rings: [30, 20, 10, 0],
+        labels: ['40', '30', '20', '10', '0']
+      });
+    });
+
+    it('should not be drawn less than a pixel from the center', function() {
+      expect(getDrawn({min: 9.999, ticks: {stepSize: 10, includeBounds: false}})).toEqual({
+        rings: [20, 30, 40],
+        labels: ['20', '30', '40']
+      });
+    });
+
+    it('should be drawn a few pixels from the center', function() {
+      expect(getDrawn({min: 9.5, ticks: {stepSize: 10, includeBounds: false}})).toEqual({
+        rings: [10, 20, 30, 40],
+        labels: ['10', '20', '30', '40']
+      });
+    });
   });
 
   it('should correctly get the point positions in center', function() {
