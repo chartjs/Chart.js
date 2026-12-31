@@ -1776,6 +1776,8 @@ class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
     // (undocumented)
+    $context?: AnyObject;
+    // (undocumented)
     active: boolean;
     // (undocumented)
     static defaultRoutes: any;
@@ -2240,7 +2242,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     // @internal (undocumented)
     _segments: Segment[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3163,7 +3165,7 @@ type Scale_2 = Scale_3;
 // @public (undocumented)
 class Scale_3 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;
@@ -3248,15 +3250,6 @@ class Scale_3 extends Element_2<AnyObject, AnyObject> {
     getLabelItems(chartArea?: ChartArea): LabelItem[];
     getLabels(): string[];
     // (undocumented)
-    protected _getLabelSizes(sampleLabels?: boolean): {
-        first: object;
-        last: object;
-        widest: object;
-        highest: object;
-        widths: number[];
-        heights: number[];
-    };
-    // (undocumented)
     getLineWidthForValue(value: any): any;
     getMatchingVisibleMetas(type?: string): object[];
     // (undocumented)
@@ -3312,6 +3305,7 @@ class Scale_3 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _maxLength: number;
     maxWidth: number;
+    protected _measureTickWidths(): number[];
     // (undocumented)
     min: any;
     options: any;
@@ -3338,6 +3332,7 @@ class Scale_3 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    protected _ticksAreSlots: boolean;
     // (undocumented)
     protected _tickSize(padding?: number): number;
     // (undocumented)
@@ -4003,7 +3998,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 export function unlistenArrayEvents<T>(array: T[], listener: ArrayListener<T>): void;
 
 // @public (undocumented)
-export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y'): void;
+export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y' | 'r'): void;
 
 // @public (undocumented)
 type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;

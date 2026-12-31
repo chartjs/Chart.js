@@ -786,6 +786,23 @@ describe('Time scale tests', function() {
     });
   });
 
+  it.each([true, false])('should space shrinking millisecond gaps evenly (normalized=%s)', function(normalized) {
+    const times = [0, 4, 7, 9, 10];
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {datasets: [{data: times.map((x, y) => ({x, y}))}]},
+      options: {normalized, scales: {x: {type: 'timeseries'}}}
+    });
+    const scale = chart.scales.x;
+    const points = chart.getDatasetMeta(0).data;
+
+    times.forEach((time, index) => {
+      const pixel = scale.left + scale.width * index / (times.length - 1);
+      expect(points[index].x).toBeCloseToPixel(pixel);
+      expect(scale.getValueForPixel(pixel)).toBeCloseTo(time);
+    });
+  });
+
   describe.each([true, false])('when normalized is %s and scale type', function(normalized) {
     describe('is "timeseries"', function() {
       let chart;

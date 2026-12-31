@@ -79,6 +79,10 @@ Variables referencing any one from `chart.scales` would be lost after updating s
 function updateScales(chart) {
     let xScale = chart.scales.x;
     let yScale = chart.scales.y;
+    // the datasets have to use the new id
+    chart.data.datasets.forEach((dataset) => {
+        dataset.xAxisID = 'newId';
+    });
     chart.options.scales = {
         newId: {
             display: true
