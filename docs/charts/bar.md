@@ -244,7 +244,7 @@ options = {
 
 ### Offset Grid Lines
 
-If true, the bars for a particular data point fall between the grid lines. On a category axis, the grid lines are on the boundaries between the categories, also when labels are skipped. On other axes, such as a time axis, they are midway between the drawn ticks, so they can cross bars when labels are skipped. If false, the grid line will go right down the middle of the bars. This is true by default for the index axis of a bar chart, and false for other axes and chart types.
+If true, the bars for a particular data point fall between the grid lines. On a category axis, the grid lines are on the boundaries between the categories, also when `ticks.autoSkip` or `ticks.callback` leaves labels out. On other axes, such as a time axis, and when `afterBuildTicks` removes ticks, they are midway between the ticks, so they can cross bars. If false, the grid line will go right down the middle of the bars. This is true by default for the index axis of a bar chart, or of a bar dataset in a mixed chart, and false for other axes.
 
 ## Default Options
 
