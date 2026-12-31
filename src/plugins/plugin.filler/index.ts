@@ -5,6 +5,7 @@
  */
 
 import LineElement from '../../elements/element.line.js';
+import {isFinite} from '../../helpers/index.js';
 import {_drawfill} from './filler.drawing.js';
 import {_shouldApplyFill} from './filler.helper.js';
 import {_decodeFill, _resolveTarget} from './filler.options.js';
@@ -46,6 +47,7 @@ export default {
       }
 
       source.fill = _resolveTarget(sources, i, options.propagate);
+      source.target = isFinite(source.fill) ? sources[source.fill] : null;
     }
   },
 

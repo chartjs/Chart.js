@@ -244,21 +244,34 @@ describe('Plugin.filler', function() {
   });
 
   describe('datasets changed before an update', function() {
-    it.each(['line', 'radar'])('should draw the fill of a removed dataset of a %s chart', function(type) {
+    it.each([
+      ['line', 'origin', 'pop'],
+      ['line', 'origin', 'unshift'],
+      ['radar', 'origin', 'pop'],
+      ['radar', 'origin', 'unshift'],
+      ['line', '+1', 'pop'],
+      ['line', '-1', 'shift'],
+      ['line', '-1', 'unshift']
+    ])('should draw the same %s chart with fill %s after %s', function(type, fill, change) {
       const chart = window.acquireChart({
         type,
         data: {
-          labels: ['a', 'b', 'c'],
-          datasets: [{data: [1, 2, 3], fill: true}, {data: [4, 5, 6], fill: true}]
+          labels: ['a', 'b', 'c', 'd'],
+          datasets: [{data: [1, 2, 3, 2]}, {data: [4, 6, 5, 4]}, {data: [9, 7, 8, 9]}]
         },
-        options: {animation: false}
+        options: {
+          animation: false,
+          elements: {line: {fill, backgroundColor: 'red'}},
+          // the fill is clipped to the points inside the index scale
+          scales: type === 'line' ? {x: {offset: true, min: 'b', max: 'c'}} : {}
+        }
       });
+      const before = chart.canvas.toDataURL();
 
-      chart.data.datasets.pop();
-      expect(() => chart.draw()).not.toThrow();
-
-      chart.update();
-      expect(chart.getSortedVisibleDatasetMetas().length).toBe(1);
+      // only unshift uses the argument
+      chart.data.datasets[change]({data: [2, 2, 2, 2]});
+      chart.draw();
+      expect(chart.canvas.toDataURL()).toBe(before);
     });
   });
 
@@ -334,6 +347,19 @@ describe('Plugin.filler', function() {
         5,       // 6 - 1
         'end',   // 'end'
       ]);
+    });
+
+    it('should not fill to a hidden dataset if false', function() {
+      const draw = (fill) => window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2], hidden: true}, {data: [4, 3], fill, backgroundColor: 'red'}]
+        },
+        options: {animation: false, plugins: {filler: {propagate: false}}}
+      }).canvas.toDataURL();
+
+      expect(draw('-1')).toBe(draw(false));
     });
 
     it('should prevent recursive propagation', function() {
