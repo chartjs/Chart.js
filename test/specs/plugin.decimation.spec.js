@@ -89,6 +89,44 @@ describe('Plugin.decimation', function() {
       expect(chart.width).toBe(100.5);
       expect(chart.data.datasets[0].data.at(-1)).toBe(data[1000]);
     });
+
+    it.each([
+      ['a single point', [0, 5, 10], [1, 2, 3], [1, 2, 3]],
+      ['two points', [0, 10, 10], [1, 2, 3], [1, 2, 3]],
+      ['flat points', [0, 10, 10, 10], [0, 1, 1, 1], [0, 1, 1]],
+      ['its extrema first and last', [0, 10, 10, 10], [0, -5, 0, 9], [0, -5, 9]],
+      ['one value between missing ones', [0, 10, 10, 10], [0, null, 5, null], [0, null, 5, null]],
+      ['one value after a missing one', [0, 10, 10], [0, null, 5], [0, null, 5]]
+    ])('does not repeat a point when the final bucket has %s', function(_, x, y, expected) {
+      expect(values(x.map((value, i) => ({x: value, y: y[i]})))).toEqual(expected);
+    });
+
+    it('places the final bucket extrema at the same x as in the other buckets', function() {
+      const data = Array.from({length: 1001}, (_, x) => ({x, y: 0}));
+      data[998].y = -5;
+      data[999].y = 9;
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {enabled: true, algorithm: 'min-max', threshold: 2}
+          }
+        }
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 100.5px; height: 100px; position: relative'}
+      });
+
+      // The average of the x values after the starting point of the bucket
+      expect(chart.data.datasets[0].data.slice(-4)).toEqual([
+        data[996], {x: 998.5, y: -5}, {x: 998.5, y: 9}, data[1000]
+      ]);
+    });
   });
 
   describe('lttb', function() {

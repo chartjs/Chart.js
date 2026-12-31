@@ -113,6 +113,39 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   return decimated;
 }
 
+/**
+ * Adds the points of a min-max interval that follow its starting point.
+ */
+function addInterval(decimated, data, {startIndex, minIndex, maxIndex, lastIndex, avgX}) {
+  if (!isNullOrUndef(minIndex) && !isNullOrUndef(maxIndex)) {
+    // The interval is defined by 4 points: start, min, max, end.
+    // The starting point is already considered at this point, so we need to determine which
+    // of the other points to add. We need to sort these points to ensure the decimated data
+    // is still sorted and then ensure there are no duplicates.
+    const intermediateIndex1 = Math.min(minIndex, maxIndex);
+    const intermediateIndex2 = Math.max(minIndex, maxIndex);
+
+    if (intermediateIndex1 !== startIndex && intermediateIndex1 !== lastIndex) {
+      decimated.push({
+        ...data[intermediateIndex1],
+        x: avgX,
+      });
+    }
+    if (intermediateIndex2 !== intermediateIndex1 && intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
+      decimated.push({
+        ...data[intermediateIndex2],
+        x: avgX
+      });
+    }
+  }
+
+  // lastIndex === startIndex will occur when a range has only 1 point which could
+  // happen with very uneven data
+  if (lastIndex !== startIndex) {
+    decimated.push(data[lastIndex]);
+  }
+}
+
 function minMaxDecimation(data, start, count, availableWidth) {
   let avgX = 0;
   let countX = 0;
@@ -149,35 +182,8 @@ function minMaxDecimation(data, start, count, availableWidth) {
       avgX = (countX * avgX + point.x) / ++countX;
     } else {
       // Push up to 4 points, 3 for the last interval and the first point for this interval
-      const lastIndex = i - 1;
-
-      if (!isNullOrUndef(minIndex) && !isNullOrUndef(maxIndex)) {
-        // The interval is defined by 4 points: start, min, max, end.
-        // The starting point is already considered at this point, so we need to determine which
-        // of the other points to add. We need to sort these points to ensure the decimated data
-        // is still sorted and then ensure there are no duplicates.
-        const intermediateIndex1 = Math.min(minIndex, maxIndex);
-        const intermediateIndex2 = Math.max(minIndex, maxIndex);
-
-        if (intermediateIndex1 !== startIndex && intermediateIndex1 !== lastIndex) {
-          decimated.push({
-            ...data[intermediateIndex1],
-            x: avgX,
-          });
-        }
-        if (intermediateIndex2 !== intermediateIndex1 && intermediateIndex2 !== startIndex && intermediateIndex2 !== lastIndex) {
-          decimated.push({
-            ...data[intermediateIndex2],
-            x: avgX
-          });
-        }
-      }
-
-      // lastIndex === startIndex will occur when a range has only 1 point which could
-      // happen with very uneven data
-      if (i > 0 && lastIndex !== startIndex) {
-        // Last point in the previous interval
-        decimated.push(data[lastIndex]);
+      if (i > 0) {
+        addInterval(decimated, data, {startIndex, minIndex, maxIndex, lastIndex: i - 1, avgX});
       }
 
       // Start of the new interval
@@ -194,19 +200,7 @@ function minMaxDecimation(data, start, count, availableWidth) {
     }
   }
 
-  if (!isNullOrUndef(minIndex) && !isNullOrUndef(maxIndex)) {
-    const intermediateIndex1 = Math.min(minIndex, maxIndex);
-    const intermediateIndex2 = Math.max(minIndex, maxIndex);
-    if (intermediateIndex1 !== startIndex && intermediateIndex1 !== endIndex) {
-      decimated.push({...data[intermediateIndex1], x: avgX});
-    }
-    if (intermediateIndex2 !== startIndex && intermediateIndex2 !== endIndex) {
-      decimated.push({...data[intermediateIndex2], x: avgX});
-    }
-  }
-  if (endIndex !== startIndex) {
-    decimated.push(data[endIndex]);
-  }
+  addInterval(decimated, data, {startIndex, minIndex, maxIndex, lastIndex: endIndex, avgX});
 
   return decimated;
 }
