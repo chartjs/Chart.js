@@ -3186,6 +3186,7 @@ class Scale_3 extends Element_2<AnyObject, AnyObject> {
     afterUpdate(): void;
     // (undocumented)
     _alignToPixels: any;
+    _autoSkipAddedLast: any;
     axis: string | undefined;
     // (undocumented)
     beforeBuildTicks(): void;

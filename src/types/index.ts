@@ -3224,7 +3224,8 @@ export type CartesianTickOptions = TickOptions & {
   autoSkipPadding: number;
   /**
    * If true, skipping keeps the last tick. The kept tick before it is dropped when the two labels are
-   * closer than the room of one label, or when keeping both would exceed `maxTicksLimit`.
+   * closer than the room of one label, or when keeping both would exceed `maxTicksLimit` or the number
+   * of labels that fit. With room for one label only, the last tick is not kept.
    * @default false
    * @since 4.7.0
    */

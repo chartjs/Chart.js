@@ -27,7 +27,7 @@ module.exports = {
   options: {
     spriteText: true,
     canvas: {
-      width: 270,
+      width: 290,
       height: 100
     }
   }

@@ -8,7 +8,7 @@ import {_factorize} from '../helpers/helpers.math.js';
 
 /**
  * Returns a subset of ticks to be plotted to avoid overlapping labels.
- * @param {import('./core.scale.js').default & {_autoSkipKeptLast?: Tick[] | null}} scale
+ * @param {import('./core.scale.js').default} scale
  * @param {Tick[]} ticks
  * @return {Tick[]}
  * @private
@@ -18,11 +18,9 @@ export function autoSkip(scale, ticks) {
   const determinedMaxTicks = determineMaxTicks(scale, ticks);
   const ticksLimit = Math.min(tickOpts.maxTicksLimit || determinedMaxTicks, determinedMaxTicks);
   const kept = skipTicks(ticks, tickOpts, ticksLimit);
-  // The kept ticks when `ticks.autoSkipKeepEnds` added the last one, or null.
-  // The bar width and the time offsets read it only while it is still the
-  // scale's ticks: when autoSkip does not run, `scale.ticks` is another array.
-  const added = tickOpts.autoSkipKeepEnds && keepLast(scale, ticks, kept, ticksLimit);
-  scale._autoSkipKeptLast = added ? kept : null;
+  if (tickOpts.autoSkipKeepEnds) {
+    keepLast(scale, ticks, kept, ticksLimit);
+  }
   return kept;
 }
 
@@ -30,27 +28,40 @@ export function autoSkip(scale, ticks) {
  * Adds the last tick to the kept ones, and drops the kept tick before it when
  * the two are closer than one label, or when keeping both would exceed the
  * limit. The first kept tick is never dropped: with room for one tick only,
- * the last one is not added.
+ * the last one is not added. Nor is it on a scale without pixels for its
+ * values (radial), where the room cannot be measured.
  * @param {*} scale - the scale, for its pixels and its label size
  * @param {Tick[]} ticks
  * @param {Tick[]} kept - ticks of `ticks`, in order; the last tick is appended in place
  * @param {number} ticksLimit
- * @return {Tick | null} the tick appended, or null
  */
 function keepLast(scale, ticks, kept, ticksLimit) {
   const last = ticks[ticks.length - 1];
-  const count = kept.length;
-  if (!count || kept[count - 1] === last || ticksLimit < 2) {
-    return null;
+  const previous = kept[kept.length - 1];
+  if (previous === last || ticksLimit < 2) {
+    return;
   }
-  if (count > 1) {
-    const room = Math.abs(scale.getPixelForValue(last.value) - scale.getPixelForValue(kept[count - 1].value));
-    if (count + 1 > ticksLimit || room < scale._tickSize()) {
-      kept.pop();
-    }
+  const room = Math.abs(scale.getPixelForValue(last.value) - scale.getPixelForValue(previous.value));
+  if (isNaN(room)) {
+    return;
+  }
+  if (kept.length > 1 && (kept.length + 1 > ticksLimit || room < scale._tickSize())) {
+    kept.pop();
   }
   kept.push(last);
-  return last;
+  scale._autoSkipAddedLast = last.value;
+}
+
+/**
+ * The number of kept ticks without a last one that `ticks.autoSkipKeepEnds`
+ * added. The gap before that one can differ from the step, so it sizes neither
+ * the bars nor the offsets, unless it is the only gap.
+ * @param {{ticks: {value: *}[], _autoSkipAddedLast?: *}} scale
+ * @return {number}
+ */
+export function countTicksOnStep(scale) {
+  const count = scale.ticks.length;
+  return count > 2 && scale._autoSkipAddedLast === scale.ticks[count - 1].value ? count - 1 : count;
 }
 
 /**

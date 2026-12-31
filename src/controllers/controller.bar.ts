@@ -1,5 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {getPixelLimit} from '../core/core.scale.js';
+import {countTicksOnStep} from '../core/core.scale.autoskip.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -19,7 +20,6 @@ export type BarScale = Scale<CartesianScaleOptions> & {
   _startPixel: number;
   _endPixel: number;
   _length: number;
-  _autoSkipKeptLast?: Scale['ticks'] | null;
 };
 
 /**
@@ -172,14 +172,7 @@ function computeMinSampleSize(meta: BarMeta): number {
   }
 
   prev = undefined;
-  ilen = scale.ticks.length;
-  // The last tick that `ticks.autoSkipKeepEnds` added can be closer than the
-  // step: that gap at the end does not narrow the bars, while another gap is
-  // left. autoSkip records the array it returned; any other array does not count.
-  if (ilen > 2 && scale._autoSkipKeptLast === scale.ticks) {
-    ilen--;
-  }
-  for (i = 0; i < ilen; ++i) {
+  for (i = 0, ilen = countTicksOnStep(scale); i < ilen; ++i) {
     curr = scale.getPixelForTick(i);
     updateMinAndPrev();
   }

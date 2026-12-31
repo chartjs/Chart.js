@@ -2,6 +2,7 @@ import adapters from '../core/core.adapters.js';
 import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
+import {countTicksOnStep} from '../core/core.scale.autoskip.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
 
 /**
@@ -436,13 +437,10 @@ export default class TimeScale extends Scale {
     // Offsets for bar charts need to be handled with the auto skipped
     // ticks. Once ticks have been skipped, we re-compute the offsets.
     if (this.options.offsetAfterAutoskip) {
-      const ticks = this.ticks;
-      // `ticks.autoSkipKeepEnds` added the last tick (autoSkip records the
-      // array it returned on the scale): the gap before it can be short.
-      const record = /** @type {{_autoSkipKeptLast?: object[] | null}} */ (this)._autoSkipKeptLast;
-      const added = record === ticks ? +ticks[ticks.length - 1].value : undefined;
       // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
-      this.initOffsets(ticks.map(tick => +tick.value).sort(sorter), added);
+      // The gap before a last tick that `ticks.autoSkipKeepEnds` added is not one of them.
+      const timestamps = this.ticks.slice(0, countTicksOnStep(this)).map(tick => +tick.value).sort(sorter);
+      this.initOffsets(timestamps);
     }
   }
 
@@ -452,13 +450,9 @@ export default class TimeScale extends Scale {
 	 * They add extra margins on the both sides by scaling down the original scale.
 	 * Offsets are added when the `offset` option is true.
 	 * @param {number[]} timestamps
-	 * @param {number} [added] - the timestamp of the tick that `ticks.autoSkipKeepEnds` added, the first
-	 *   one on a reversed axis. The gap beside it can be shorter than the step, so the offset at that
-	 *   end is sized from the larger of that gap and the next.
 	 * @protected
 	 */
-  initOffsets(timestamps = [], added = undefined) {
-    const count = timestamps.length;
+  initOffsets(timestamps = []) {
     let start = 0;
     let end = 0;
     let first, last;
@@ -468,21 +462,13 @@ export default class TimeScale extends Scale {
       if (timestamps.length === 1) {
         start = 1 - first;
       } else {
-        const second = this.getDecimalForValue(timestamps[1]);
-        start = (second - first) / 2;
-        if (count > 2 && added === timestamps[0]) {
-          start = Math.max(start, (this.getDecimalForValue(timestamps[2]) - second) / 2);
-        }
+        start = (this.getDecimalForValue(timestamps[1]) - first) / 2;
       }
       last = this.getDecimalForValue(timestamps[timestamps.length - 1]);
       if (timestamps.length === 1) {
         end = last;
       } else {
-        const beforeLast = this.getDecimalForValue(timestamps[count - 2]);
-        end = (last - beforeLast) / 2;
-        if (count > 2 && added === timestamps[count - 1]) {
-          end = Math.max(end, (beforeLast - this.getDecimalForValue(timestamps[count - 3])) / 2);
-        }
+        end = (last - this.getDecimalForValue(timestamps[timestamps.length - 2])) / 2;
       }
     }
     const limit = timestamps.length < 3 ? 0.5 : 0.25;

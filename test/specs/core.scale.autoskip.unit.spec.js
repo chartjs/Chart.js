@@ -357,6 +357,16 @@ describe('Core.scale.autoskip', function() {
         .toEqual([0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 98]);
     });
 
+    it('should drop the tick before the last one when the labels that fit are kept already', function() {
+      // Room for 5 labels, and a long gap before the last tick.
+      const scale = scaleFitting(5);
+      scale.options.ticks = {major: {enabled: false}, autoSkipKeepEnds: true};
+      scale.getPixelForValue = (value) => value;
+      const ticks = [0, 1, 2, 3, 4, 5, 6, 7, 8, 100].map((value) => ({value}));
+
+      expect(autoSkip(scale, ticks).map((tick) => tick.value)).toEqual([0, 2, 4, 6, 100]);
+    });
+
     it('should never drop the first tick', function() {
       // Room for one tick: the first stays, and the last is not added.
       expect(keptValues(20, [], 100, {maxTicksLimit: 1, autoSkipKeepEnds: true})).toEqual([0]);

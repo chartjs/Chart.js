@@ -252,6 +252,90 @@ describe('Core.scale', function() {
       expect(chart.getDatasetMeta(0).data[0].width).toBeCloseTo(gap * 0.8 * 0.9, 6);
     });
 
+    [false, true].forEach(function(reverse) {
+      it('should size the offsets as with the option off, reverse: ' + reverse, function() {
+        // Every third day kept, and 19 in place of 18. Pixels as parts of the axis,
+        // since the last label can make room for itself.
+        const [off, on] = [false, true].map(function(autoSkipKeepEnds) {
+          const chart = barsOnDays([0, 19], [0, 3, 6, 9, 12, 15, 19], {
+            reverse,
+            offsetAfterAutoskip: true,
+            ticks: {source: 'auto', maxRotation: 0, maxTicksLimit: 7, autoSkipKeepEnds}
+          });
+          const scale = chart.scales.x;
+          const part = (pixels) => pixels / scale.width;
+          const bars = chart.getDatasetMeta(0).data;
+
+          return {
+            days: tickDays(scale),
+            pixels: bars.map((bar) => part(bar.x - scale.left)).concat(part(bars[0].width))
+          };
+        });
+
+        expect(off.days).toEqual(reverse ? [19, 16, 13, 10, 7, 4, 1] : [0, 3, 6, 9, 12, 15, 18]);
+        expect(on.days).toEqual(reverse ? [19, 16, 13, 10, 7, 4, 0] : [0, 3, 6, 9, 12, 15, 19]);
+        on.pixels.forEach((pixel, i) => expect(pixel).toBeCloseTo(off.pixels[i], 6));
+      });
+    });
+
+    describe('with a hook that replaces the kept ticks', function() {
+      // 0, 5, 10, 15 and 20 kept, and 24 added, 4 days after 20.
+      function barWidthInDays(replace) {
+        const chart = barsOnDays([0, 24], [0, 7, 14, 21], {
+          ticks: {source: 'auto', maxRotation: 0, maxTicksLimit: 6, autoSkipKeepEnds: true},
+          afterFit(scale) {
+            expect(tickDays(scale)).toEqual([0, 5, 10, 15, 20, 24]);
+            scale.ticks = replace(scale.ticks);
+          }
+        });
+        const scale = chart.scales.x;
+        const day = (scale.getPixelForValue(Date.UTC(2024, 0, 25)) - scale.getPixelForValue(Date.UTC(2024, 0, 1))) / 24;
+        return chart.getDatasetMeta(0).data[0].width / (day * 0.8 * 0.9);
+      }
+
+      it('should not size bars by the gap before the added last tick of a copy', function() {
+        expect(barWidthInDays((ticks) => ticks.map((tick) => ({...tick})))).toBeCloseTo(5, 6);
+      });
+
+      it('should size bars by the last gap without the added last tick', function() {
+        // 0, 5, 10, 15, and 18 as the last.
+        expect(barWidthInDays((ticks) => ticks.slice(0, 4).concat({value: Date.UTC(2024, 0, 19)}))).toBeCloseTo(3, 6);
+      });
+    });
+
+    it('should size the offsets by the last gap when nothing is skipped after the ticks were', function() {
+      // The hook hands back the same ticks: 0 and the added 11, then all of them.
+      const chart = barsOnDays([0, 11], [0, 11], {
+        offsetAfterAutoskip: true,
+        ticks: {source: 'auto', maxRotation: 0, maxTicksLimit: 2, autoSkipKeepEnds: true},
+        afterBuildTicks(scale) {
+          scale.ticks = [0, 10, 11].map((day) => ({value: Date.UTC(2024, 0, 1 + day)}));
+        }
+      });
+      const scale = chart.scales.x;
+
+      expect(tickDays(scale)).toEqual([0, 11]);
+
+      chart.options.scales.x.ticks.maxTicksLimit = 11;
+      chart.update();
+
+      expect(tickDays(scale)).toEqual([0, 10, 11]);
+      expect(scale.right - scale.getPixelForTick(2)).toBeCloseTo((scale.getPixelForTick(2) - scale.getPixelForTick(1)) / 2, 4);
+    });
+
+    it('should leave the ticks of a radial scale as they are', function() {
+      const [off, on] = [false, true].map((autoSkipKeepEnds) => window.acquireChart({
+        type: 'radar',
+        data: {labels: ['a', 'b', 'c'], datasets: [{data: [0, 50, 100]}]},
+        options: {scales: {r: {ticks: {stepSize: 3, autoSkipKeepEnds}}}}
+      }, {
+        canvas: {width: 300, height: 300}
+      }).scales.r.ticks.map((tick) => tick.value));
+
+      expect(off[off.length - 1]).toBeLessThan(102);
+      expect(on).toEqual(off);
+    });
+
     it('should forget the added last tick when autoSkip is turned off', function() {
       // 0, 5, …, 20 and the bound 23. With wide labels: 0, 10 and the added 23.
       var chart = window.acquireChart({
