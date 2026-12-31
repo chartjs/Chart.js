@@ -38,7 +38,7 @@ export function autoSkip(scale, ticks) {
 function keepLast(scale, ticks, kept, ticksLimit) {
   const last = ticks[ticks.length - 1];
   const previous = kept[kept.length - 1];
-  if (previous === last || ticksLimit < 2) {
+  if (!previous || previous === last || ticksLimit < 2) {
     return;
   }
   const room = Math.abs(scale.getPixelForValue(last.value) - scale.getPixelForValue(previous.value));

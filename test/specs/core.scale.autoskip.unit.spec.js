@@ -367,6 +367,14 @@ describe('Core.scale.autoskip', function() {
       expect(autoSkip(scale, ticks).map((tick) => tick.value)).toEqual([0, 2, 4, 6, 100]);
     });
 
+    it('should add no tick when none is kept', function() {
+      // Labels without a size or padding: the number that fits is NaN, and with majors no tick is kept.
+      const scale = Object.assign(scaleFitting(0), {_tickSize: () => 0, getPixelForValue: () => 0});
+      scale.options.ticks.autoSkipKeepEnds = true;
+
+      expect(autoSkip(scale, [{value: 0, major: true}, {value: 1}, {value: 2, major: true}])).toEqual([]);
+    });
+
     it('should never drop the first tick', function() {
       // Room for one tick: the first stays, and the last is not added.
       expect(keptValues(20, [], 100, {maxTicksLimit: 1, autoSkipKeepEnds: true})).toEqual([0]);

@@ -309,7 +309,7 @@ describe('Core.scale', function() {
         offsetAfterAutoskip: true,
         ticks: {source: 'auto', maxRotation: 0, maxTicksLimit: 2, autoSkipKeepEnds: true},
         afterBuildTicks(scale) {
-          scale.ticks = [0, 10, 11].map((day) => ({value: Date.UTC(2024, 0, 1 + day)}));
+          scale.ticks = [0, 5, 10, 11].map((day) => ({value: Date.UTC(2024, 0, 1 + day)}));
         }
       });
       const scale = chart.scales.x;
@@ -319,8 +319,8 @@ describe('Core.scale', function() {
       chart.options.scales.x.ticks.maxTicksLimit = 11;
       chart.update();
 
-      expect(tickDays(scale)).toEqual([0, 10, 11]);
-      expect(scale.right - scale.getPixelForTick(2)).toBeCloseTo((scale.getPixelForTick(2) - scale.getPixelForTick(1)) / 2, 4);
+      expect(tickDays(scale)).toEqual([0, 5, 10, 11]);
+      expect(scale.right - scale.getPixelForTick(3)).toBeCloseTo((scale.getPixelForTick(3) - scale.getPixelForTick(2)) / 2, 4);
     });
 
     it('should leave the ticks of a radial scale as they are', function() {

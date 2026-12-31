@@ -3213,7 +3213,7 @@ export type CartesianTickOptions = TickOptions & {
    */
   align: Align | 'inner';
   /**
-   *   If true, automatically calculates how many labels can be shown and hides labels accordingly. Labels will be rotated up to maxRotation before skipping any. Turn autoSkip off to show all labels no matter what.
+   *   If true, automatically calculates how many labels can be shown and hides labels accordingly. Labels will be rotated up to maxRotation before skipping any. Turn autoSkip off to show all labels no matter what. A time axis with `ticks.source: 'auto'`, its default, skips labels also when autoSkip is off.
    * @default true
    */
   autoSkip: boolean;
