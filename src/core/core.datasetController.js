@@ -371,7 +371,7 @@ export default class DatasetController {
   }
 
   getDataset() {
-    return this.chart.data.datasets[this.index];
+    return this._cachedMeta._dataset;
   }
 
   getMeta() {

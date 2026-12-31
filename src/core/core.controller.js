@@ -70,22 +70,62 @@ const getChart = (key) => {
 };
 
 /**
+ * @private
+ */
+function findMetaByElement(metasets, element) {
+  return element && metasets.find((m) => m && m.data.includes(element));
+}
+
+/**
+ * Finds the meta that owns an active element. The datasets can be removed or moved
+ * after an item became active, so its `datasetIndex` may name another dataset.
+ * A declared, still live dataset index resolves elements outside the metas.
+ * @private
+ */
+function getActiveMeta(chart, {datasetIndex, index, element}) {
+  const metasets = chart._metasets;
+  const meta = metasets[datasetIndex];
+  if (meta && meta.data[index] === element) {
+    return meta;
+  }
+  if (!element || chart._detachedElements.has(element)) {
+    return;
+  }
+  const owner = findMetaByElement(metasets, element);
+  if (owner) {
+    return owner;
+  }
+  if (chart.data.datasets[datasetIndex]) {
+    return chart.getDatasetMeta(datasetIndex);
+  }
+  let proto = Object.getPrototypeOf(element);
+  while (proto && proto !== Object.prototype) {
+    const protoOwner = findMetaByElement(metasets, proto);
+    if (protoOwner) {
+      return protoOwner;
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+}
+
+/**
  * An update can move a point while another takes its index. Once the event
  * has replayed, clear hover only on elements no longer under the pointer.
  * @private
  */
 function deactivateMoved(chart, active, lastActive) {
   const elements = new Set(active.map(({element}) => element));
-  for (const {datasetIndex, element} of lastActive) {
+  for (const item of lastActive) {
+    const {datasetIndex, element} = item;
     if (!element || !element.active || elements.has(element)) {
       continue;
     }
-    const {controller, data} = chart.getDatasetMeta(datasetIndex);
-    const index = data.indexOf(element);
+    const meta = getActiveMeta(chart, item);
+    const index = meta ? meta.data.indexOf(element) : -1;
     if (index === -1) {
       element.active = false;
     } else {
-      controller.removeHoverStyle(element, datasetIndex, index);
+      meta.controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
 }
@@ -209,6 +249,7 @@ class Chart {
     this.currentDevicePixelRatio = undefined;
     this.chartArea = undefined;
     this._active = [];
+    this._detachedElements = new WeakSet();
     // Whether `_active` was set by `setActiveElements`: such a set stays outside chartArea.
     this._activeSetByCode = false;
     this._lastEvent = undefined;
@@ -469,7 +510,17 @@ class Chart {
     }
     const referenced = new Set(datasets);
     metasets.forEach((meta, index) => {
-      if (!referenced.has(meta._dataset)) {
+      if (meta && !referenced.has(meta._dataset)) {
+        if (meta.controller) {
+          for (const item of this._active) {
+            if (meta.data.includes(item.element)) {
+              meta.controller._clearHoverStyle(item.element, item.index);
+            }
+          }
+        }
+        if (meta.dataset) {
+          meta.dataset.active = false;
+        }
         this._destroyDatasetMeta(index);
       }
     });
@@ -616,20 +667,19 @@ class Chart {
     const isShown = this._activeFilter();
     const active = [];
     const dropped = new Set();
-    let datasetIndex, controller;
     for (const item of lastActive) {
       if (isShown(item)) {
         active.push(item);
         continue;
       }
-      if (item.datasetIndex !== datasetIndex) {
-        datasetIndex = item.datasetIndex;
-        dropped.add(datasetIndex);
-        // A removed dataset has no meta left, and getDatasetMeta would make one.
-        controller = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex).controller;
-      }
-      if (controller) {
-        controller._clearHoverStyle(item.element, item.index);
+      const meta = getActiveMeta(this, item);
+      if (meta) {
+        dropped.add(meta);
+        if (meta.controller) {
+          meta.controller._clearHoverStyle(item.element, item.index);
+        } else {
+          item.element.active = false;
+        }
       } else {
         item.element.active = false;
       }
@@ -646,18 +696,19 @@ class Chart {
   /**
    * In hover mode 'dataset', ends the active state of the dataset elements whose
    * items were all dropped. A dataset with an item still active keeps its hover style.
-   * @param {Set<number>} dropped - indices of the datasets that lost active items
+   * @param {Set<object>} dropped - metas of the datasets that lost active items
    * @param {import('../types/index.js').ActiveElement[]} active - the items kept
    * @private
    */
   _deactivateDatasetElements(dropped, active) {
-    for (const {datasetIndex} of active) {
-      dropped.delete(datasetIndex);
+    for (const item of active) {
+      const meta = getActiveMeta(this, item);
+      if (meta) {
+        dropped.delete(meta);
+      }
     }
-    for (const datasetIndex of dropped) {
-      // A removed dataset has no meta left, and getDatasetMeta would make one.
-      const meta = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex);
-      if (meta && meta.dataset) {
+    for (const meta of dropped) {
+      if (meta.dataset) {
         meta.dataset.active = false;
       }
     }
@@ -1080,6 +1131,12 @@ class Chart {
       if (meta.controller) {
         meta.controller._destroy();
       }
+      for (const element of meta.data) {
+        this._detachedElements.add(element);
+      }
+      if (meta.dataset) {
+        this._detachedElements.add(meta.dataset);
+      }
       this._metasetByDataset.delete(meta._dataset);
     }
     delete this._metasets[datasetIndex];
@@ -1228,19 +1285,20 @@ class Chart {
 
   updateHoverStyle(items, mode, enabled) {
     const prefix = enabled ? 'set' : 'remove';
-    let meta, item, i, ilen;
+    let datasetHoverApplied = false;
 
-    if (mode === 'dataset') {
-      meta = this.getDatasetMeta(items[0].datasetIndex);
-      meta.controller['_' + prefix + 'DatasetHoverStyle']();
-    }
-
-    for (i = 0, ilen = items.length; i < ilen; ++i) {
-      item = items[i];
-      const controller = item && this.getDatasetMeta(item.datasetIndex).controller;
-      if (controller) {
-        controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    for (let i = 0, ilen = items.length; i < ilen; ++i) {
+      const item = items[i];
+      const meta = item && getActiveMeta(this, item);
+      const controller = meta && meta.controller;
+      if (!controller) {
+        continue;
       }
+      if (mode === 'dataset' && !datasetHoverApplied) {
+        datasetHoverApplied = true;
+        controller['_' + prefix + 'DatasetHoverStyle']();
+      }
+      controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
     }
   }
 
@@ -1328,18 +1386,22 @@ class Chart {
   /**
    * Returns a test of whether an active item may stay active: its dataset is visible, and
    * its data item still exists and is not hidden. The dataset is checked once for each run of its items.
-   * @returns {(item: {datasetIndex: number, index: number}) => boolean}
+   * @returns {(item: import('../types/index.js').ActiveElement) => boolean}
    * @private
    */
   _activeFilter() {
-    let datasetIndex, controller;
     return (item) => {
-      if (item.datasetIndex !== datasetIndex) {
-        datasetIndex = item.datasetIndex;
-        controller = this.isDatasetVisible(datasetIndex) && this.getDatasetMeta(datasetIndex).controller;
+      const meta = getActiveMeta(this, item);
+      const controller = meta && meta.controller;
+      if (!controller) {
+        return false;
+      }
+      const datasetIndex = this.data.datasets.indexOf(meta._dataset);
+      if (datasetIndex === -1 || !this.isDatasetVisible(datasetIndex)) {
+        return false;
       }
       // An index past the data has no element left: its data item was removed.
-      return !!controller && !!controller._cachedMeta.data[item.index] && controller._isDataVisible(item.index);
+      return !!controller._cachedMeta.data[item.index] && controller._isDataVisible(item.index);
     };
   }
 
