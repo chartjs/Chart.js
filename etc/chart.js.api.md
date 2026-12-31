@@ -573,6 +573,7 @@ type BarScale = Scale<CartesianScaleOptions> & {
     _startPixel: number;
     _endPixel: number;
     _length: number;
+    _autoSkipKeptLast?: Scale['ticks'] | null;
 };
 
 // @public
@@ -4557,7 +4558,7 @@ class TimeScale_2 extends Scale_2 {
     static id: string;
     // (undocumented)
     init(scaleOpts: any, opts?: {}): void;
-    protected initOffsets(timestamps?: number[], keptLast?: boolean): void;
+    protected initOffsets(timestamps?: number[], added?: number): void;
     _majorUnit: Unit | undefined;
     // (undocumented)
     protected normalize(values: number[]): number[];

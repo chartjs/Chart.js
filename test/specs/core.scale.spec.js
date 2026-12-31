@@ -418,7 +418,10 @@ describe('Core.scale', function() {
       expect(lastBar.x + lastBar.width / 2).toBeLessThanOrEqual(scale.right + 1e-6);
     });
 
-    it('should not clip the last bar when the offsets follow the kept ticks', function() {
+    it.each([
+      [false, [1, 4, 7, 10, 13, 16, 19, 20]],
+      [true, [20, 17, 14, 11, 8, 5, 2, 1]]
+    ])('should not clip the end bars when the offsets follow the kept ticks (reverse: %s)', function(reverse, expected) {
       // Bars at least 3 days apart, about 2.2 days wide; daily ticks every third
       // one kept, and the last a day after the one before it.
       var data = [0, 3, 6, 9, 12, 15, 19].map((day) => ({x: Date.UTC(2024, 0, 1 + day), y: day + 1}));
@@ -430,6 +433,7 @@ describe('Core.scale', function() {
           scales: {
             x: {
               type: 'time',
+              reverse,
               offsetAfterAutoskip: true,
               min: Date.UTC(2024, 0, 1),
               max: Date.UTC(2024, 0, 20),
@@ -445,10 +449,12 @@ describe('Core.scale', function() {
       var scale = chart.scales.x;
       var days = scale.ticks.map((tick) => new Date(tick.value).getUTCDate());
       var bars = chart.getDatasetMeta(0).data;
-      var lastBar = bars[bars.length - 1];
 
-      expect(days).toEqual([1, 4, 7, 10, 13, 16, 19, 20]);
-      expect(lastBar.x + lastBar.width / 2).toBeLessThanOrEqual(scale.right + 1e-6);
+      expect(days).toEqual(expected);
+      [bars[0], bars[bars.length - 1]].forEach(function(bar) {
+        expect(bar.x - bar.width / 2).toBeGreaterThanOrEqual(scale.left - 1e-6);
+        expect(bar.x + bar.width / 2).toBeLessThanOrEqual(scale.right + 1e-6);
+      });
     });
 
     // The kept last label is at least one label's room from the one before it.

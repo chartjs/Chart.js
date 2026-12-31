@@ -19,6 +19,7 @@ export type BarScale = Scale<CartesianScaleOptions> & {
   _startPixel: number;
   _endPixel: number;
   _length: number;
+  _autoSkipKeptLast?: Scale['ticks'] | null;
 };
 
 /**

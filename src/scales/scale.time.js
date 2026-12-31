@@ -440,9 +440,9 @@ export default class TimeScale extends Scale {
       // `ticks.autoSkipKeepEnds` added the last tick (autoSkip records the
       // array it returned on the scale): the gap before it can be short.
       const record = /** @type {{_autoSkipKeptLast?: object[] | null}} */ (this)._autoSkipKeptLast;
-      const keptLast = record === ticks;
+      const added = record === ticks ? +ticks[ticks.length - 1].value : undefined;
       // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
-      this.initOffsets(ticks.map(tick => +tick.value).sort(sorter), keptLast);
+      this.initOffsets(ticks.map(tick => +tick.value).sort(sorter), added);
     }
   }
 
@@ -452,11 +452,12 @@ export default class TimeScale extends Scale {
 	 * They add extra margins on the both sides by scaling down the original scale.
 	 * Offsets are added when the `offset` option is true.
 	 * @param {number[]} timestamps
-	 * @param {boolean} [keptLast] - the timestamps are ticks that `ticks.autoSkipKeepEnds` kept: the
-	 *   last gap can be shorter than the step, and the end offset is sized from the gap before it.
+	 * @param {number} [added] - the timestamp of the tick that `ticks.autoSkipKeepEnds` added, the first
+	 *   one on a reversed axis. The gap beside it can be shorter than the step, so the offset at that
+	 *   end is sized from the larger of that gap and the next.
 	 * @protected
 	 */
-  initOffsets(timestamps = [], keptLast = false) {
+  initOffsets(timestamps = [], added = undefined) {
     const count = timestamps.length;
     let start = 0;
     let end = 0;
@@ -467,7 +468,11 @@ export default class TimeScale extends Scale {
       if (timestamps.length === 1) {
         start = 1 - first;
       } else {
-        start = (this.getDecimalForValue(timestamps[1]) - first) / 2;
+        const second = this.getDecimalForValue(timestamps[1]);
+        start = (second - first) / 2;
+        if (count > 2 && added === timestamps[0]) {
+          start = Math.max(start, (this.getDecimalForValue(timestamps[2]) - second) / 2);
+        }
       }
       last = this.getDecimalForValue(timestamps[timestamps.length - 1]);
       if (timestamps.length === 1) {
@@ -475,7 +480,7 @@ export default class TimeScale extends Scale {
       } else {
         const beforeLast = this.getDecimalForValue(timestamps[count - 2]);
         end = (last - beforeLast) / 2;
-        if (keptLast && count > 2) {
+        if (count > 2 && added === timestamps[count - 1]) {
           end = Math.max(end, (beforeLast - this.getDecimalForValue(timestamps[count - 3])) / 2);
         }
       }
