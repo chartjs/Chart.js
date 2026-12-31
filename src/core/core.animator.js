@@ -41,7 +41,7 @@ export class Animator {
     }
     this._running = true;
 
-    this._request = requestAnimFrame.call(window, () => {
+    this._request = requestAnimFrame(() => {
       this._update();
       this._request = null;
 
@@ -96,8 +96,11 @@ export class Animator {
         this._notify(chart, anims, date, 'complete');
         anims.initial = false;
       }
+    });
 
-      remaining += items.length;
+    // Count after the callbacks of all charts: they can start animations in a chart that had none
+    this._charts.forEach(({running, items}) => {
+      remaining += running ? items.length : 0;
     });
 
     this._lastDate = date;

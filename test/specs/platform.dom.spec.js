@@ -15,6 +15,16 @@ describe('Platform.dom', function() {
       document.getElementById(canvasId).remove();
     });
 
+    it('should not write dimensions when the intrinsic size already fits', function() {
+      const canvas = document.getElementById(canvasId);
+      const platform = new DomPlatform();
+      const context = platform.acquireContext(canvas);
+
+      expect(canvas.hasAttribute('width')).toBe(false);
+      expect(canvas.hasAttribute('height')).toBe(false);
+      platform.releaseContext(context);
+    });
+
     it('should use the DomPlatform by default', function() {
       var chart = acquireChart({type: 'line'});
 
@@ -328,23 +338,21 @@ describe('Platform.dom', function() {
       wrapper.parentNode.removeChild(wrapper);
     });
 
-    ['', 'content-box', 'border-box'].forEach(function(boxSizing) {
-      it('should restore the initial box-sizing "' + boxSizing + '" and the size of the canvas', function() {
-        const canvas = document.createElement('canvas');
-        canvas.style.cssText = 'width: 300px; height: 150px; padding: 20px';
-        canvas.style.boxSizing = boxSizing;
-        document.body.appendChild(canvas);
-        const {width, height} = canvas.getBoundingClientRect();
+    it.each(['', 'content-box', 'border-box'])('should restore the initial box-sizing "%s" and the size of the canvas', function(boxSizing) {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'width: 300px; height: 150px; padding: 20px';
+      canvas.style.boxSizing = boxSizing;
+      document.body.appendChild(canvas);
+      const {width, height} = canvas.getBoundingClientRect();
 
-        const chart = new Chart(canvas, {type: 'line', options: {responsive: false}});
-        chart.destroy();
+      const chart = new Chart(canvas, {type: 'line', options: {responsive: false}});
+      chart.destroy();
 
-        const rect = canvas.getBoundingClientRect();
-        expect(canvas.style.boxSizing).toBe(boxSizing);
-        expect([rect.width, rect.height]).toEqual([width, height]);
+      const rect = canvas.getBoundingClientRect();
+      expect(canvas.style.boxSizing).toBe(boxSizing);
+      expect([rect.width, rect.height]).toEqual([width, height]);
 
-        canvas.remove();
-      });
+      canvas.remove();
     });
 
     it('should restore canvas initial values', async function() {
@@ -387,6 +395,62 @@ describe('Platform.dom', function() {
   });
 
   describe('event handling', function() {
+    it.each([
+      {types: ['mouseout', 'mousemove', 'mouseout'], active: 0},
+      {types: ['mousemove', 'mouseout', 'mousemove'], active: 1}
+    ])('should keep the last event of each type in order for $types within one frame', async function({types, active}) {
+      const seen = [];
+      const chart = acquireChart({
+        type: 'doughnut',
+        data: {datasets: [{data: [1, 1]}]},
+        plugins: [{
+          id: 'events',
+          afterEvent(_chart, {event}) {
+            seen.push(event.native);
+          }
+        }]
+      });
+      const {left, top} = chart.canvas.getBoundingClientRect();
+      const {x, y} = chart.getDatasetMeta(0).data[0].getCenterPoint();
+
+      const events = types.map((type) => {
+        const clientX = type === 'mousemove' ? left + x : left - 1;
+        return new MouseEvent(type, {clientX, clientY: top + y});
+      });
+
+      events.forEach(event => chart.canvas.dispatchEvent(event));
+      await new Promise(requestAnimationFrame);
+
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toBe(events[1]);
+      expect(seen[1]).toBe(events[2]);
+      expect(chart.getActiveElements()).toHaveLength(active);
+      expect(chart.tooltip.getActiveElements()).toHaveLength(active);
+    });
+
+    it('should keep the event order of each canvas apart', async function() {
+      const seen = [];
+      const [first, second] = ['first', 'second'].map((name) => acquireChart({
+        type: 'doughnut',
+        data: {datasets: [{data: [1, 1]}]},
+        plugins: [{
+          id: 'events',
+          afterEvent(_chart, {event}) {
+            seen.push(name + ' ' + event.native.type);
+          }
+        }]
+      }));
+      const send = (chart, type) => chart.canvas.dispatchEvent(new MouseEvent(type));
+
+      send(first, 'mouseout');
+      send(first, 'mousemove');
+      send(second, 'mouseout');
+      send(first, 'mouseout');
+      await new Promise(requestAnimationFrame);
+
+      expect(seen.filter(s => s.startsWith('first'))).toEqual(['first mousemove', 'first mouseout']);
+    });
+
     it('should notify plugins about events', async function() {
       var notifiedEvent;
       var plugin = {

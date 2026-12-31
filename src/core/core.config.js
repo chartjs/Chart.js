@@ -431,7 +431,7 @@ export default class Config {
       keys.forEach(key => addIfFound(scopes, descriptors, key));
     });
 
-    const array = Array.from(scopes);
+    const array = [...scopes];
     if (array.length === 0) {
       array.push(Object.create(null));
     }

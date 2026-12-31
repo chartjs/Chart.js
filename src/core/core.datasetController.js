@@ -1,7 +1,7 @@
 import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
+import {_hasOwn, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {createContext, sign} from '../helpers/index.js';
 
@@ -100,10 +100,32 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
+/**
+ * @param {DatasetController} controller - Controller owning the data elements
+ * @param {number} index - Element index, not necessarily an object key
+ * @return The original value before parsing.
+ */
+export function getRaw(controller, index) {
+  // 1. Array entries are already in element order, including arrays of points.
+  const data = controller.getDataset().data;
+  if (data === controller._data || !isObject(data)) {
+    return data[index];
+  }
+
+  // 2. Object keys need not match indices. Read the unparsed value stored
+  // by convertObjectDataToArray rather than enumerating the keys again.
+  const point = controller._data[index];
+  return point && point[valueAxisKey(controller._cachedMeta)];
+}
+
+/** The property holding the original value in a converted object entry. */
+function valueAxisKey(meta) {
+  return meta.vScale.axis === 'x' ? 'x' : 'y';
+}
+
 function convertObjectDataToArray(data, meta) {
-  const {iScale, vScale} = meta;
-  const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
-  const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
+  const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
+  const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
@@ -152,13 +174,14 @@ function getLastIndexInStack(stack, metas, positive) {
 }
 
 function updateStacks(controller, parsed) {
-  if (!parsed.length) {
+  const {chart, _cachedMeta: meta} = controller;
+  const {iScale, vScale, index: datasetIndex} = meta;
+  // Doughnut and pie datasets have no scales to stack on
+  if (!parsed.length || !vScale) {
     return;
   }
 
-  const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
-  const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
@@ -494,9 +517,12 @@ export default class DatasetController {
       meta._sorted = true;
       parsed = data;
     } else {
-      if (isArray(data[start])) {
+      const sample = isNullOrUndef(data[start])
+        ? data.find(value => !isNullOrUndef(value))
+        : data[start];
+      if (isArray(sample)) {
         parsed = this.parseArrayData(meta, data, start, count);
-      } else if (isObject(data[start])) {
+      } else if (isObject(sample)) {
         parsed = this.parseObjectData(meta, data, start, count);
       } else {
         parsed = this.parsePrimitiveData(meta, data, start, count);
@@ -572,7 +598,7 @@ export default class DatasetController {
 
     for (i = 0, ilen = count; i < ilen; ++i) {
       index = i + start;
-      item = data[index];
+      item = data[index] || [];
       parsed[i] = {
         x: xScale.parse(item[0], index),
         y: yScale.parse(item[1], index)
@@ -702,6 +728,29 @@ export default class DatasetController {
     return range;
   }
 
+  /**
+   * `LogarithmicScale` parses a zero to `undefined`, so `getMinMax` skips it.
+   * @private
+   */
+  _hasParsedZero(scale) {
+    if (this._parsing === false) {
+      return false;
+    }
+    const {_parsed} = this._cachedMeta;
+    const axis = scale.axis;
+    const otherScale = this._getOtherScale(scale);
+    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+
+    for (let i = 0, ilen = _parsed.length; i < ilen; ++i) {
+      const parsed = _parsed[i];
+      const otherValue = parsed[otherScale.axis];
+      if (parsed[axis] === undefined && _hasOwn(parsed, axis) && !(otherMin > otherValue || otherMax < otherValue)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   getAllParsedValues(scale) {
     const parsed = this._cachedMeta._parsed;
     const values = [];
@@ -825,7 +874,7 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||
