@@ -169,7 +169,7 @@ Plugins can interact with the chart throughout the render process. The rendering
 
 ![Chart.js render pipeline flowchart](./render_flowchart.png)
 
-The built-in tooltip plugin draws the tooltip in its own `afterDraw` hook. Its `beforeTooltipDraw` and `afterTooltipDraw` notifications therefore occur during the `afterDraw` dispatch. Whether another plugin's `afterDraw` hook runs before or after the tooltip is drawn depends on the order of the plugins.
+The built-in tooltip plugin draws the tooltip in its own `afterDraw` hook. Its `beforeTooltipDraw` and `afterTooltipDraw` notifications therefore occur during the `afterDraw` dispatch. Registered plugins are notified first, in the order they were registered, and then the chart's inline plugins. An inline plugin, or a plugin registered after the tooltip plugin, therefore has its `afterDraw` hook called after the tooltip is drawn.
 
 ### Event Handling
 
