@@ -3358,6 +3358,87 @@ describe('Chart', function() {
       expect(active[0].element).toBe(meta.data[0]);
     });
 
+    it('should not throw or activate a removed dataset when the pointer stays over it before update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{label: 'A', data: [1, 2]}, {label: 'B', data: [4, 5]}]},
+        options: {animation: false}
+      });
+      const removedPoint = chart.getDatasetMeta(1).data[0];
+      chart.data.datasets.pop();
+
+      await expect(triggerMouseEvent(chart, 'mousemove', removedPoint)).resolves.toBeInstanceOf(MouseEvent);
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart.tooltip.getActiveElements()).toEqual([]);
+      expect(removedPoint.active).toBe(false);
+    });
+
+    it('should not activate the dataset that takes the index of a removed dataset before update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{label: 'A', data: [1, 2]}, {label: 'B', data: [4, 5]}, {label: 'C', data: [7, 8]}]},
+        options: {animation: false}
+      });
+      const removedPoint = chart.getDatasetMeta(0).data[0];
+      chart.data.datasets.shift();
+
+      await expect(triggerMouseEvent(chart, 'mousemove', removedPoint)).resolves.toBeInstanceOf(MouseEvent);
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart.tooltip.getActiveElements()).toEqual([]);
+      expect(removedPoint.active).toBe(false);
+    });
+
+    it('should highlight the dataset under the pointer after earlier datasets are removed before update', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{label: 'A', data: [1, 2]}, {label: 'B', data: [4, 5]}, {label: 'C', data: [7, 8]}]},
+        options: {
+          animation: false,
+          interaction: {mode: 'dataset'},
+          elements: {line: {borderWidth: 1, hoverBorderWidth: 5}},
+          plugins: {tooltip: false}
+        }
+      });
+      const [, b, c] = [0, 1, 2].map((i) => chart.getDatasetMeta(i));
+      chart.data.datasets.shift();
+
+      await expect(triggerMouseEvent(chart, 'mousemove', b.data[0])).resolves.toBeInstanceOf(MouseEvent);
+      expect(chart.getActiveElements()).toEqual(b.data.map((element, index) => ({datasetIndex: 0, index, element})));
+      expect(b.dataset.active).toBe(true);
+      expect(c.dataset.active).toBe(false);
+      expect(b.dataset.options.borderWidth).toBe(5);
+      expect(c.dataset.options.borderWidth).toBe(1);
+    });
+
+    it('should drop the active element of a dataset removed by update without activating the next dataset', function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{label: 'A', data: [1, 2]}, {label: 'B', data: [4, 5]}, {label: 'C', data: [7, 8]}]},
+        options: {
+          animation: false,
+          interaction: {mode: 'dataset'},
+          elements: {
+            line: {borderWidth: 1, hoverBorderWidth: 5},
+            point: {radius: 3, hoverRadius: 8}
+          }
+        }
+      });
+      const [, b, c] = [0, 1, 2].map((i) => chart.getDatasetMeta(i));
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+      expect(chart.getActiveElements()[0].element).toBe(b.data[0]);
+      expect(b.data[0].options.radius).toBe(8);
+
+      chart.data.datasets.splice(1, 1);
+      chart.update();
+
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(b.data[0].active).toBe(false);
+      expect(b.data[0].options.radius).toBe(3);
+      expect(b.dataset.active).toBe(false);
+      expect(c.dataset.active).toBe(false);
+      expect(c.dataset.options.borderWidth).toBe(1);
+    });
+
     it('should ignore active elements with an out-of-range index', function() {
       const chart = acquireChart({
         type: 'pie',
@@ -3679,6 +3760,47 @@ describe('Chart', function() {
         expect(chart.getActiveElements()[0].element).toBe(custom);
       } finally {
         delete Chart.Interaction.modes.interpolated;
+      }
+    });
+
+    it('allows a custom interaction mode to return an element outside the metas', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [1, 2], pointHoverRadius: 9}, {data: [4, 5], pointHoverRadius: 12}]},
+        options: {animation: false, interaction: {mode: 'nearest', intersect: false}}
+      });
+      const point = chart.getDatasetMeta(0).data[1];
+      const custom = {x: point.x, y: point.y};
+      Chart.Interaction.modes.customElement = () => [{datasetIndex: 0, index: 1, element: custom}];
+      try {
+        chart.options.hover.mode = 'customElement';
+        chart.update();
+        await triggerMouseEvent(chart, 'mousemove', point);
+        expect(chart.getActiveElements()).toEqual([{datasetIndex: 0, index: 1, element: custom}]);
+        expect(custom.options.radius).toBe(9);
+      } finally {
+        delete Chart.Interaction.modes.customElement;
+      }
+    });
+
+    it('resolves a custom element by its declared dataset before its prototype', async function() {
+      const chart = acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{label: 'A', data: [1, 2], pointHoverRadius: 9}, {label: 'B', data: [4, 5], pointHoverRadius: 12}]},
+        options: {animation: false, interaction: {mode: 'nearest', intersect: false}}
+      });
+      const aPoint = chart.getDatasetMeta(0).data[1];
+      const bPoint = chart.getDatasetMeta(1).data[1];
+      const custom = Object.create(aPoint);
+      Chart.Interaction.modes.customPrototype = () => [{datasetIndex: 1, index: 1, element: custom}];
+      try {
+        chart.options.hover.mode = 'customPrototype';
+        chart.update();
+        await triggerMouseEvent(chart, 'mousemove', bPoint);
+        expect(chart.getActiveElements()).toEqual([{datasetIndex: 1, index: 1, element: custom}]);
+        expect(custom.options.radius).toBe(12);
+      } finally {
+        delete Chart.Interaction.modes.customPrototype;
       }
     });
 

@@ -107,12 +107,18 @@ function evaluateInteractionItems(
   const metasets = chart.getSortedVisibleDatasetMetas() as ChartMeta[];
   const value = position[axis];
   for (let i = 0, ilen = metasets.length; i < ilen; ++i) {
-    const {index, data} = metasets[i];
-    const {lo, hi} = binarySearch(metasets[i], axis, value, intersect);
+    const meta = metasets[i];
+    const dataset = (meta as ChartMeta & {_dataset?: unknown})._dataset;
+    const datasetIndex = (chart.data.datasets as unknown[]).indexOf(dataset);
+    if (datasetIndex === -1) {
+      continue;
+    }
+    const {data} = meta;
+    const {lo, hi} = binarySearch(meta, axis, value, intersect);
     for (let j = lo; j <= hi; ++j) {
       const element = data[j] as InteractionElement;
       if (!element.skip) {
-        handler(element, index, j);
+        handler(element, datasetIndex, j);
       }
     }
   }
@@ -363,12 +369,17 @@ export default {
       }
 
       (chart.getSortedVisibleDatasetMetas() as ChartMeta[]).forEach((meta) => {
+        const dataset = (meta as ChartMeta & {_dataset?: unknown})._dataset;
+        const datasetIndex = (chart.data.datasets as unknown[]).indexOf(dataset);
+        if (datasetIndex === -1) {
+          return;
+        }
         const index = items[0].index;
         const element = meta.data[index] as InteractionElement;
 
         // don't count items that are skipped (null data)
         if (element && !element.skip) {
-          elements.push({element, datasetIndex: meta.index, index});
+          elements.push({element, datasetIndex, index});
         }
       });
 
