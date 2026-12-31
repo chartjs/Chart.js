@@ -1,13 +1,51 @@
 # Contributing
 
+Everyone taking part in the project is expected to follow our [Code of Conduct](https://github.com/chartjs/Chart.js/blob/master/CODE_OF_CONDUCT.md).
+
 New contributions to the library are welcome, but we ask that you please follow these guidelines:
 
-- Before opening a PR for major additions or changes, please discuss the expected API and/or implementation by [filing an issue](https://github.com/chartjs/Chart.js/issues) or asking about it in the [Chart.js Discord](https://discord.gg/HxEguTK6av) #dev channel. This will save you development time by getting feedback upfront and make reviews faster by giving the maintainers more context and details.
+- Start from an accepted issue, and follow the rest of the [pull request rules](#pull-requests).
 - Consider whether your changes are useful for all users, or if creating a Chart.js [plugin](plugins.md) would be more appropriate.
 - Check that your code will pass tests and `eslint` code standards. `pnpm test` will run both the linter and tests for you.
 - Add unit tests and document new functionality (in the `test/` and `docs/` directories respectively).
 - Avoid breaking changes unless there is an upcoming major release, which is infrequent. We encourage people to write plugins for the most new advanced features, and care a lot about backward compatibility.
 - We strongly prefer new methods to be added as private whenever possible. A method can be made private either by making a top-level `function` outside of a class or by prefixing it with `_` and adding `@private` JSDoc if inside a class. Public APIs take considerable time to review and become locked once implemented as we have limited ability to change them without breaking backward compatibility. Private APIs allow the flexibility to address unforeseen cases.
+
+## Pull requests
+
+We get more pull requests than we have time to review. These rules let us spend that time on the changes that are ready for it. They apply to pull requests opened after 31 December 2026.
+
+### Start from an accepted issue
+
+A pull request that changes the code needs an issue that a maintainer has labelled `status: accepted`. The label means that we agree on the problem and would like a fix. Link the issue in the description, for example `Fixes #1234`.
+
+- If there is no issue, [open one](https://github.com/chartjs/Chart.js/issues/new/choose) and wait for the label before you write the code. For a new feature or a larger change, describe the API you have in mind. You can also discuss it in the #dev channel on [Discord](https://discord.gg/HxEguTK6av).
+- Search the [open pull requests](https://github.com/chartjs/Chart.js/pulls) for the issue number first. If someone is already working on it, help with that pull request by testing or reviewing it, instead of opening a second one.
+- Fixes to the documentation, and typos anywhere, do not need an issue. Neither do maintainers' own pull requests.
+
+We may close a pull request that has no accepted issue without reviewing it. We can reopen it once the issue is accepted.
+
+### Make it easy to review
+
+- Fix one problem in each pull request, and leave out unrelated refactoring and formatting.
+- For a bug fix, add a test that fails without the fix and passes with it. Run it both ways, and say in the description how it failed.
+- If the change affects what is drawn, add images from before and after it, or a live example.
+
+### Using AI tools
+
+You may use AI tools. You are responsible for the result, in the same way as for code you wrote by hand:
+
+- Say in the description which tool you used and for what. Spelling and autocompletion do not count.
+- Read and run the whole change before you open the pull request. You should be able to explain every line of it.
+- Answer review comments yourself. Do not paste in replies from a tool, or let an agent reply for you.
+
+We may close pull requests that nobody seems to have read or tested.
+
+### After the review
+
+If we ask for changes and hear nothing for 14 days, we may close the pull request. That is not a rejection: comment on it when you are ready to go on, and we can reopen it.
+
+Whenever a pull request of yours is closed and you want it reopened, do not force-push to its branch or delete it until we have reopened it. GitHub may refuse to reopen it after that.
 
 ## Joining the project
 
@@ -45,15 +83,19 @@ The files `etc/chart.js.api.md` and `etc/chart.js-helpers.api.md` record the pub
 
 The specs, `test/specs/*.spec.js`, run in [Vitest](https://vitest.dev/): the unit specs in Node, and the browser specs in Vitest browser mode, in Chromium and Firefox through Playwright (see [Unit specs and browser specs](#unit-specs-and-browser-specs)). They run against the source in `src/` with no build step and use Vitest's API (`vi.spyOn`, `expect.objectContaining`, ...). The suite no longer offers local Safari or Edge runs, and watch mode no longer stops at the first failing spec; pass `--bail=1` to stop a run after the first failure.
 
-A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures and creates a chart in a web worker (`test/umd/worker.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
+A small smoke suite in `test/umd` checks the built bundle instead of the source: that `dist/chart.umd.min.js` loads, has the whole `Chart` namespace, renders a few of the image fixtures, creates a chart in a web worker (`test/umd/worker.js`) and animates one in another (`test/umd/worker-animation.js`). Its config is `vitest.umd.config.js`. It, and the packages in `test/integration`, use the files in `dist`, so run `pnpm run build` before `pnpm test` or `pnpm run test-ci`, and again after changing the source; without a build the smoke suite stops and says so.
 
 The TypeScript packages in `test/integration` compile the published types as a consumer does, with `skipLibCheck` off. `typescript-node` and `typescript-node-next` pin TypeScript 4.7.4, the oldest version the published types support; `typescript-latest` follows the newest TypeScript release. A declaration that needs newer syntax than 4.7 fails the first two.
 
 `pnpm run dev`, `pnpm run dev:ff`, `pnpm run dev:unit`, `pnpm run test-unit` and `pnpm run test-ci-vitest` can be appended with a string that is used to match the spec filenames. For example: `pnpm run dev plugin` will start watch mode for the `*.spec.js` files whose path contains `plugin`, each in the project it belongs to. `pnpm test` takes no such string.
 
+Browser tests run headless by default. To open a browser window for debugging, run `pnpm run dev --browser.headless=false` for Chromium or `pnpm run dev:ff --browser.headless=false` for Firefox.
+
 All image-based tests run from the one file `test/specs/fixtures.spec.js`, so a file name does not select them. Filter by test name with `-t` instead. Each fixture test is named after its path under `test/fixtures` without the extension (`scale.time/ticks-round`), in a group named after its top-level directory. `-t` takes a regular expression and runs every test whose full name contains a match, so `-t scale.time` runs `scale.timeseries` too. Include the slash to select one directory: `pnpm run dev fixtures -t "scale\.time/"` runs the fixtures in `test/fixtures/scale.time` and its subdirectories, and `-t "controller\.bar/stacking/"` only those in `test/fixtures/controller.bar/stacking`. End with `$` to select one fixture: `-t "scale\.time/ticks-round$"`.
 
 Vitest runs the tests in a random order and prints the seed it used (`Running tests with seed "..."`). To repeat an order, pass the seed: `pnpm run test-ci-vitest --sequence.seed=<seed>`.
+
+A spec can compare a value with a stored [snapshot](https://vitest.dev/guide/snapshot.html) (`toMatchSnapshot`), kept in `test/specs/__snapshots__`. Chromium and Firefox compare with the same file, so a snapshot holds only values that are equal in both and on every machine: no pixel positions that depend on the width of text. A local run writes a snapshot that is missing; on CI (`CI` set) a missing one fails. When a change is meant to change a snapshot, rewrite it with `pnpm exec vitest run -u --browser.headless test/specs/x.spec.js` and read its diff before committing it.
 
 ### Unit specs and browser specs
 
@@ -122,9 +164,9 @@ Every config file under `test/fixtures` is a test: `test/specs/fixtures.spec.js`
 
 Only `pnpm run fixtures:update` writes images; every other run compares, and a fixture without a PNG fails with a message naming it. Run the update for a fixture whose image you mean to change, and look at each PNG it rewrites before committing it.
 
-Tests should pass in both browsers. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**.
+Tests should pass in both browsers, and on macOS as well as on Linux: CI checks the images on Linux, but contributors also run them on macOS. In general, we've hidden all text in image tests since it's quite difficult to get them to pass between different browsers. As a result, it is recommended to hide all scales in image-based tests. When the text is what the test is about, set `spriteText: true` in the fixture's `options`: the text is then drawn from a fixed bitmap rather than the system font, which differs from one operating system to another. It is also recommended to disable animations. If tests still do not pass, adjust `tolerance` (the accepted ratio of differing pixels) and/or `threshold` (how different a pixel must be to count) at the beginning of the config file, keeping them **as low as possible**. Rotated text is antialiased slightly differently on each operating system, even when it is drawn from sprites, so a fixture with rotated labels may need a `threshold` closer to the default 0.1 to pass on both.
 
-When a test fails, the actual, expected and difference images are logged to the browser console, where the Vitest UI (`pnpm run dev`) shows them. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
+When a test fails, the actual, expected and difference images are logged to the browser console. Run `pnpm run dev --browser.headless=false` to see them in the Vitest UI. If you'd like to see the images of a test that passes, set `"debug": true` in the config file: the test then always fails and logs them. Remove it before committing.
 
 ## Bugs and Issues
 

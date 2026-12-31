@@ -119,6 +119,35 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r.max).toBe(150);
   });
 
+  // The radial scale has no pixel for a value, so the labels that fit are
+  // counted from its values. Every ring is drawn on a kept tick.
+  it('should keep the same ticks and rings when it skips ticks', function() {
+    var chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        datasets: [{
+          data: [10, 20, 100, 40, 50, 0]
+        }],
+        labels: ['label1', 'label2', 'label3', 'label4', 'label5', 'label6']
+      },
+      options: {
+        plugins: {legend: false},
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: {stepSize: 1}
+          }
+        }
+      }
+    }, {
+      canvas: {width: 300, height: 300}
+    });
+
+    var scale = chart.scales.r;
+    expect(scale.ticks.map((tick) => tick.value)).toEqual([0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98]);
+  });
+
   it('Should correctly determine the max & min data values when there is NaN data', function() {
     var chart = window.acquireChart({
       type: 'radar',
@@ -408,6 +437,47 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r.drawingArea).toBe(215);
     expect(chart.scales.r.xCenter).toBe(256);
     expect(chart.scales.r.yCenter).toBe(280);
+  });
+
+  it('should keep the chart inside the canvas when a point label is wider than it', function() {
+    const longLabel = 'x'.repeat(200);
+
+    for (let i = 0; i < 4; i++) {
+      const labels = ['a', 'b', 'c', 'd'];
+      labels[i] = longLabel;
+
+      const chart = window.acquireChart({
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [{data: [1, 2, 3, 4]}]
+        }
+      });
+      const {xCenter, yCenter, drawingArea} = chart.scales.r;
+
+      expect(drawingArea).toBeGreaterThan(0);
+      expect(xCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(xCenter + drawingArea).toBeLessThanOrEqual(chart.width);
+      expect(yCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(yCenter + drawingArea).toBeLessThanOrEqual(chart.height);
+
+      // The labels above and below the chart overflow both sides equally
+      if (i % 2 === 0) {
+        expect(xCenter).toBe(chart.width / 2);
+      }
+    }
+  });
+
+  it('should not cut a side label that fits', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'How satisfied are you with our customer service?', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      }
+    });
+
+    expect(chart.scales.r._pointLabelItems[1].right).toBeLessThanOrEqual(chart.width);
   });
 
   it('should correctly get the label for a given data index', function() {

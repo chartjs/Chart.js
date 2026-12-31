@@ -24,9 +24,13 @@ Decimation algorithm to use for data. Options are:
 
 [LTTB](https://github.com/sveinn-steinarsson/flot-downsample) decimation reduces the number of data points significantly. This is most useful for showing trends in data using only a few data points.
 
+Missing values (`null` or `NaN`) are skipped when the points are selected. A single gap is kept when it is wider than two times the average distance between the selected points. It can take the place of a selected point, so a peak near it can disappear. When the data is unevenly spaced, some of several such gaps can also disappear. A shorter gap can disappear.
+
 ### Min/Max Decimation
 
 [Min/max](https://digital.ni.com/public.nsf/allkb/F694FFEEA0ACF282862576020075F784) decimation will preserve peaks in your data but could require up to 4 points for each pixel. This type of decimation would work well for a very noisy signal where you need to see data peaks.
+
+Missing values (`null` or `NaN`) are skipped when the peaks are selected. A gap is kept when it is at least one pixel wide. A shorter gap can disappear.
 
 ## Requirements
 

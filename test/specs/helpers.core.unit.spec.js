@@ -500,6 +500,13 @@ describe('Chart.helpers.core', function() {
       expect(helpers._splitKey('a.b\\.c')).toEqual(['a', 'b.c']);
       expect(helpers._splitKey('a.\\.c')).toEqual(['a', '.c']);
     });
+
+    it('should preserve a trailing backslash', function() {
+      expect(helpers._splitKey('test\\')).toEqual(['test\\']);
+      expect(helpers._splitKey('a.b\\')).toEqual(['a', 'b\\']);
+      expect(helpers._splitKey('a\\.b\\')).toEqual(['a.b\\']);
+      expect(helpers.resolveObjectKey({'test\\': 10}, 'test\\')).toEqual(10);
+    });
   });
 
   describe('setsEqual', function() {
@@ -510,6 +517,27 @@ describe('Chart.helpers.core', function() {
 
       expect(helpers.setsEqual(a, b)).toBe(false);
       expect(helpers.setsEqual(a, c)).toBe(true);
+    });
+
+    it('should compare empty sets as equal', function() {
+      expect(helpers.setsEqual(new Set(), new Set())).toBe(true);
+    });
+
+    it('should detect a match followed by a difference', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([1, 3]))).toBe(false);
+    });
+
+    it('should ignore insertion order', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([2, 1]))).toBe(true);
+    });
+
+    it('should not equate a set with its subset', function() {
+      expect(helpers.setsEqual(new Set([1]), new Set([1, 2]))).toBe(false);
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([1]))).toBe(false);
+    });
+
+    it('should detect a difference followed by a match', function() {
+      expect(helpers.setsEqual(new Set([1, 2]), new Set([3, 2]))).toBe(false);
     });
   });
 
@@ -532,6 +560,27 @@ describe('Chart.helpers.core', function() {
     it('should not count other events', function() {
       expect(helpers._isClickEvent({type: 'mousedown'})).toBe(false);
       expect(helpers._isClickEvent({type: 'mousemove'}, ['mousemove'])).toBe(false);
+    });
+  });
+
+  describe('_hasOwn', function() {
+    it('should be true for an own property, also one whose value is undefined', function() {
+      expect(helpers._hasOwn({a: 1}, 'a')).toBe(true);
+      expect(helpers._hasOwn({a: undefined}, 'a')).toBe(true);
+    });
+
+    it('should be false for an inherited or a missing property', function() {
+      expect(helpers._hasOwn({}, 'toString')).toBe(false);
+      expect(helpers._hasOwn(Object.create({a: 1}), 'a')).toBe(false);
+      expect(helpers._hasOwn({}, 'a')).toBe(false);
+    });
+
+    it('should work on an object without a prototype', function() {
+      const object = Object.create(null);
+      object.a = 1;
+
+      expect(helpers._hasOwn(object, 'a')).toBe(true);
+      expect(helpers._hasOwn(object, 'b')).toBe(false);
     });
   });
 

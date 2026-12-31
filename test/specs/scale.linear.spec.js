@@ -652,53 +652,95 @@ describe('Linear Scale', function() {
     expect(labels[labels.length - 1]).toBe('1,010');
   });
 
-  [5, '20%'].forEach(function(grace) {
-    [{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}].forEach(function(bounds) {
-      it('should apply grace ' + grace + ' only to data bounds with ' + JSON.stringify(bounds), function() {
-        var chart = window.acquireChart({
-          type: 'line',
-          data: {
-            datasets: [{data: Array.from({length: 11}, (_, i) => ({x: i, y: 10 + i * 8}))}]
-          },
-          options: {
-            parsing: false,
-            scales: {
-              x: {type: 'linear'},
-              y: {...bounds, grace}
+  it('keeps grace ticks inside data bounds while respecting explicit limits', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [2, 6, 10]}]},
+      options: {scales: {y: {bounds: 'data', grace: '10%', ticks: {autoSkip: false}}}}
+    });
+    const scale = chart.scales.y;
+    expect(scale.min).toBeCloseTo(1.6);
+    expect(scale.max).toBeCloseTo(10.4);
+    expect(scale.ticks.every(t => t.value >= scale.min && t.value <= scale.max)).toBe(true);
+
+    chart.options.scales.y.min = 2;
+    chart.update();
+    expect(scale.min).toBe(2);
+    expect(scale.max).toBeCloseTo(10.4);
+    expect(scale.ticks.every(t => t.value >= scale.min && t.value <= scale.max)).toBe(true);
+  });
+
+  it.each([
+    {grace: 0, min: 0, max: 20},
+    {grace: 0, min: 4, max: 8},
+    {grace: '10%', min: 0, max: 20}
+  ])('should keep bounds set in beforeBuildTicks with data bounds and %j', function({grace, min, max}) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [2, 6, 10]}]},
+      options: {
+        scales: {
+          y: {
+            bounds: 'data',
+            grace,
+            beforeBuildTicks(axis) {
+              axis.min = min;
+              axis.max = max;
             }
           }
-        });
-        var scale = chart.scales.y;
-        var ticks = scale.ticks.map(tick => tick.value);
-
-        if (bounds.min !== undefined) {
-          expect(scale.min).toBe(bounds.min);
-          expect(ticks.every(value => value >= bounds.min)).toBe(true);
-        } else {
-          expect(scale.min).toBeLessThan(10);
         }
-        if (bounds.max !== undefined) {
-          expect(scale.max).toBe(bounds.max);
-          expect(ticks.every(value => value <= bounds.max)).toBe(true);
-        } else {
-          expect(scale.max).toBeGreaterThan(90);
-        }
-        expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
+      }
+    });
 
-        if (bounds.min !== undefined && bounds.max !== undefined) {
-          chart.options.scales.y.min = 29.4;
-          chart.options.scales.y.max = 70.6;
-          chart.update();
-          expect(scale.min).toBe(29.4);
-          expect(scale.max).toBe(70.6);
+    expect(chart.scales.y.min).toBe(min);
+    expect(chart.scales.y.max).toBe(max);
+  });
 
-          delete chart.options.scales.y.min;
-          delete chart.options.scales.y.max;
-          chart.update();
-          expect(scale.min).toBeLessThan(10);
-          expect(scale.max).toBeGreaterThan(90);
+  describe.each([5, '20%'])('with grace %s', function(grace) {
+    it.each([{min: 24.4, max: 75.6}, {min: 24.4}, {max: 75.6}])('should apply grace only to data bounds with %j', function(bounds) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: Array.from({length: 11}, (_, i) => ({x: i, y: 10 + i * 8}))}]
+        },
+        options: {
+          parsing: false,
+          scales: {
+            x: {type: 'linear'},
+            y: {...bounds, grace}
+          }
         }
       });
+      var scale = chart.scales.y;
+      var ticks = scale.ticks.map(tick => tick.value);
+
+      if (bounds.min !== undefined) {
+        expect(scale.min).toBe(bounds.min);
+        expect(ticks.every(value => value >= bounds.min)).toBe(true);
+      } else {
+        expect(scale.min).toBeLessThan(10);
+      }
+      if (bounds.max !== undefined) {
+        expect(scale.max).toBe(bounds.max);
+        expect(ticks.every(value => value <= bounds.max)).toBe(true);
+      } else {
+        expect(scale.max).toBeGreaterThan(90);
+      }
+      expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
+
+      if (bounds.min !== undefined && bounds.max !== undefined) {
+        chart.options.scales.y.min = 29.4;
+        chart.options.scales.y.max = 70.6;
+        chart.update();
+        expect(scale.min).toBe(29.4);
+        expect(scale.max).toBe(70.6);
+
+        delete chart.options.scales.y.min;
+        delete chart.options.scales.y.max;
+        chart.update();
+        expect(scale.min).toBeLessThan(10);
+        expect(scale.max).toBeGreaterThan(90);
+      }
     });
   });
 
@@ -761,6 +803,46 @@ describe('Linear Scale', function() {
     expect(ticks).toEqual(ticks.slice().sort((a, b) => a - b));
   });
 
+  it.each([[[10, 20, 80], 90], [[10, 20, 90], 100]])('should end the axis at its last tick with grace and stepSize for data %j', function(data, last) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data}]
+      },
+      options: {
+        scales: {
+          y: {grace: '10%', ticks: {stepSize: 10}}
+        }
+      }
+    });
+    var scale = chart.scales.y;
+    var expected = Array.from({length: last / 10 + 1}, (_, i) => i * 10);
+
+    expect(scale.ticks.map(tick => tick.value)).toEqual(expected);
+    expect(scale.min).toBe(0);
+    expect(scale.max).toBe(last);
+  });
+
+  it('should count the stepSize limit on min and max when buildTicks runs without a range', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [10, 20, 80]}]
+      },
+      options: {
+        scales: {
+          y: {ticks: {stepSize: 10}}
+        }
+      }
+    });
+    var scale = chart.scales.y;
+    scale._range = undefined;
+
+    expect(scale.buildTicks().map(tick => tick.value)).toEqual([10, 20, 30, 40, 50, 60, 70, 80]);
+  });
+
   it('Should use min, max and stepSize to create fixed spaced ticks', function() {
     var chart = window.acquireChart({
       type: 'bar',
@@ -789,6 +871,113 @@ describe('Linear Scale', function() {
     expect(chart.scales.y.min).toBe(1);
     expect(chart.scales.y.max).toBe(11);
     expect(getLabels(chart.scales.y)).toEqual(['1', '3', '5', '7', '9', '11']);
+  });
+
+  it('Should use stepSize increments and keep max as the final shorter interval', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            min: 0,
+            max: 3333,
+            ticks: {
+              stepSize: 500
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([
+      0, 500, 1000, 1500, 2000, 2500, 3000, 3333
+    ]);
+  });
+
+  it('Should use stepSize for floating point ranges that are effectively divisible', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            min: 0,
+            max: 0.3,
+            ticks: {
+              stepSize: 0.1
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => +tick.value.toFixed(1))).toEqual([0, 0.1, 0.2, 0.3]);
+  });
+
+  it('Should use stepSize when the range is divisible within the precision of min and max', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            min: 8089.45,
+            max: 8089.66,
+            ticks: {
+              stepSize: 0.03
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => +tick.value.toFixed(2))).toEqual([
+      8089.45, 8089.48, 8089.51, 8089.54, 8089.57, 8089.6, 8089.63, 8089.66
+    ]);
+  });
+
+  it('Should use stepSize when a negative range is divisible within the precision of min and max', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            min: -8089.66,
+            max: -8089.45,
+            ticks: {
+              stepSize: 0.03
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => +tick.value.toFixed(2))).toEqual([
+      -8089.66, -8089.63, -8089.6, -8089.57, -8089.54, -8089.51, -8089.48, -8089.45
+    ]);
+  });
+
+  it('Should not treat a step count a fraction of a step from whole as whole', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            min: 0,
+            max: 3.0005,
+            ticks: {
+              stepSize: 1
+            }
+          }
+        }
+      }
+    });
+
+    // 3 is replaced by max, because the two labels would overlap.
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([0, 1, 2, 3.0005]);
   });
 
   it('Should not generate any ticks > max if max is specified', function() {
@@ -1121,6 +1310,257 @@ describe('Linear Scale', function() {
 
     expect(chart.scales.y.min).toEqual(1);
     expect(chart.scales.y.max).toEqual(99);
+  });
+
+  it('Should not round the top tick above the data max when bounds is data', function() {
+    for (const {data, expected} of [
+      {data: [-50, -10, 2.5], expected: [-50, -40, -30, -20, -10, 0, 2]},
+      {data: [-0.1, 0.1, 0.25], expected: [-0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2, 0.25]}
+    ]) {
+      var chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}]
+        },
+        options: {
+          scales: {
+            y: {
+              type: 'linear',
+              bounds: 'data',
+              ticks: {
+                autoSkip: false
+              }
+            }
+          }
+        }
+      });
+
+      expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
+    }
+  });
+
+  it('Should not put a tick above a fractional data max on a small chart', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [-0.1, 0.1, 0.25]}]},
+      options: {scales: {y: {bounds: 'data'}}}
+    }, {canvas: {width: 300, height: 150}});
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([-0.1, 0, 0.1, 0.2]);
+  });
+
+  it('Should keep the top tick when the data max is a float error below it', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a'], datasets: [{data: [0.7]}, {data: [0.1]}]},
+      options: {scales: {x: {stacked: true}, y: {stacked: true, bounds: 'data'}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value).pop()).toEqual(0.8);
+  });
+
+  it('Should keep the ticks ascending with ticks.precision and bounds data', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [0.6, 3, 5.8]}]},
+      options: {scales: {y: {bounds: 'data', beginAtZero: false, ticks: {precision: 0}}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('Should not put a tick above a data max just under a round value', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [-0.1, 0.1, 0.29999]}]},
+      options: {scales: {y: {bounds: 'data'}}}
+    }, {canvas: {width: 300, height: 150}});
+
+    expect(chart.scales.y.ticks.map(tick => tick.value).pop()).toBeLessThanOrEqual(0.29999);
+  });
+
+  it('Should keep the top tick when the precision leaves no lower one', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [1.2, 1.8]}]},
+      options: {scales: {y: {bounds: 'data', ticks: {precision: 0}}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([1, 2]);
+  });
+
+  it('Should stop at the user max with bounds data', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [2, 4]}]},
+      options: {scales: {y: {bounds: 'data', min: 1.5, max: 4.6, ticks: {precision: 0}}}}
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([1.5, 2, 3, 4, 4.6]);
+  });
+
+  it('Should not produce a duplicate final tick when bounding to a fractional data max', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{
+          data: [0, 5.4]
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            bounds: 'data',
+            ticks: {
+              autoSkip: false
+            }
+          }
+        }
+      }
+    });
+
+    expect(getLabels(chart.scales.y)).toEqual(['0', '1', '2', '3', '4', '5']);
+  });
+
+  it('Should keep every spacing tick below a data max that is not a multiple of the spacing', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{
+          data: [0, 3200]
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            bounds: 'data',
+            ticks: {
+              autoSkip: false
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([
+      0, 500, 1000, 1500, 2000, 2500, 3000, 3200
+    ]);
+  });
+
+  it('Should not repeat the last tick when the tick count is whole within the precision of the bounds', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{
+          data: [1.6285, 1.6287]
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            type: 'linear',
+            ticks: {
+              stepSize: 0.003,
+              includeBounds: false
+            }
+          }
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => +tick.value.toFixed(4))).toEqual([1.6284, 1.6287]);
+  });
+
+  function expectFiniteIncreasing(values) {
+    expect(values.length).toBeGreaterThan(1);
+    expect(values.every(value => isFinite(value))).toBe(true);
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]).toBeGreaterThan(values[i - 1]);
+    }
+  }
+
+  it.each([[0, Number.MAX_VALUE], [-Number.MAX_VALUE, 0]])('Should generate finite ticks for data [%s,%s] at the end of the number range', function(min, max) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [min, max]}]
+      }
+    });
+    var scale = chart.scales.y;
+    var values = scale.ticks.map(tick => tick.value);
+
+    expectFiniteIncreasing(values);
+    expect(values[0]).toBe(min);
+    expect(values[values.length - 1]).toBe(max);
+    expect(scale.min).toBe(min);
+    expect(scale.max).toBe(max);
+  });
+
+  const MAX = Number.MAX_VALUE;
+  it.each([
+    // the range is wider than the largest number
+    {data: [-MAX, MAX], y: {}, expected: [-MAX, MAX]},
+    {data: [1, 2], y: {min: -1e308, max: 1e308, ticks: {count: 5}}, expected: [-1e308, 1e308]},
+    // the range between the nice bounds is wider than the largest number
+    {data: [-1, MAX], y: {}, expected: [-2e307, MAX]},
+    {data: [-MAX, 1], y: {}, expected: [-MAX, 2e307]},
+    {data: [-1, MAX], y: {ticks: {stepSize: 0.5}}, expected: [-2.4999999999999997e305, MAX]},
+    // (with count the spacing is not finite; precision 0 leaves no other guard)
+    {data: [-1, MAX], y: {ticks: {count: 5, precision: 0}}, expected: [-2e307, MAX]},
+    // the range is subnormal, so the spacing is 0
+    {data: [0, 5e-324], y: {min: 0}, expected: [0, 5e-324]},
+    // the decimals of the spacing cannot be counted
+    {data: [0, 1e-310], y: {bounds: 'ticks', min: 0}, expected: [0, 1e-310]},
+    {data: [0, 1e-310], y: {bounds: 'data', min: 0}, expected: [0, 1e-310]},
+    // the decimals of the minimum cannot be counted
+    {data: [1e-310, 1], y: {bounds: 'data'}, expected: [1e-310, 1]},
+    // the nice bounds times the rounding factor are beyond the largest number:
+    // from precision,
+    {data: [0, 1e307], y: {ticks: {precision: 2}}, expected: [0, 1e307]},
+    {data: [-1e307, 0], y: {ticks: {precision: 2}}, expected: [-1e307, 0]},
+    // (1.7e306 * 100 is finite, but its nice bound 1.8e306 * 100 is not)
+    {data: [0, 1.7e306], y: {ticks: {precision: 2}}, expected: [0, 1.7999999999999998e306]},
+    {data: [-1.7e306, 0], y: {ticks: {precision: 2}}, expected: [-1.7999999999999998e306, 0]},
+    // or from the decimals of the minimum (0.5 needs a factor of 10)
+    {data: [0.5, 1e308], y: {bounds: 'data'}, expected: [0.5, 1e308]},
+    {data: [0.001, 1e307], y: {bounds: 'data', ticks: {count: 5}}, expected: [0.001, 1e307]}
+  ])('Should generate the two bounds as ticks for data $data with $y', function({data, y, expected}) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data}]
+      },
+      options: {
+        scales: {y}
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual(expected);
+  });
+
+  it('Should round to the precision when the decimals of the minimum cannot be counted', function() {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1e-310, 1]}]
+      },
+      options: {
+        scales: {
+          y: {bounds: 'data', ticks: {precision: 2}}
+        }
+      }
+    });
+
+    expect(chart.scales.y.ticks.map(tick => tick.value)).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
   });
 
   it('Should build labels using the user supplied callback', function() {
@@ -1550,5 +1990,95 @@ describe('Linear Scale', function() {
     }
 
     expect(createChart).not.toThrow();
+  });
+
+  // https://github.com/chartjs/Chart.js/issues/9614
+  // The closest two drawn labels are apart, and the room each label needs.
+  function labelsOverHalfTheAxis(reverse) {
+    var chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{
+          data: [{x: 0, y: 0}, {x: 1000, y: 1}]
+        }]
+      },
+      options: {
+        plugins: {legend: false},
+        scales: {
+          x: {
+            min: 0,
+            max: 1000,
+            reverse,
+            ticks: {stepSize: 10, maxRotation: 0},
+            afterBuildTicks: function(scale) {
+              scale.ticks = scale.ticks.filter((tick) => tick.value <= 500);
+            }
+          },
+          y: {display: false}
+        }
+      }
+    }, {
+      canvas: {width: 620, height: 100}
+    });
+
+    var scale = chart.scales.x;
+    var pixels = scale.ticks.map((tick) => scale.getPixelForValue(tick.value));
+    var closest = Infinity;
+    for (var i = 1; i < pixels.length; i++) {
+      closest = Math.min(closest, Math.abs(pixels[i] - pixels[i - 1]));
+    }
+    return {
+      count: scale.ticks.length,
+      closest,
+      room: scale._getLabelSizes().widest.width + scale.options.ticks.autoSkipPadding
+    };
+  }
+
+  it('should fit the labels into the part of the axis the ticks cover', function() {
+    var {count, closest, room} = labelsOverHalfTheAxis(false);
+
+    expect(count).toBeGreaterThan(1);
+    expect(closest).toBeGreaterThanOrEqual(room);
+  });
+
+  // The offset is half the room of a kept tick: `configure` runs again with them.
+  it('should pad an offset axis by the ticks kept over the part they cover', function() {
+    var chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{
+          data: [{x: 0, y: 0}, {x: 500, y: 1}]
+        }]
+      },
+      options: {
+        plugins: {legend: false},
+        scales: {
+          x: {
+            min: 0,
+            max: 1000,
+            offset: true,
+            ticks: {stepSize: 10, maxRotation: 0},
+            afterBuildTicks: function(scale) {
+              scale.ticks = scale.ticks.filter((tick) => tick.value <= 500);
+            }
+          },
+          y: {display: false}
+        }
+      }
+    }, {
+      canvas: {width: 620, height: 100}
+    });
+
+    var scale = chart.scales.x;
+    expect(scale.ticks.map((tick) => tick.value)).toEqual([0, 40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480]);
+    // Half of 1000 / 12 at each end.
+    expect(scale._valueRange).toBeCloseTo(1000 + 1000 / 12, 6);
+  });
+
+  it('should fit the labels into the part of a reversed axis the ticks cover', function() {
+    var {count, closest, room} = labelsOverHalfTheAxis(true);
+
+    expect(count).toBe(labelsOverHalfTheAxis(false).count);
+    expect(closest).toBeGreaterThanOrEqual(room);
   });
 });

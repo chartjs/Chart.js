@@ -340,8 +340,8 @@ const keyResolvers = Object.create(null);
 // Chart.helpers.core resolveObjectKey should resolve empty key to root object
 keyResolvers[''] = v => v;
 // default resolvers
-keyResolvers.x = o => o.x;
-keyResolvers.y = o => o.y;
+keyResolvers.x = o => isNullOrUndef(o) ? o : o.x;
+keyResolvers.y = o => isNullOrUndef(o) ? o : o.y;
 
 /**
  * @private
@@ -350,15 +350,15 @@ export function _splitKey(key: string) {
   const parts = key.split('.');
   const keys: string[] = [];
   let tmp = '';
-  for (const part of parts) {
+  parts.forEach((part, index) => {
     tmp += part;
-    if (tmp.endsWith('\\')) {
+    if (index < parts.length - 1 && tmp.endsWith('\\')) {
       tmp = tmp.slice(0, -1) + '.';
     } else {
       keys.push(tmp);
       tmp = '';
     }
-  }
+  });
   return keys;
 }
 
@@ -394,7 +394,6 @@ export const defined = (value: unknown) => typeof value !== 'undefined';
 
 export const isFunction = (value: unknown): value is (...args: any[]) => any => typeof value === 'function';
 
-// Adapted from https://stackoverflow.com/questions/31128855/comparing-ecma6-sets-for-equality#31129384
 export const setsEqual = <T>(a: Set<T>, b: Set<T>) => {
   if (a.size !== b.size) {
     return false;
@@ -422,6 +421,29 @@ export function _isClickEvent(e: ChartEvent, events?: string[]) {
     return !events || !events.includes('click');
   }
   return e.type === 'click' || e.type === 'contextmenu';
+}
+
+/**
+ * Whether an event makes the active elements the pointer's, so they end outside the chart
+ * area: a pointer event in the chart area, or a replayed one that changes them. A replay that
+ * changes nothing, or an event outside the chart area, leaves elements set by code as they are.
+ * The chart and the tooltip both decide by it, so they keep or end the same elements.
+ * @param inChartArea - the event is in the chart area
+ * @param replay - the event is replayed by `update()`
+ * @param changed - the event changed the active elements
+ * @private
+ */
+export function _pointerOwnsActive(inChartArea: boolean, replay: boolean, changed: boolean): boolean {
+  return inChartArea && (!replay || changed);
+}
+
+/**
+ * Whether `key` is an own property of `object`, also for an object without a
+ * prototype.
+ * @private
+ */
+export function _hasOwn(object: object, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(object, key);
 }
 
 /**

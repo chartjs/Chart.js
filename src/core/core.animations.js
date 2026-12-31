@@ -4,6 +4,12 @@ import defaults from './core.defaults.js';
 import {isArray, isFunction, isObject} from '../helpers/helpers.core.js';
 import {_descriptors} from '../helpers/helpers.config.js';
 
+// Not the keys of `defaults.animation`, which the user can replace with fewer options.
+// `false` there reads none, which keeps animations off, the tooltip's too.
+const animationOptions = () => isObject(defaults.animation)
+  ? ['delay', 'duration', 'easing', 'fn', 'from', 'loop', 'to', 'type']
+  : [];
+
 export default class Animations {
   constructor(chart, config) {
     this._chart = chart;
@@ -16,7 +22,7 @@ export default class Animations {
       return;
     }
 
-    const animationOptions = Object.keys(defaults.animation);
+    const options = animationOptions();
     const animatedProps = this._properties;
 
     Object.getOwnPropertyNames(config).forEach(key => {
@@ -25,7 +31,7 @@ export default class Animations {
         return;
       }
       const resolved = {};
-      for (const option of animationOptions) {
+      for (const option of options) {
         resolved[option] = cfg[option];
       }
 
@@ -50,11 +56,12 @@ export default class Animations {
 
     const animations = this._createAnimations(options, newOptions);
     if (newOptions.$shared) {
-      // Going to shared options:
-      // After all animations are done, assign the shared options object to the element
-      // So any new updates to the shared options are observed
-      awaitAll(target.options.$animations, newOptions).then(() => {
-        target.options = newOptions;
+      // A direct update can replace the element's options while these
+      // animations are running. Only share the result if it still applies.
+      awaitAll(options.$animations, newOptions).then(() => {
+        if (target.options === options) {
+          target.options = newOptions;
+        }
       }, () => {
         // rejected, noop
       });
@@ -71,7 +78,7 @@ export default class Animations {
     const animations = [];
     const running = target.$animations || (target.$animations = {});
     const props = Object.keys(values);
-    const date = Date.now();
+    const date = this._chart._animationDate || Date.now();
     let i;
 
     for (i = props.length - 1; i >= 0; --i) {
@@ -103,7 +110,7 @@ export default class Animations {
         continue;
       }
 
-      running[prop] = animation = new Animation(cfg, target, prop, value);
+      running[prop] = animation = new Animation(cfg, target, prop, value, date);
       animations.push(animation);
     }
     return animations;
@@ -160,7 +167,7 @@ export function _animationsNeedContext(resolver) {
   }
 
   const configDescriptors = _descriptors(/** @type {any} */ (config), descriptors);
-  const options = [...Object.keys(defaults.animation), 'properties'];
+  const options = [...animationOptions(), 'properties'];
   for (const key of Object.getOwnPropertyNames(config)) {
     const cfg = config[key];
     if (readsContext(configDescriptors, key, cfg)) {

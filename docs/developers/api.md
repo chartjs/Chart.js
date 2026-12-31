@@ -56,10 +56,10 @@ Triggers a redraw of all chart elements. Note, this does not update elements for
 
 ## .stop()
 
-Use this to stop any current animation. This will pause the chart during any current animation frame. Call `.render()` to re-animate.
+Use this to cancel the chart’s current animations. Calling `.render()` redraws the chart and does not resume the canceled animations.
 
 ```javascript
-// Stops the charts animation loop at its current frame
+// Cancels the chart’s current animations
 myLineChart.stop();
 // => returns 'this' for chainability
 ```
@@ -73,7 +73,6 @@ You can call `.resize()` with no parameters to have the chart take the size of i
 ```javascript
 // Resizes & redraws to fill its container element
 myLineChart.resize();
-// => returns 'this' for chainability
 
 // With an explicit size:
 myLineChart.resize(width, height);
@@ -159,7 +158,7 @@ chart.isDatasetVisible(1);
 
 ## setDatasetVisibility(datasetIndex, visibility)
 
-Sets the visibility for a given dataset. This can be used to build a chart legend in HTML. During click on one of the HTML items, you can call `setDatasetVisibility` to change the appropriate dataset.
+Sets the visibility for a given dataset. The chart shows the change on the next `update()`, without the hide and show animations. To animate the change, as the built-in legend does, use [`hide()`](#hide-datasetindex-dataindex) and [`show()`](#show-datasetindex-dataindex).
 
 ```javascript
 chart.setDatasetVisibility(1, false); // hides dataset at index 1
@@ -208,6 +207,8 @@ chart.show(0, 2); // shows the data element at index 2 of the first dataset.
 ## setActiveElements(activeElements)
 
 Sets the active (hovered) elements for the chart. See the "Programmatic Events" sample file to see this in action.
+
+Hidden data is never active: an element of a hidden dataset, or a data item hidden by [`hide(datasetIndex, dataIndex)`](#hide-datasetindex-dataindex) or by [`toggleDataVisibility()`](#toggledatavisibility-index) in a chart type that uses it, is left out here, and drops out of the active elements when it is hidden.
 
 ```javascript
 chart.setActiveElements([

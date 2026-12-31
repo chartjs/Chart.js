@@ -147,93 +147,89 @@ describe('Core.scale', function() {
     expected: [0.5, 512.5]
   }];
 
-  gridLineTests.forEach(function(test) {
-    it('should get the correct pixels for gridLine(s) for the horizontal scale when offsetGridLines is ' + test.offsetGridLines + ' and offset is ' + test.offset, function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: []
-          }],
-          labels: test.labels
-        },
-        options: {
-          scales: {
-            x: {
-              grid: {
-                offset: test.offsetGridLines,
-                drawTicks: false
-              },
-              ticks: {
-                display: false
-              },
-              offset: test.offset
+  it.each(gridLineTests)('should get the correct pixels for gridLine(s) for the horizontal scale when offsetGridLines is $offsetGridLines and offset is $offset', function(test) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: []
+        }],
+        labels: test.labels
+      },
+      options: {
+        scales: {
+          x: {
+            grid: {
+              offset: test.offsetGridLines,
+              drawTicks: false
             },
-            y: {
+            ticks: {
               display: false
-            }
+            },
+            offset: test.offset
           },
-          plugins: {
-            legend: false
+          y: {
+            display: false
           }
+        },
+        plugins: {
+          legend: false
         }
-      });
-
-      var xScale = chart.scales.x;
-      xScale.ctx = window.createMockContext();
-      chart.draw();
-
-      expect(xScale.ctx.getCalls().filter(function(x) {
-        return x.name === 'moveTo' && x.args[1] === 0;
-      }).map(function(x) {
-        return x.args[0];
-      })).toEqual(test.expected);
+      }
     });
+
+    var xScale = chart.scales.x;
+    xScale.ctx = window.createMockContext();
+    chart.draw();
+
+    expect(xScale.ctx.getCalls().filter(function(x) {
+      return x.name === 'moveTo' && x.args[1] === 0;
+    }).map(function(x) {
+      return x.args[0];
+    })).toEqual(test.expected);
   });
 
-  gridLineTests.forEach(function(test) {
-    it('should get the correct pixels for gridLine(s) for the vertical scale when offsetGridLines is ' + test.offsetGridLines + ' and offset is ' + test.offset, function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: []
-          }],
-          labels: test.labels
-        },
-        options: {
-          scales: {
-            x: {
+  it.each(gridLineTests)('should get the correct pixels for gridLine(s) for the vertical scale when offsetGridLines is $offsetGridLines and offset is $offset', function(test) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: []
+        }],
+        labels: test.labels
+      },
+      options: {
+        scales: {
+          x: {
+            display: false
+          },
+          y: {
+            type: 'category',
+            grid: {
+              offset: test.offsetGridLines,
+              drawTicks: false
+            },
+            ticks: {
               display: false
             },
-            y: {
-              type: 'category',
-              grid: {
-                offset: test.offsetGridLines,
-                drawTicks: false
-              },
-              ticks: {
-                display: false
-              },
-              offset: test.offset
-            }
-          },
-          plugins: {
-            legend: false
+            offset: test.offset
           }
+        },
+        plugins: {
+          legend: false
         }
-      });
-
-      var yScale = chart.scales.y;
-      yScale.ctx = window.createMockContext();
-      chart.draw();
-
-      expect(yScale.ctx.getCalls().filter(function(x) {
-        return x.name === 'moveTo' && x.args[0] === 1;
-      }).map(function(x) {
-        return x.args[1];
-      })).toEqual(test.expected);
+      }
     });
+
+    var yScale = chart.scales.y;
+    yScale.ctx = window.createMockContext();
+    chart.draw();
+
+    expect(yScale.ctx.getCalls().filter(function(x) {
+      return x.name === 'moveTo' && x.args[0] === 1;
+    }).map(function(x) {
+      return x.args[1];
+    })).toEqual(test.expected);
   });
 
   it('should add the correct padding for long tick labels', function() {
@@ -462,6 +458,89 @@ describe('Core.scale', function() {
     });
   });
 
+  describe('ticks.callback', function() {
+    function acquireChartWithCallback(labels, callback, state) {
+      return window.acquireChart({
+        type: 'line',
+        options: {
+          scales: {
+            x: {
+              type: 'category',
+              labels: labels,
+              afterBuildTicks: function(scale) {
+                state.built = scale.ticks;
+              },
+              afterTickToLabelConversion: function(scale) {
+                state.sameArray = scale.ticks === state.built;
+                state.values = scale.ticks.map(function(tick) {
+                  return tick.value;
+                });
+              },
+              ticks: {
+                callback: callback
+              }
+            }
+          }
+        }
+      });
+    }
+
+    it('should remove the ticks with a null or undefined label and keep the order of the others', function() {
+      var labels = ['tick1', 'tick2', 'tick3', 'tick4', 'tick5', 'tick6', 'tick7'];
+      var state = {};
+      var chart = acquireChartWithCallback(labels, function(value, index) {
+        if (index === 0 || index === 2) {
+          return null;
+        }
+        if (index === 3 || index === 6) {
+          return undefined;
+        }
+        return labels[index];
+      }, state);
+
+      expect(state.sameArray).toBe(true);
+      expect(state.values).toEqual([1, 4, 5]);
+      expect(getLabels(chart.scales.x)).toEqual(['tick2', 'tick5', 'tick6']);
+    });
+
+    it('should keep all ticks when each one has a label', function() {
+      var labels = ['tick1', 'tick2', 'tick3', 'tick4', 'tick5'];
+      var state = {};
+      var chart = acquireChartWithCallback(labels, function(value, index) {
+        return labels[index];
+      }, state);
+
+      expect(state.sameArray).toBe(true);
+      expect(state.values).toEqual([0, 1, 2, 3, 4]);
+      expect(getLabels(chart.scales.x)).toEqual(labels);
+    });
+
+    it('should remove all ticks when no tick has a label', function() {
+      var labels = ['tick1', 'tick2', 'tick3', 'tick4', 'tick5'];
+      var state = {};
+      var chart = acquireChartWithCallback(labels, function() {
+        return null;
+      }, state);
+
+      expect(state.sameArray).toBe(true);
+      expect(state.values).toEqual([]);
+      expect(chart.scales.x.ticks.length).toBe(0);
+    });
+
+    it('should keep the ticks with an empty or falsy label', function() {
+      var labels = ['tick1', 'tick2', 'tick3', 'tick4', 'tick5', 'tick6'];
+      var returned = [0, '', [], ['line1', 'line2'], null, 'tick6'];
+      var state = {};
+      var chart = acquireChartWithCallback(labels, function(value, index) {
+        return returned[index];
+      }, state);
+
+      expect(state.sameArray).toBe(true);
+      expect(state.values).toEqual([0, 1, 2, 3, 5]);
+      expect(getLabels(chart.scales.x)).toEqual([0, '', [], ['line1', 'line2'], 'tick6']);
+    });
+  });
+
   describe('_layers', function() {
     it('should default to three layers', function() {
       var chart = window.acquireChart({
@@ -652,6 +731,92 @@ describe('Core.scale', function() {
 
     });
 
+  });
+
+  describe('border drawn before the grid', function() {
+    // The border has to be at the edge of the scale that touches the chart area.
+    function expectBorders(chart) {
+      const {ctx, chartArea, scales: {x, y}} = chart;
+      const midX = Math.round((chartArea.left + chartArea.right) / 2);
+      const midY = Math.round((chartArea.top + chartArea.bottom) / 2);
+      const pixel = (left, top) => Array.from(ctx.getImageData(left, top, 1, 1).data);
+      const red = [255, 0, 0, 255];
+      expect(pixel(midX, Math.round(x.position === 'top' ? x.bottom : x.top) - 1)).toEqual(red);
+      expect(pixel(Math.round(y.position === 'right' ? y.left : y.right) - 1, midY)).toEqual(red);
+    }
+
+    const cases = [
+      {name: 'grid.z above the border', grid: {z: 1, color: 'transparent'}, border: {}},
+      {name: 'border.z below the grid', grid: {color: 'transparent'}, border: {z: -2}}
+    ];
+    const positions = [{x: 'bottom', y: 'left'}, {x: 'top', y: 'right'}];
+
+    describe.each(cases)('with $name', function({grid, border}) {
+      function createChart(position) {
+        const scale = {type: 'linear', min: 0, max: 10, grid, border: {color: '#ff0000', width: 4, ...border}};
+        return window.acquireChart({
+          type: 'scatter',
+          data: {datasets: []},
+          options: {
+            scales: {
+              x: {...scale, position: position.x},
+              y: {...scale, position: position.y}
+            }
+          }
+        }, {canvas: {width: 300, height: 200}});
+      }
+
+      it.each(positions)('should place the $x and $y borders on the first draw', function(position) {
+        expectBorders(createChart(position));
+      });
+
+      it.each(positions)('should move the $x and $y borders on resize', function(position) {
+        const chart = createChart(position);
+        chart.draw();
+        chart.resize(400, 280);
+        expectBorders(chart);
+      });
+
+      it('should draw the grid lines in the area given by a custom scale', function() {
+        class InsetScale extends Chart.registry.getScale('linear') {
+          static id = 'inset';
+
+          drawGrid(area) {
+            super.drawGrid({...area, left: area.left + 50});
+          }
+        }
+
+        Chart.register(InsetScale);
+        try {
+          const chart = window.acquireChart({
+            type: 'scatter',
+            data: {datasets: []},
+            options: {
+              scales: {
+                x: {display: false},
+                y: {
+                  type: 'inset',
+                  min: 0,
+                  max: 10,
+                  ticks: {stepSize: 5},
+                  grid: {...grid, color: '#0000ff', lineWidth: 4},
+                  border
+                }
+              }
+            }
+          }, {canvas: {width: 300, height: 200}});
+
+          const {ctx, chartArea, scales: {y}} = chart;
+          const left = Math.round(chartArea.left);
+          const top = Math.round(y.getPixelForValue(5));
+          const pixel = (x) => Array.from(ctx.getImageData(x, top, 1, 1).data);
+          expect(pixel(left + 25)).toEqual([0, 0, 0, 0]);
+          expect(pixel(left + 75)).toEqual([0, 0, 255, 255]);
+        } finally {
+          Chart.unregister(InsetScale);
+        }
+      });
+    });
   });
 
   describe('min and max', function() {
@@ -864,6 +1029,88 @@ describe('Core.scale', function() {
       expectInnerAlignment(getInnerLabels({reverse: true}, [1, 2, 3], ['Label1', 'Label2', 'Label3']));
     });
   });
+
+  describe('Tick label backdrop', () => {
+    // Distance from the text baseline of a line to the top of that line, in line heights
+    const baselineOffset = {top: 0, middle: 0.5, bottom: 1};
+
+    it.each([
+      {axis: 'x', position: 'bottom', ticks: {}},
+      {axis: 'x', position: 'bottom', ticks: {crossAlign: 'center'}},
+      {axis: 'x', position: 'bottom', ticks: {minRotation: 45}},
+      {axis: 'x', position: 'top', ticks: {}},
+      {axis: 'x', position: 'top', ticks: {crossAlign: 'far'}},
+      {axis: 'y', position: 'left', ticks: {}},
+      {axis: 'y', position: 'left', ticks: {align: 'start'}},
+      {axis: 'y', position: 'right', ticks: {align: 'end'}}
+    ])('should cover all lines of the label on a $position axis with $ticks', ({axis, position, ticks}) => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [{data: []}]
+        },
+        options: {
+          scales: {
+            [axis]: {
+              type: 'category',
+              labels: ['one', ['one', 'two'], ['one', 'two', 'three']],
+              position,
+              ticks: {
+                showLabelBackdrop: true,
+                backdropPadding: 3,
+                ...ticks
+              }
+            }
+          }
+        }
+      });
+      const items = chart.scales[axis].getLabelItems();
+
+      expect(items.length).toBe(3);
+      items.forEach(({label, font, textOffset, options: {backdrop, textBaseline}}) => {
+        const lineCount = Array.isArray(label) ? label.length : 1;
+        const top = textOffset - baselineOffset[textBaseline] * font.lineHeight;
+
+        expect(backdrop.top).toBeCloseTo(top - 3);
+        expect(backdrop.top + backdrop.height).toBeCloseTo(top + lineCount * font.lineHeight + 3);
+      });
+    });
+  });
+
+  describe('Vertical tick label alignment', () => {
+    it.each([
+      {align: 'start', baseline: 'top', anchorLine: 0},
+      {align: 'center', baseline: 'middle', anchorLine: 1},
+      {align: 'end', baseline: 'bottom', anchorLine: 2}
+    ])('should align a three-line label with its tick using $align', ({align, baseline, anchorLine}) => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A', 'B'], datasets: [{data: [10, 20]}]},
+        options: {
+          scales: {
+            y: {
+              min: 10,
+              max: 20,
+              ticks: {
+                align,
+                autoSkip: false,
+                callback: value => [String(value), 'energy', 'kWh']
+              }
+            }
+          }
+        }
+      });
+
+      const scale = chart.scales.y;
+      const items = scale.getLabelItems();
+      expect(items.length).toBeGreaterThan(1);
+      items.forEach(({font, textOffset, options}, index) => {
+        expect(options.textBaseline).toBe(baseline);
+        expect(options.translation[1] + textOffset + anchorLine * font.lineHeight).toBeCloseTo(scale.getPixelForTick(index));
+      });
+    });
+  });
+
   describe('Scale Title stroke', ()=>{
     function getChartWithScaleTitleStroke() {
       return window.acquireChart({

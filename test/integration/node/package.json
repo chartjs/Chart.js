@@ -3,9 +3,10 @@
   "description": "chart.js should work in Node",
   "type": "module",
   "scripts": {
-    "test": "npm run test-mjs && npm run test-cjs",
+    "test": "npm run test-mjs && npm run test-cjs && npm run test-notices",
     "test-mjs": "node test.js",
-    "test-cjs": "node test.cjs"
+    "test-cjs": "node test.cjs",
+    "test-notices": "node test-notices.js"
   },
   "dependencies": {
     "chart.js": "workspace:*"

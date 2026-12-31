@@ -34,7 +34,7 @@
   },
   "typedocOptions": {
     "name": "Chart.js",
-    "entryPoints": ["src/types/index.d.ts"],
+    "entryPoints": ["src/types/index.ts"],
     "readme": "none",
     "excludeExternals": true,
     "includeVersion": true,

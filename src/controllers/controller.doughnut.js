@@ -1,7 +1,7 @@
 import DatasetController from '../core/core.datasetController.js';
-import {isObject, resolveObjectKey, toPercentage, toDimension, valueOrDefault} from '../helpers/helpers.core.js';
+import {isObject, resolveObjectKey, toDimension, valueOrDefault} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
-import {toRadians, PI, TAU, HALF_PI, _angleBetween} from '../helpers/helpers.math.js';
+import {toRadians, PI, TAU, HALF_PI, _angleBetween, almostEquals} from '../helpers/helpers.math.js';
 
 /**
  * @typedef { import('../core/core.controller.js').default } Chart
@@ -13,7 +13,8 @@ function getRatioAndOffset(rotation, circumference, cutout) {
   let offsetX = 0;
   let offsetY = 0;
   // If the chart's circumference isn't a full circle, calculate size as a ratio of the width/height of the arc
-  if (circumference < TAU) {
+  // The rounding of a rotation of more than a turn can leave a full circle just short of TAU
+  if (circumference < TAU && !almostEquals(circumference, TAU, 1e-6)) {
     const startAngle = rotation;
     const endAngle = startAngle + circumference;
     const startX = Math.cos(startAngle);
@@ -32,6 +33,21 @@ function getRatioAndOffset(rotation, circumference, cutout) {
     offsetY = -(maxY + minY) / 2;
   }
   return {ratioX, ratioY, offsetX, offsetY};
+}
+
+/**
+ * Get the largest outer radius with which the arcs fit in a width or a height.
+ * The ratio of the arcs changes linearly with the inner radius: from `pieRatio`, when the inner radius is 0,
+ * to `ringRatio`, when the inner radius equals the outer radius.
+ */
+function getMaxRadius(size, cutout, pieRatio, ringRatio) {
+  // The cutout is either a number of pixels or a share of the outer radius
+  const pixels = toDimension(cutout, 0);
+  const share = Math.min(toDimension(cutout, 1) - pixels, 1);
+  const difference = pieRatio - ringRatio;
+  const maxRadius = (size / 2 + difference * pixels) / (pieRatio - difference * share);
+  // A cutout larger than the outer radius is limited to it, and this is then the largest radius
+  return Math.min(maxRadius, size / 2 / ringRatio);
 }
 
 export default class DoughnutController extends DatasetController {
@@ -134,6 +150,8 @@ export default class DoughnutController extends DatasetController {
     super(chart, datasetIndex);
 
     this.enableOptionSharing = true;
+    // The circumference of a hidden arc animates to 0, where the arc draws nothing.
+    this._drawHidden = true;
     this.innerRadius = undefined;
     this.outerRadius = undefined;
     this.offsetX = undefined;
@@ -185,8 +203,8 @@ export default class DoughnutController extends DatasetController {
 	 * across all visible datasets.
 	 */
   _getRotationExtents() {
-    let min = TAU;
-    let max = -TAU;
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
 
     for (let i = 0; i < this.chart.data.datasets.length; ++i) {
       if (this.chart.isDatasetVisible(i) && this.chart.getDatasetMeta(i).type === this._type) {
@@ -197,6 +215,11 @@ export default class DoughnutController extends DatasetController {
         min = Math.min(min, rotation);
         max = Math.max(max, rotation + circumference);
       }
+    }
+
+    // No visible dataset: lay out a full circle
+    if (min === Number.POSITIVE_INFINITY) {
+      return {rotation: 0, circumference: TAU};
     }
 
     return {
@@ -214,20 +237,21 @@ export default class DoughnutController extends DatasetController {
     const meta = this._cachedMeta;
     const arcs = meta.data;
     const spacing = this.getMaxBorderWidth() + this.getMaxOffset(arcs) + this.options.spacing;
-    const maxSize = Math.max((Math.min(chartArea.width, chartArea.height) - spacing) / 2, 0);
-    const cutout = Math.min(toPercentage(this.options.cutout, maxSize), 1);
     const chartWeight = this._getRingWeight(this.index);
 
     // Compute the maximal rotation & circumference limits.
     // If we only consider our dataset, this can cause problems when two datasets
     // are both less than a circle with different rotations (starting angles)
     const {circumference, rotation} = this._getRotationExtents();
-    const {ratioX, ratioY, offsetX, offsetY} = getRatioAndOffset(rotation, circumference, cutout);
-    const maxWidth = (chartArea.width - spacing) / ratioX;
-    const maxHeight = (chartArea.height - spacing) / ratioY;
-    const maxRadius = Math.max(Math.min(maxWidth, maxHeight) / 2, 0);
+    const pie = getRatioAndOffset(rotation, circumference, 0);
+    const ring = getRatioAndOffset(rotation, circumference, 1);
+    const maxRadius = Math.max(Math.min(
+      getMaxRadius(chartArea.width - spacing, this.options.cutout, pie.ratioX, ring.ratioX),
+      getMaxRadius(chartArea.height - spacing, this.options.cutout, pie.ratioY, ring.ratioY)
+    ), 0);
     const outerRadius = toDimension(this.options.radius, maxRadius);
-    const innerRadius = Math.max(outerRadius * cutout, 0);
+    const innerRadius = Math.max(Math.min(toDimension(this.options.cutout, outerRadius), outerRadius), 0);
+    const {offsetX, offsetY} = getRatioAndOffset(rotation, circumference, innerRadius / outerRadius || 0);
     const radiusLength = (outerRadius - innerRadius) / this._getVisibleDatasetWeightTotal();
     this.offsetX = offsetX * outerRadius;
     this.offsetY = offsetY * outerRadius;
@@ -320,13 +344,21 @@ export default class DoughnutController extends DatasetController {
   getLabelAndValue(index) {
     const meta = this._cachedMeta;
     const chart = this.chart;
-    const labels = chart.data.labels || [];
+    const label = (chart.data.labels || [])[index];
     const value = formatNumber(meta._parsed[index], chart.options.locale);
 
     return {
-      label: labels[index] || '',
+      label: label === 0 ? '0' : label || '',
       value,
     };
+  }
+
+  /**
+   * An arc hidden by `chart.toggleDataVisibility` has no circumference.
+   * @protected
+   */
+  _isDataVisible(index) {
+    return this.chart.getDataVisibility(index) && super._isDataVisible(index);
   }
 
   getMaxBorderWidth(arcs) {

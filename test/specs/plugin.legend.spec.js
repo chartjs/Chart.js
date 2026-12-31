@@ -1,4 +1,31 @@
 describe('Legend block tests', function() {
+  it.each(['top', 'left'])('should leave room for each line of the legend title at the %s', function(position) {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {labels: ['A'], datasets: [{data: [1]}]},
+      options: {
+        plugins: {
+          legend: {
+            position,
+            align: 'start',
+            title: {display: true, text: 'One', font: {lineHeight: '20px'}}
+          }
+        }
+      }
+    });
+    const {legend} = chart;
+    const firstItemTop = legend.legendHitBoxes[0].top - legend.top;
+    const height = legend.height;
+
+    chart.options.plugins.legend.title.text = ['One', 'Two', 'Three'];
+    chart.update();
+
+    expect(legend.legendHitBoxes[0].top - legend.top).toBe(firstItemTop + 40);
+    if (position === 'top') {
+      expect(legend.height).toBe(height + 40);
+    }
+  });
+
   describe('vertical legend titles', function() {
     const padding = {left: 7, right: 17};
 
@@ -11,34 +38,32 @@ describe('Legend block tests', function() {
       return width;
     }
 
-    for (const position of ['left', 'right']) {
-      for (const fontSize of [12, 24]) {
-        it(`should fit a long title on the ${position} with font size ${fontSize}`, function() {
-          const title = 'A title wider than the legend labels';
-          const chart = window.acquireChart({
-            type: 'doughnut',
-            data: {
-              labels: ['A', 'B'],
-              datasets: [{data: [1, 2]}]
-            },
-            options: {
-              plugins: {
-                legend: {
-                  position,
-                  title: {display: true, text: title, font: {size: fontSize}, padding}
-                }
+    describe.each(['left', 'right'])('with the legend on the %s', function(position) {
+      it.each([12, 24])('should fit a long title with font size %s', function(fontSize) {
+        const title = 'A title wider than the legend labels';
+        const chart = window.acquireChart({
+          type: 'doughnut',
+          data: {
+            labels: ['A', 'B'],
+            datasets: [{data: [1, 2]}]
+          },
+          options: {
+            plugins: {
+              legend: {
+                position,
+                title: {display: true, text: title, font: {size: fontSize}, padding}
               }
             }
-          }, {canvas: {width: 1200, height: 400}});
+          }
+        }, {canvas: {width: 1200, height: 400}});
 
-          expect(chart.legend.width).toBe(measureTitleLine(chart, title) + padding.left + padding.right + 10);
-          const widthWithTitle = chart.legend.width;
-          chart.options.plugins.legend.title.display = false;
-          chart.update();
-          expect(chart.legend.width).toBeLessThan(widthWithTitle);
-        });
-      }
-    }
+        expect(chart.legend.width).toBe(measureTitleLine(chart, title) + padding.left + padding.right + 10);
+        const widthWithTitle = chart.legend.width;
+        chart.options.plugins.legend.title.display = false;
+        chart.update();
+        expect(chart.legend.width).toBeLessThan(widthWithTitle);
+      });
+    });
 
     it('should fit the widest line of a multi-line title', function() {
       const widest = 'A title line wider than the legend labels';
@@ -77,6 +102,39 @@ describe('Legend block tests', function() {
     });
   });
 
+  describe('multi-line titles', function() {
+    function createChart(position, text) {
+      return window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [1, 2]}]},
+        options: {
+          plugins: {
+            legend: {position, align: 'start', title: {display: true, text}}
+          }
+        }
+      }, {canvas: {width: 600, height: 400}});
+    }
+
+    it.each(['top', 'left'])('should reserve one line per element of the title, legend %s', function(position) {
+      const single = createChart(position, 'Title').legend;
+      const multi = createChart(position, ['Title', 'Second line', 'Third line']).legend;
+      const lineHeight = Chart.helpers.toFont(multi.options.title.font).lineHeight;
+
+      // The items start below the last line of the title.
+      expect(multi.legendHitBoxes[0].top - single.legendHitBoxes[0].top).toBeCloseTo(2 * lineHeight, 6);
+      if (position === 'top') {
+        expect(multi.height - single.height).toBeCloseTo(2 * lineHeight, 6);
+      }
+    });
+
+    it('should not change the height of a title given as a string or a single line', function() {
+      const single = createChart('top', 'Title').legend;
+      const array = createChart('top', ['Title']).legend;
+
+      expect(array.height).toBe(single.height);
+    });
+  });
+
   describe('title padding', function() {
     function titleX(position, legendPosition) {
       const chart = window.acquireChart({
@@ -94,16 +152,16 @@ describe('Legend block tests', function() {
       const left = l.isHorizontal() ? l.left + (l.width - inner) / 2 : l.left;
       return {x: spy.mock.calls.find(a => a[0] === 'TITLE')[1], left, inner};
     }
-    ['top', 'left'].forEach(legendPosition => {
-      it(`offsets start by padding.left, legend ${legendPosition}`, function() {
+    describe.each(['top', 'left'])('legend %s', (legendPosition) => {
+      it('offsets start by padding.left', function() {
         const r = titleX('start', legendPosition);
         expect(r.x).toBeCloseTo(r.left + 50, 3);
       });
-      it(`offsets end by padding.right, legend ${legendPosition}`, function() {
+      it('offsets end by padding.right', function() {
         const r = titleX('end', legendPosition);
         expect(r.x).toBeCloseTo(r.left + r.inner - 10, 3);
       });
-      it(`shifts center by (left - right) / 2, legend ${legendPosition}`, function() {
+      it('shifts center by (left - right) / 2', function() {
         const r = titleX('center', legendPosition);
         expect(r.x).toBeCloseTo(r.left + r.inner / 2 + (50 - 10) / 2, 3);
       });
@@ -740,38 +798,36 @@ describe('Legend block tests', function() {
     });
   });
 
-  ['left', 'right'].forEach(function(position) {
-    it('should fit the widest line of a multiline ' + position + ' legend label', function() {
-      const chart = window.acquireChart({
-        type: 'doughnut',
-        data: {
-          labels: [['WWW', 'iiiiiiii']],
-          datasets: [{data: [1]}]
-        },
-        options: {
-          plugins: {
-            legend: {
-              position,
-              labels: {
-                font: {family: 'Arial'}
-              }
+  it.each(['left', 'right'])('should fit the widest line of a multiline %s legend label', function(position) {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: [['WWW', 'iiiiiiii']],
+        datasets: [{data: [1]}]
+      },
+      options: {
+        plugins: {
+          legend: {
+            position,
+            labels: {
+              font: {family: 'Arial'}
             }
           }
         }
-      });
-
-      const ctx = chart.ctx;
-      ctx.font = Chart.helpers.toFont(chart.legend.options.labels.font).string;
-      expect(ctx.measureText('WWW').width).toBeGreaterThan(ctx.measureText('iiiiiiii').width);
-
-      const multilineWidth = chart.legend.width;
-      const multilineHitboxWidth = chart.legend.legendHitBoxes[0].width;
-      chart.data.labels[0] = 'WWW';
-      chart.update();
-
-      expect(multilineWidth).toBeCloseTo(chart.legend.width, 5);
-      expect(multilineHitboxWidth).toBeCloseTo(chart.legend.legendHitBoxes[0].width, 5);
+      }
     });
+
+    const ctx = chart.ctx;
+    ctx.font = Chart.helpers.toFont(chart.legend.options.labels.font).string;
+    expect(ctx.measureText('WWW').width).toBeGreaterThan(ctx.measureText('iiiiiiii').width);
+
+    const multilineWidth = chart.legend.width;
+    const multilineHitboxWidth = chart.legend.legendHitBoxes[0].width;
+    chart.data.labels[0] = 'WWW';
+    chart.update();
+
+    expect(multilineWidth).toBeCloseTo(chart.legend.width, 5);
+    expect(multilineHitboxWidth).toBeCloseTo(chart.legend.legendHitBoxes[0].width, 5);
   });
 
   describe('labels that are not strings', function() {
@@ -805,8 +861,8 @@ describe('Legend block tests', function() {
       });
     }
 
-    ['left', 'right'].forEach(function(position) {
-      it('should lay out and draw numeric labels in a ' + position + ' legend', function() {
+    describe.each(['left', 'right'])('in a %s legend', function(position) {
+      it('should lay out and draw numeric labels', function() {
         let result;
         expect(function() {
           result = drawPie([2010, 2011], position);
@@ -825,7 +881,7 @@ describe('Legend block tests', function() {
         expect(result).toEqual(drawPie(['2010', '2011'], position));
       });
 
-      it('should show a numeric label as one line next to a multi-line label in a ' + position + ' legend', function() {
+      it('should show a numeric label as one line next to a multi-line label', function() {
         // The second line of the array is its widest.
         const result = drawPie([['A', 'WWWWWWWW'], 2010, 'C'], position);
         const asStrings = drawPie([['A', 'WWWWWWWW'], '2010', 'C'], position);
@@ -909,41 +965,108 @@ describe('Legend block tests', function() {
     return {symbols, texts};
   }
 
+  it('should give an item without a text alignment the one of the labels', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: [], datasets: [{data: []}]},
+      options: {plugins: {legend: {labels: {
+        textAlign: 'right',
+        generateLabels: () => [{text: 'own', textAlign: 'center'}, {text: 'none'}]
+      }}}}
+    });
+
+    expect(chart.legend.legendItems.map(item => item.textAlign)).toEqual(['center', 'right']);
+  });
+
+  describe.each(['top', 'left'])('in a %s legend', function(position) {
+    it('should center a point style at the right-to-left start of the items', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: [], datasets: [{label: 'first', data: []}, {label: 'second', data: []}]},
+        options: {plugins: {legend: {position, rtl: true, labels: {usePointStyle: true, textAlign: 'left'}}}}
+      });
+      const centers = [];
+      vi.spyOn(chart.ctx, 'arc').mockImplementation(function(x, y) {
+        centers.push({x, y});
+      });
+
+      chart.draw();
+
+      const {legendHitBoxes, _labelLayout: {boxWidth}} = chart.legend;
+      expect(centers.length).toBe(2);
+      centers.forEach(function(center, i) {
+        // In right-to-left the symbol sits at the right end of the item.
+        const hitbox = legendHitBoxes[i];
+        expect(center.x).toBeCloseTo(hitbox.left + hitbox.width - boxWidth / 2, 5);
+      });
+    });
+
+    it('should keep the symbol of the layout when usePointStyle changes without an update', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: [], datasets: [{label: 'first', data: []}]},
+        options: {animation: false, plugins: {legend: {position}}}
+      });
+      const {symbols: laidOut} = drawLegendItems(chart);
+      vi.restoreAllMocks();
+      const arc = vi.spyOn(chart.ctx, 'arc');
+
+      // The legend's resolved options, which the next update replaces.
+      chart.legend.options.labels.usePointStyle = true;
+      const {symbols} = drawLegendItems(chart);
+
+      expect(arc).not.toHaveBeenCalled();
+      expect(symbols).toEqual(laidOut);
+    });
+
+    it('should center a box lower than the font on the text', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: [], datasets: [{label: 'first', data: []}, {label: 'second', data: []}]},
+        options: {plugins: {legend: {position, labels: {boxHeight: 4, font: {size: 20}}}}}
+      });
+      const {symbols, texts} = drawLegendItems(chart);
+
+      expect(symbols.length).toBe(2);
+      symbols.forEach(function(symbol, i) {
+        expect(symbol.y).toBeCloseTo(texts[i].y, 5);
+      });
+    });
+  });
+
   // The hit box runs from the leftmost to the rightmost edge of what is drawn.
   function expectHitBoxToCover(hitbox, symbol, text) {
     expect(hitbox.left).toBeCloseTo(Math.min(symbol.left, text.left), 0);
     expect(hitbox.left + hitbox.width).toBeCloseTo(Math.max(symbol.right, text.right), 0);
   }
 
-  for (const position of ['left', 'right', 'top', 'bottom']) {
-    for (const textAlign of ['left', 'center', 'right']) {
-      for (const rtl of [false, true]) {
-        it(`should hit test the full ${position} legend label with ${textAlign} alignment and rtl=${rtl}`, function() {
-          const chart = window.acquireChart({
-            type: 'line',
-            data: {
-              datasets: ['Short', 'A much longer dataset label'].map(label => ({label, data: []}))
-            },
-            options: {
-              plugins: {legend: {position, rtl, labels: {textAlign}}}
-            }
-          }, {canvas: {width: 600, height: 300}});
-          const {legend} = chart;
-          const {symbols, texts} = drawLegendItems(chart);
-
-          expect(symbols.length).toBe(2);
-          expect(texts.length).toBe(2);
-          const {left, right, y} = texts[0];
-          expect(legend._getLegendItemAt(symbols[0].x, symbols[0].y)).toBe(legend.legendItems[0]);
-          expect(legend._getLegendItemAt(left + 1, y)).toBe(legend.legendItems[0]);
-          expect(legend._getLegendItemAt(right - 1, y)).toBe(legend.legendItems[0]);
-          for (let i = 0; i < 2; i++) {
-            expectHitBoxToCover(legend.legendHitBoxes[i], symbols[i], texts[i]);
+  describe.each(['left', 'right', 'top', 'bottom'])('in a %s legend', function(position) {
+    describe.each(['left', 'center', 'right'])('with %s alignment', function(textAlign) {
+      it.each([false, true])('should hit test the full label with rtl=%s', function(rtl) {
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            datasets: ['Short', 'A much longer dataset label'].map(label => ({label, data: []}))
+          },
+          options: {
+            plugins: {legend: {position, rtl, labels: {textAlign}}}
           }
-        });
-      }
-    }
-  }
+        }, {canvas: {width: 600, height: 300}});
+        const {legend} = chart;
+        const {symbols, texts} = drawLegendItems(chart);
+
+        expect(symbols.length).toBe(2);
+        expect(texts.length).toBe(2);
+        const {left, right, y} = texts[0];
+        expect(legend._getLegendItemAt(symbols[0].x, symbols[0].y)).toBe(legend.legendItems[0]);
+        expect(legend._getLegendItemAt(left + 1, y)).toBe(legend.legendItems[0]);
+        expect(legend._getLegendItemAt(right - 1, y)).toBe(legend.legendItems[0]);
+        for (let i = 0; i < 2; i++) {
+          expectHitBoxToCover(legend.legendHitBoxes[i], symbols[i], texts[i]);
+        }
+      });
+    });
+  });
 
   it('should use a legend item text alignment before the global label alignment for hit testing', function() {
     const chart = window.acquireChart({
@@ -969,50 +1092,48 @@ describe('Legend block tests', function() {
     expect(legend._getLegendItemAt(legend.right - 1, hitbox.top + hitbox.height / 2)).toBe(legend.legendItems[1]);
   });
 
-  for (const [count, columns] of [[12, 2], [20, 3]]) {
-    for (const textAlign of ['right', 'center']) {
-      it(`should keep ${textAlign} aligned items of a ${columns}-column legend in their own column`, function() {
-        const chart = window.acquireChart({
-          type: 'line',
-          data: {
-            datasets: Array.from({length: count}, (_, i) => ({label: 'Item ' + i, data: []}))
-          },
-          options: {
-            plugins: {legend: {position: 'right', labels: {textAlign}}}
-          }
-        }, {canvas: {width: 1600, height: 200}});
-        const {legend} = chart;
-        const {columnSizes} = legend;
-        const {boxWidth} = legend.options.labels;
-        const halfFontSize = Chart.helpers.toFont(legend.options.labels.font).size / 2;
-        const {symbols, texts} = drawLegendItems(chart);
-        const hitboxes = legend.legendHitBoxes;
-
-        // Items 0-7 fill the first column, item 8 starts the second one.
-        expect(columnSizes.length).toBe(columns);
-        expect(hitboxes[7].col).toBe(0);
-        expect(hitboxes[8].col).toBe(1);
-        expect(symbols.length).toBe(count);
-        expect(texts.length).toBe(count);
-
-        for (let i = 0; i < count; i++) {
-          const col = hitboxes[i].col;
-          const columnLeft = symbols[col * 8].left;
-          // The text area ends at the next column's left edge minus the padding.
-          const textEnd = col < columns - 1 ? columnLeft + columnSizes[col].width : legend.right;
-          const textStart = symbols[i].left + boxWidth + halfFontSize;
-          if (textAlign === 'right') {
-            expect(texts[i].right).toBeCloseTo(textEnd, 0);
-          } else {
-            expect((texts[i].left + texts[i].right) / 2).toBeCloseTo((textStart + textEnd) / 2, 0);
-          }
-          expectHitBoxToCover(hitboxes[i], symbols[i], texts[i]);
+  describe.each([[12, 2], [20, 3]])('with %s items in %s columns', function(count, columns) {
+    it.each(['right', 'center'])('should keep %s aligned items in their own column', function(textAlign) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: Array.from({length: count}, (_, i) => ({label: 'Item ' + i, data: []}))
+        },
+        options: {
+          plugins: {legend: {position: 'right', labels: {textAlign}}}
         }
-        expect(legend._getLegendItemAt(symbols[8].x, symbols[8].y)).toBe(legend.legendItems[8]);
-        expect(legend._getLegendItemAt(texts[8].right - 1, symbols[8].y)).toBe(legend.legendItems[8]);
-      });
-    }
-  }
+      }, {canvas: {width: 1600, height: 200}});
+      const {legend} = chart;
+      const {columnSizes} = legend;
+      const {boxWidth} = legend.options.labels;
+      const halfFontSize = Chart.helpers.toFont(legend.options.labels.font).size / 2;
+      const {symbols, texts} = drawLegendItems(chart);
+      const hitboxes = legend.legendHitBoxes;
+
+      // Items 0-7 fill the first column, item 8 starts the second one.
+      expect(columnSizes.length).toBe(columns);
+      expect(hitboxes[7].col).toBe(0);
+      expect(hitboxes[8].col).toBe(1);
+      expect(symbols.length).toBe(count);
+      expect(texts.length).toBe(count);
+
+      for (let i = 0; i < count; i++) {
+        const col = hitboxes[i].col;
+        const columnLeft = symbols[col * 8].left;
+        // The text area ends at the next column's left edge minus the padding.
+        const textEnd = col < columns - 1 ? columnLeft + columnSizes[col].width : legend.right;
+        const textStart = symbols[i].left + boxWidth + halfFontSize;
+        if (textAlign === 'right') {
+          expect(texts[i].right).toBeCloseTo(textEnd, 0);
+        } else {
+          expect((texts[i].left + texts[i].right) / 2).toBeCloseTo((textStart + textEnd) / 2, 0);
+        }
+        expectHitBoxToCover(hitboxes[i], symbols[i], texts[i]);
+      }
+      expect(legend._getLegendItemAt(symbols[8].x, symbols[8].y)).toBe(legend.legendItems[8]);
+      expect(legend._getLegendItemAt(texts[8].right - 1, symbols[8].y)).toBe(legend.legendItems[8]);
+    });
+  });
 
   it('should cover right aligned text that is wider than a narrow vertical legend', function() {
     const chart = window.acquireChart({
@@ -1037,6 +1158,7 @@ describe('Legend block tests', function() {
   it('should update the hit boxes of a right legend whose generateLabels returns fewer items after the layout', function() {
     // fit() runs during the layout and sees 3 items. afterUpdate builds the
     // labels again and gets 1, so two hit boxes have no item.
+    const onLeave = vi.fn();
     let laidOut = false;
     const generateLabels = function() {
       const count = laidOut ? 1 : 3;
@@ -1059,12 +1181,18 @@ describe('Legend block tests', function() {
         }],
         options: {
           animation: false,
-          plugins: {legend: {position: 'right', labels: {generateLabels}}}
+          plugins: {legend: {position: 'right', labels: {generateLabels}, onLeave}}
         }
       });
     }).not.toThrow();
     expect(chart.legend.legendHitBoxes.length).toBe(3);
     expect(chart.legend.legendItems.length).toBe(1);
+
+    const [item, empty] = chart.legend.legendHitBoxes;
+    chart.legend.handleEvent({type: 'mousemove', x: item.left + 1, y: item.top + 1});
+    chart.legend.handleEvent({type: 'mousemove', x: empty.left + 1, y: empty.top + 1});
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(chart.legend._hoveredItem).toBeNull();
   });
 
   it('should pick up the first item when the property is an array', function() {
@@ -1462,61 +1590,443 @@ describe('Legend block tests', function() {
     }
   });
 
-  ['top', 'right'].forEach(function(position) {
-    it('should draw a ' + position + ' legend whose generateLabels returns more items after the layout', function() {
-      // fit() runs during the layout and sees 2 items. afterUpdate builds the
-      // labels again and gets 30, so most of the drawn items have no hit box.
-      let laidOut = false;
-      const generateLabels = function() {
-        const count = laidOut ? 30 : 2;
-        return Array.from({length: count}, (_, i) => ({text: 'item' + i, fillStyle: 'red'}));
-      };
-      const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+  it.each(['top', 'bottom'])('should start the row after a three-line label below its third line in a %s legend', function(position) {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['line 1', 'line 2', 'line 3'], data: [1]},
+          {label: 'next row', data: [2]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position}}}
+    }, {canvas: {width: 120, height: 300}});
+    // The y each text was drawn at.
+    const drawn = {};
+    fillText.mock.calls.forEach(function(args) {
+      drawn[args[0]] = args[2];
+    });
+    fillText.mockRestore();
+    const {legend} = chart;
+    const [multi, next] = legend.legendHitBoxes;
+    const {lineHeight} = legend._labelLayout.font;
 
-      let chart;
-      expect(function() {
-        chart = acquireChart({
-          type: 'bar',
-          data: {
-            labels: ['A'],
-            datasets: [{data: [1]}]
+    expect(next.row).toBe(1);
+    // The text of the next row is below the third line, and so is its hit box.
+    expect(drawn['next row'] - lineHeight / 2).toBeGreaterThanOrEqual(drawn['line 3'] + lineHeight / 2);
+    expect(multi.height).toBeCloseTo(3 * lineHeight, 5);
+    expect(next.top).toBeGreaterThanOrEqual(multi.top + multi.height);
+    // The legend is tall enough for both rows.
+    expect(legend.bottom).toBeGreaterThanOrEqual(next.top + next.height);
+  });
+
+  it.each(['top', 'left'])('should make a multi-line item as tall as a box taller than its lines in a %s legend', function(position) {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['a', 'b'], data: [1]},
+          {label: 'next', data: [2]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position, labels: {boxHeight: 40}}}}
+    }, {canvas: {width: 120, height: 300}});
+    const [multi, next] = chart.legend.legendHitBoxes;
+
+    expect(multi.height).toBe(40);
+    // The next item, in the next row or below in the column, starts below the box.
+    expect(next.top).toBeGreaterThanOrEqual(multi.top + 40);
+  });
+
+  it('should make each row of a top legend as tall as its own tallest item', function() {
+    const long = 'a label long enough to take a row of its own';
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['three', 'line', 'label'], data: [1]},
+          {label: 'short', data: [1]},
+          {label: long, data: [1]},
+          {label: long + '!', data: [1]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position: 'top'}}}
+    }, {canvas: {width: 320, height: 400}});
+    const {legendHitBoxes: boxes, _labelLayout: {font, itemHeight}, options: {labels: {padding}}} = chart.legend;
+
+    expect(boxes.map(box => box.row)).toEqual([0, 0, 1, 2]);
+    // The short item keeps its height; the row takes the three lines.
+    expect(boxes[1].height).toBe(itemHeight);
+    expect(boxes[1].top).toBe(boxes[0].top);
+    expect(boxes[2].top - boxes[0].top).toBeCloseTo(3 * font.lineHeight + padding, 5);
+    // The row after it is a one-line row again.
+    expect(boxes[3].top - boxes[2].top).toBeCloseTo(itemHeight + padding, 5);
+  });
+
+  it('should keep the height of an empty top legend', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{data: [1]}]},
+      options: {plugins: {legend: {
+        labels: {generateLabels: () => []},
+        title: {display: true, text: 'Title'}
+      }}}
+    });
+    const {legend} = chart;
+
+    expect(legend.legendHitBoxes.length).toBe(0);
+    // Only the title and the legend's fixed 10 pixels.
+    expect(legend.height).toBe(legend._computeTitleHeight() + 10);
+  });
+
+  it.each(['top', 'left'])('should keep the last line clickable beside a tall box in a %s legend', function(position) {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['one', 'two', 'three', 'four'], data: [1]},
+          {label: 'next', data: [2]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position, maxWidth: 140, labels: {boxHeight: 60}}}}
+    }, {canvas: {width: 300, height: 400}});
+    const [, x, y] = fillText.mock.calls.find(([text]) => text === 'four');
+    fillText.mockRestore();
+
+    expect(chart.legend._getLegendItemAt(x + 1, y)).toBe(chart.legend.legendItems[0]);
+  });
+
+  it('should keep the first line centered when both lines fit beside a tall box', function() {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{label: ['one', 'two'], data: [1]}]},
+      options: {animation: false, plugins: {legend: {labels: {boxHeight: 60}}}}
+    });
+    const [, , y] = fillText.mock.calls.find(([text]) => text === 'one');
+    fillText.mockRestore();
+
+    expect(y).toBeCloseToPixel(chart.legend.legendHitBoxes[0].top + 30);
+  });
+
+  it('should make an array label in a top legend as wide as its widest line', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{label: ['WWWW', 'i'], data: [1]}]},
+      options: {plugins: {legend: {position: 'top'}}}
+    });
+    const {legend} = chart;
+    const {font, boxWidth} = legend._labelLayout;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.font = font.string;
+    const widest = ctx.measureText('WWWW').width;
+    // The array as one string, which is what was measured before.
+    expect(widest).toBeLessThan(ctx.measureText('WWWW,i').width);
+    ctx.restore();
+
+    const width = boxWidth + font.size / 2 + widest;
+    expect(legend.legendHitBoxes[0].width).toBeCloseTo(width, 5);
+    expect(legend.lineWidths).toEqual([width + legend.options.labels.padding]);
+  });
+
+  it('should draw the labels in the font they were laid out with', function() {
+    const defaultSize = Chart.defaults.font.size;
+    const chart = acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{label: 'first', data: [1]}]},
+      options: {animation: false}
+    });
+    // The canvas normalizes the font string it is given.
+    chart.ctx.font = Chart.helpers.toFont(chart.legend.options.labels.font).string;
+    const laidOut = chart.ctx.font;
+    const fonts = [];
+    vi.spyOn(chart.ctx, 'fillText').mockImplementation(function(text) {
+      if (text === 'first') {
+        fonts.push(chart.ctx.font);
+      }
+    });
+
+    try {
+      // A render without an update keeps the layout, so the size must not change either.
+      Chart.defaults.font.size = 42;
+      chart.render();
+    } finally {
+      Chart.defaults.font.size = defaultSize;
+    }
+
+    expect(fonts).toEqual([laidOut]);
+  });
+
+  it.each(['top', 'right'])('should draw a %s legend whose generateLabels returns more items after the layout', function(position) {
+    // fit() runs during the layout and sees 2 items. afterUpdate builds the
+    // labels again and gets 30, so most of the drawn items have no hit box.
+    let laidOut = false;
+    const generateLabels = function() {
+      const count = laidOut ? 30 : 2;
+      return Array.from({length: count}, (_, i) => ({text: 'item' + i, fillStyle: 'red'}));
+    };
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+
+    let chart;
+    expect(function() {
+      chart = acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['A'],
+          datasets: [{data: [1]}]
+        },
+        plugins: [{
+          id: 'growLabels',
+          beforeLayout() {
+            laidOut = false;
           },
-          plugins: [{
-            id: 'growLabels',
-            beforeLayout() {
-              laidOut = false;
-            },
-            afterLayout() {
-              laidOut = true;
-            }
-          }],
-          options: {
-            responsive: false,
-            animation: false,
-            plugins: {
-              legend: {
-                position: position,
-                labels: {generateLabels: generateLabels}
-              }
+          afterLayout() {
+            laidOut = true;
+          }
+        }],
+        options: {
+          responsive: false,
+          animation: false,
+          plugins: {
+            legend: {
+              position: position,
+              labels: {generateLabels: generateLabels}
             }
           }
-        }, {
-          canvas: {
-            width: 256,
-            height: 180
-          }
-        });
-      }).not.toThrow();
-      expect(chart.legend.legendHitBoxes.length).toBe(2);
-      expect(chart.legend.legendItems.length).toBe(30);
+        }
+      }, {
+        canvas: {
+          width: 256,
+          height: 180
+        }
+      });
+    }).not.toThrow();
+    expect(chart.legend.legendHitBoxes.length).toBe(2);
+    expect(chart.legend.legendItems.length).toBe(30);
 
-      // Only the items that have a hit box are drawn.
-      const drawn = fillText.mock.calls.map(args => args[0]).filter(text => text.startsWith('item'));
-      expect(drawn).toEqual(['item0', 'item1']);
+    // Only the items that have a hit box are drawn.
+    const drawn = fillText.mock.calls.map(args => args[0]).filter(text => text.startsWith('item'));
+    expect(drawn).toEqual(['item0', 'item1']);
+  });
+
+  it.each(['top', 'left'])('should not measure text when drawing a %s legend', function(position) {
+    // fit() measures every item, so draw() only reads the hit boxes. A hidden
+    // item is struck through, and that decoration still measures its line.
+    const chart = acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: 'first', data: [1]},
+          {label: ['second', 'on two lines'], data: [2]},
+          {label: 'third', data: [3]}
+        ]
+      },
+      options: {
+        animation: false,
+        plugins: {
+          legend: {
+            position,
+            title: {display: true, text: 'Title'}
+          }
+        }
+      }
+    });
+    const measureText = vi.spyOn(chart.ctx, 'measureText');
+
+    chart.draw();
+
+    expect(measureText).not.toHaveBeenCalled();
+  });
+
+  describe('wrapping within maxWidth and maxHeight', function() {
+    function legendWith(position, legendOptions, count, text) {
+      return window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A'], datasets: Array.from({length: count}, (_, i) => ({label: text(i), data: [i]}))},
+        options: {animation: false, plugins: {legend: {position, ...legendOptions}}}
+      }, {canvas: {width: 600, height: 400}}).legend;
+    }
+
+    it('should wrap a right legend into columns within maxHeight', function() {
+      const legend = legendWith('right', {maxHeight: 100}, 12, i => 'Dataset ' + i);
+      const boxes = legend.legendHitBoxes;
+      const first = boxes[0].top;
+
+      expect(new Set(boxes.map(box => box.col)).size).toBeGreaterThanOrEqual(2);
+      boxes.forEach(function(box) {
+        expect(box.top + box.height - first).toBeLessThanOrEqual(100);
+      });
+      // The legend's box keeps the full height.
+      expect(legend.height).toBe(legend.chart.height);
+    });
+
+    it('should wrap a top legend into rows within maxWidth', function() {
+      const legend = legendWith('top', {maxWidth: 150}, 6, i => 'Dataset ' + i);
+      const boxes = legend.legendHitBoxes;
+      const rows = [...new Set(boxes.map(box => box.row))];
+
+      expect(rows.length).toBeGreaterThanOrEqual(2);
+      rows.forEach(function(row) {
+        const inRow = boxes.filter(box => box.row === row);
+        const left = Math.min(...inRow.map(box => box.left));
+        const right = Math.max(...inRow.map(box => box.left + box.width));
+        expect(right - left).toBeLessThanOrEqual(150);
+      });
+      // The legend's box keeps the full width.
+      expect(legend.width).toBe(legend.chart.width);
+    });
+
+    // Items without text are exactly boxWidth + fontSize / 2 = 46 wide and
+    // fontSize = 12 tall, so the sums below have no rounding.
+    const emptyText = () => '';
+    const labels = {font: {size: 12}, boxWidth: 40, padding: 10};
+
+    it('should not wrap a row whose width with its padding equals maxWidth', function() {
+      // Two items and three paddings: 46 + 46 + 3 * 10.
+      const legend = legendWith('top', {maxWidth: 122, labels}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.row)).toEqual([0, 0, 1]);
+    });
+
+    it('should wrap a row one pixel wider than maxWidth', function() {
+      const legend = legendWith('top', {maxWidth: 121, labels}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.row)).toEqual([0, 1, 2]);
+    });
+
+    it('should not wrap a column whose height with its padding equals maxHeight', function() {
+      // Two items and three paddings: 12 + 12 + 3 * 10.
+      const legend = legendWith('right', {maxHeight: 54, labels}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.col)).toEqual([0, 0, 1]);
+    });
+
+    it('should wrap a column one pixel taller than maxHeight', function() {
+      const legend = legendWith('right', {maxHeight: 53, labels}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.col)).toEqual([0, 1, 2]);
+    });
+
+    it('should count the title in maxHeight', function() {
+      // Taller than an item and its padding, so that the third item would fit beside it.
+      const title = {display: true, text: 'Title', padding: 20};
+      const titleHeight = legendWith('right', {title, labels}, 3, emptyText)._computeTitleHeight();
+      const legend = legendWith('right', {maxHeight: 54 + titleHeight, title, labels}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.col)).toEqual([0, 0, 1]);
+    });
+
+    it('should fit a top legend to maxWidth before the layout places it', function() {
+      // The layout then gives the legend the full width of its box.
+      const legend = legendWith('top', {maxWidth: 150}, 6, i => 'Dataset ' + i);
+      legend.fit();
+
+      expect(legend.width).toBe(150);
+    });
+
+    it('should put one item in each row when maxWidth is smaller than an item', function() {
+      const legend = legendWith('top', {maxWidth: 30}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.row)).toEqual([0, 1, 2]);
+    });
+
+    it('should put every item in its own column when maxHeight is the title height', function() {
+      const title = {display: true, text: 'Title'};
+      const titleHeight = legendWith('right', {title}, 3, emptyText)._computeTitleHeight();
+      const legend = legendWith('right', {maxHeight: titleHeight, title}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.col)).toEqual([0, 1, 2]);
+    });
+
+    it('should not limit the wrapping when maxWidth is 0', function() {
+      const legend = legendWith('top', {maxWidth: 0}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.row)).toEqual([0, 0, 0]);
+    });
+
+    it('should not limit the wrapping when maxHeight is 0', function() {
+      const legend = legendWith('right', {maxHeight: 0}, 3, emptyText);
+
+      expect(legend.legendHitBoxes.map(box => box.col)).toEqual([0, 0, 0]);
+    });
+
+    it('should not limit the height of a top legend when maxWidth and maxHeight are 0', function() {
+      const legend = legendWith('top', {maxWidth: 0, maxHeight: 0}, 3, emptyText);
+
+      expect(legend.height).toBeGreaterThan(0);
+    });
+
+    it('should not limit the width of a right legend when maxWidth is 0', function() {
+      const legend = legendWith('right', {maxWidth: 0}, 3, emptyText);
+
+      expect(legend.width).toBeGreaterThan(0);
+    });
+
+    it('should limit the height of a top legend to maxHeight', function() {
+      const legend = legendWith('top', {maxHeight: 30}, 12, i => 'A long dataset label ' + i);
+
+      // The rows need more, but the other axis is clamped.
+      expect(legend.height).toBeLessThanOrEqual(30);
+    });
+
+    it('should limit the height of a top legend without maxHeight to the height the layout offers', function() {
+      const legend = legendWith('top', {}, 40, i => 'A long dataset label ' + i);
+      const lastBox = legend.legendHitBoxes[legend.legendHitBoxes.length - 1];
+
+      // The rows need more than the layout offers.
+      expect(lastBox.top + lastBox.height - legend.top).toBeGreaterThan(legend.maxHeight);
+      expect(legend.height).toBe(legend.maxHeight);
+    });
+
+    it('should fit a right legend to maxHeight before the layout places it', function() {
+      // The layout then gives the legend the full height of its box.
+      const legend = legendWith('right', {maxHeight: 100}, 12, i => 'Dataset ' + i);
+      legend.fit();
+
+      expect(legend.height).toBe(100);
     });
   });
 
   describe('config update', function() {
+    it('should preserve tooltip callbacks when chart options are reapplied with a hidden legend', function() {
+      const filter = vi.fn(() => true);
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: []},
+        options: {
+          animation: false,
+          scales: {x: {type: 'time'}},
+          plugins: {
+            legend: {display: false},
+            tooltip: {filter}
+          }
+        }
+      });
+
+      const previousOptions = chart.options;
+      previousOptions.scales.x.ticks.maxTicksLimit = 4;
+      chart.update();
+
+      Object.assign(chart.options, previousOptions);
+      chart.data.datasets = [{data: [{x: 1700000000000, y: 4}, {x: 1700000010000, y: 5}]}];
+      chart.update();
+
+      const point = chart.getDatasetMeta(0).data[0];
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], point);
+      expect(filter).toHaveBeenCalledTimes(1);
+      expect(chart.legend.options.display).toBe(false);
+      expect(chart.scales.x.type).toBe('time');
+      expect(chart.scales.x.options.ticks.maxTicksLimit).toBe(4);
+    });
+
     it('should update the options', function() {
       var chart = acquireChart({
         type: 'line',

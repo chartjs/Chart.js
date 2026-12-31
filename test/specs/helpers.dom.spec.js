@@ -127,6 +127,27 @@ describe('DOM helpers tests', function() {
     document.body.removeChild(div);
   });
 
+  it('should preserve fractional percentages and pixels in canvas size limits', function() {
+    const div = document.createElement('div');
+    div.style.width = '800px';
+    div.style.height = '400px';
+    const canvas = document.createElement('canvas');
+    div.appendChild(canvas);
+    document.body.appendChild(div);
+
+    try {
+      canvas.style.maxWidth = '0.5%';
+      canvas.style.maxHeight = '50.5%';
+      expect(helpers.getMaximumSize(canvas)).toEqual({width: 4, height: 202});
+
+      canvas.style.maxWidth = '250.5px';
+      canvas.style.maxHeight = '150.5px';
+      expect(helpers.getMaximumSize(canvas)).toEqual({width: 250.5, height: 150.5});
+    } finally {
+      div.remove();
+    }
+  });
+
   it ('should get the maximum width of a node that has a percentage max-width style', function() {
     // Create div with fixed size as a test bed
     var div = document.createElement('div');
@@ -278,6 +299,25 @@ describe('DOM helpers tests', function() {
     expect(canvas.style.height).toBe(`${chartHeight}px`);
   });
 
+  it ('should stop reporting a change once a fractional size is applied', function() {
+    var chart = window.acquireChart({}, {
+      canvas: {
+        width: 300,
+        height: 150,
+      }
+    });
+
+    chart.width = 300.4;
+    chart.height = 150.2;
+
+    // the canvas keeps whole pixels only so a fractional size still has to settle
+    expect(helpers.retinaScale(chart, 2, true)).toBe(true);
+    expect(helpers.retinaScale(chart, 2, true)).toBe(false);
+
+    expect(chart.canvas.width).toBe(600);
+    expect(chart.canvas.height).toBe(300);
+  });
+
   describe('getRelativePosition', function() {
     it('should use offsetX/Y when available', function() {
       const event = {offsetX: 50, offsetY: 100};
@@ -368,6 +408,38 @@ describe('DOM helpers tests', function() {
       const pos3 = helpers.getRelativePosition(event, chart3);
       expect(Math.abs(pos3.x - Math.round((event.clientX - rect3.x - 10) / 360 * 400))).toBeLessThanOrEqual(1);
       expect(Math.abs(pos3.y - Math.round((event.clientY - rect3.y - 10) / 360 * 400))).toBeLessThanOrEqual(1);
+    });
+
+    it.each([
+      {style: '', scaleX: 0.5, scaleY: 0.5, expected: {x: 50, y: 100}},
+      {style: '', scaleX: 2, scaleY: 0.5, expected: {x: 50, y: 100}},
+      {style: 'padding: 10px; border: 5px solid black', scaleX: 1, scaleY: 1, expected: {x: 41, y: 100}},
+      {style: 'padding: 10px; border: 5px solid black', scaleX: 1.5, scaleY: 1.5, expected: {x: 41, y: 100}}
+    ])('should account for scale($scaleX, $scaleY) in the clientX/Y fallback with style "$style"', function({style, scaleX, scaleY, expected}) {
+      const chart = window.acquireChart({options: {devicePixelRatio: 2}}, {canvas: {height: 200, width: 200, style}});
+      const {canvas} = chart;
+      canvas.parentNode.style.transform = `scale(${scaleX}, ${scaleY})`;
+      const rect = canvas.getBoundingClientRect();
+      const touch = {
+        clientX: rect.left + 50 * scaleX,
+        clientY: rect.top + 100 * scaleY
+      };
+
+      expect(helpers.getRelativePosition({touches: [touch]}, chart)).toEqual(expected);
+      // offsetX/Y of a mouse event are right without the scale.
+      let mouse;
+      canvas.addEventListener('mousemove', (event) => {
+        mouse = helpers.getRelativePosition(event, chart);
+      });
+      canvas.dispatchEvent(new MouseEvent('mousemove', touch));
+      expect(mouse).toEqual(expected);
+    });
+
+    it('should return a position for a touch on a hidden canvas', function() {
+      const chart = window.acquireChart({}, {canvas: {height: 200, width: 200}});
+      chart.canvas.style.display = 'none';
+
+      expect(helpers.getRelativePosition({touches: [{clientX: 50, clientY: 100}]}, chart)).toEqual({x: 50, y: 100});
     });
 
     it ('should get the correct relative position for a node in a ShadowRoot', function() {
@@ -475,6 +547,56 @@ describe('DOM helpers tests', function() {
 
       expect(chartPosition).not.toBeNull();
       expect(nativePosition).toEqual({x: chartPosition.x, y: chartPosition.y});
+    });
+
+    const acquireBarChart = (wrapperStyle = '', canvasStyle = '') => window.acquireChart({
+      type: 'bar',
+      data: {labels: ['a', 'b', 'c'], datasets: [{data: [10, 20, 30]}]},
+      options: {responsive: false, animation: false}
+    }, {
+      canvas: {height: 200, width: 300, style: canvasStyle},
+      wrapper: {style: 'position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; ' + wrapperStyle}
+    });
+
+    it.each([
+      {on: 'the container', style: 'zoom: 2', zoom: 2},
+      {on: 'the container', style: 'zoom: 0.5', zoom: 0.5},
+      {on: 'the canvas', style: 'zoom: 2', zoom: 2},
+      {on: 'the container', style: 'transform: rotate(90deg)', zoom: 1, rotated: true},
+      {on: 'the container', style: 'zoom: 1.5; transform: rotate(90deg)', zoom: 1.5, rotated: true}
+    ])('should activate the hovered element with $style on $on', async function({on, style, zoom, rotated}) {
+      const chart = on === 'the canvas' ? acquireBarChart('', style) : acquireBarChart(style);
+      const {x, y} = chart.getDatasetMeta(0).data[1].getCenterPoint();
+      const {width} = chart.canvas.getBoundingClientRect();
+
+      // Relative to the top left corner of the canvas on the screen, in zoomed pixels.
+      const point = rotated ? {x: width - y * zoom, y: x * zoom} : {x: x * zoom, y: y * zoom};
+      await triggerMouseEvent(chart, 'mousemove', point);
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+    });
+
+    it('should activate the hovered element in a browser without currentCSSZoom', async function() {
+      const chart = acquireBarChart();
+      Object.defineProperty(chart.canvas, 'currentCSSZoom', {value: undefined});
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1].getCenterPoint());
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
+    });
+
+    // Firefox on a desktop has no Touch.
+    it.skipIf(typeof Touch === 'undefined')('should activate the touched element with zoom: 2 on the container', async function() {
+      const chart = acquireBarChart('zoom: 2');
+      const {x, y} = chart.getDatasetMeta(0).data[1].getCenterPoint();
+      const {left, top} = chart.canvas.getBoundingClientRect();
+      const touch = new Touch({identifier: 1, target: chart.canvas, clientX: left + x * 2, clientY: top + y * 2});
+
+      const touched = new Promise((resolve) => window.afterEvent(chart, 'touchmove', resolve));
+      chart.canvas.dispatchEvent(new TouchEvent('touchmove', {touches: [touch]}));
+      await touched;
+
+      expect(chart.getActiveElements().map(({index}) => index)).toEqual([1]);
     });
   });
 
@@ -619,5 +741,19 @@ describe('DOM helpers tests', function() {
     expect(helpers.getMaximumSize(target, undefined, undefined, 2)).toEqual(expect.objectContaining({width: 800, height: 400}));
 
     document.body.removeChild(container);
+  });
+
+  it('should not throw when element.ownerDocument.defaultView is null', () => {
+    const detachedDoc = document.implementation.createHTMLDocument('');
+    const container = detachedDoc.createElement('div');
+    const canvas = detachedDoc.createElement('canvas');
+    container.appendChild(canvas);
+    detachedDoc.body.appendChild(container);
+
+    expect(canvas.ownerDocument.defaultView).toBeNull();
+    expect(() => helpers.getStyle(canvas, 'padding-top')).not.toThrow();
+    expect(helpers.getStyle(canvas, 'padding-top')).toBe('');
+    expect(() => helpers.getMaximumSize(canvas, 200, 100)).not.toThrow();
+    expect(helpers.getMaximumSize(canvas, 200, 100)).toEqual({width: 200, height: 100});
   });
 });
