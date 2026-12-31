@@ -3634,6 +3634,8 @@ class RadarController_2 extends DatasetController_2 {
     // (undocumented)
     static defaults: any;
     // (undocumented)
+    draw(): void;
+    // (undocumented)
     protected getLabelAndValue(index: number): {
         label: string;
         value: string;
