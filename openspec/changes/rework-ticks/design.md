@@ -96,6 +96,15 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   - labelling and measuring every tick, the upper bound, adds about 145 ms and 52 garbage collections over the run.
   `sampleSize` then limits only label measuring, as `_getLabelSizes` already does.
 - **`bounds: 'data'`:** ticks move onto the grid and the data bounds follow `includeBounds`, in 4.7.0.
+- **Offset grid lines on category axes only (P12)**, decided 2026-12-31. The rule was first written for every axis. The review of #12650 showed that it does not hold on a time axis, where the generated ticks are steps of the time unit and not the places of the bars. Lines through bars at 450 px, default options:
+
+  | Bars | master | the rule on every axis |
+  |---|---|---|
+  | 20 daily bars at midnight | 10 | 0 |
+  | 20 daily bars at noon | 0 | 11, every line |
+  | 10 bars two days apart | 0 | 11, every line |
+
+  A patch must not break the charts that are right. Of 396 time charts the rule improved 56 and made 134 worse. A linear axis with `offset` and `grid.offset` got a last cell of about 6 px beside cells of 23 px. Time axes get a piece of their own, with a rule that looks at the data. No such rule has been tried, so the piece is not in the table yet.
 
 ### Values
 
@@ -146,8 +155,9 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - **The number of labels that fit is counted from tick values.** It is the span from the first to the last tick over the axis range (`_startValue`, `_valueRange`), times the axis length, divided by the label size.
   - It is never more than today's count. When the span is not finite, today's count is used.
   - Pixels are not used, because radial axes have none.
-- **Offset grid lines go on the boundaries of the generated ticks.**
-  - The scale keeps the generated list, after `afterBuildTicks` and before nulls are removed and ticks are skipped.
+- **On a category axis, offset grid lines go on the boundaries of the generated ticks.** Other axes keep master's lines.
+  - A scale says that its generated ticks are slots of the data with a protected flag, `_ticksAreSlots`, which only the category scale sets. A test of `type === 'category'` would leave out scales that extend the category scale under another id.
+  - With `grid.offset`, such a scale keeps the generated list, after `afterBuildTicks` and before nulls are removed and ticks are skipped.
   - Each drawn tick's line goes midway to its neighbour in that list, plus one closing line after the last generated tick.
   - Keeping the list, rather than an index on each tick, stays right when a hook filters `scale.ticks`.
 - **`ticks.autoSkipKeepEnds`** keeps the last tick (the first is always kept).
@@ -217,7 +227,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   Each piece names its baselines, and the reviewer looks at them.
 - **Label text changes in a patch (P7).** Quarter-step axes go from "0.3" to "0.25", bound labels gain digits, and scientific labels gain or lose digits. Every changed label was wrong or a duplicate.
 - **Time axes change in a patch (P9, P10).** Which time ticks are drawn changes when majors are enabled. Log axes change with P10 too (decided by the user).
-- **Grid lines move in a patch (P12).** It moves the lines in every bar chart that skips labels with `grid.offset`. That is the bug, but users will see it.
+- **Grid lines move in a patch (P12).** It moves the lines in every bar chart with a category axis that skips labels with `grid.offset`. That is the bug, but users will see it.
 - **Readers of the kept tick count.** The linear offset padding (`configure`), the time offsets and the bar width read it. P11, P16 and P17 change that count on some charts. Each adds a fixture for a linear axis with `offset`, and P16 adds one for bars on a time axis.
 - **Callback cost (P14).** The label callback runs once per generated tick (measured above).
 - **Test files.**
@@ -241,7 +251,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 | P9 | #12287 with changes: even majors detected from the first gap; category and log specs instead of its time test | `src/core/core.scale.autoskip.js`, `test/specs/core.scale.autoskip.unit.spec.js` (new) | majors 0/30/60/90 of 120: gaps 4 and 5 | ~45 | | #10373 | | 4.6.x |
 | P10 | The same whole step from each major between uneven majors | `src/core/core.scale.autoskip.js`, same spec, new time autoskip-major-uneven fixture | majors 0/31/59/90/120/151 of 181: gaps 8, 8, 7, 8, … | ~70 | P9 (same file) | | #10373 | 4.6.x |
 | P11 | The number of labels that fit is counted from tick values | same, plus a radar spec | linear 0..1000 at 600 px with ticks over 0..500: labels 11.3 px apart | ~50 | P10 (same file) | #9614 | | 4.6.x |
-| P12 | Offset grid lines on the boundaries of the generated ticks | `src/core/core.scale.js`, `docs/axes/styling.md`, `test/specs/core.scale.grid.spec.js` (new), bar fixtures | 12 categories at 300 px: lines on categories, first cell 33.5 px; the same with a callback returning `null` for odd indexes | ~80 | P8 (same file); #11188 (same lines region) | | #12100, #11278 | 4.6.x |
+| P12 | Offset grid lines of a category axis on the boundaries of the generated ticks (#12650) | `src/core/core.scale.js`, `src/scales/scale.category.js`, `docs/axes/styling.md`, `etc/*.api.md`, `test/specs/core.scale.grid.spec.js` (new), bar fixtures | 12 categories at 300 px: lines on categories, first cell 33.5 px; the same with a callback returning `null` for odd indexes | ~80 | P8 (same file); #11188 (same lines region) | | #12100, #11278 | 4.6.x |
 | P13 | feat: `ticks.precision` caps label digits | `src/core/core.ticks.js`, `test/specs/core.ticks.spec.js`, `docs/axes/cartesian/linear.md` (precision) | `precision: 1` on 0.1234567..0.8765432: edges "0.12", "0.88" | ~30 | P7 (same file) | | #11954 | 4.7.0 |
 | P14 | feat: the label callback runs once on every generated tick, with full-set indexes; no second pass | `src/core/core.scale.js`, `test/specs/core.scale.labels.spec.js` (new), `docs/axes/_common_ticks.md` and `docs/general/performance.md` (`sampleSize`) | 50 categories, `sampleSize: 5`, i % 7: L0 and a misplaced L7 | ~60 | P12 (same file) | | | 4.7.0 |
 | P15 | feat: with `bounds: 'data'` ticks are on the grid and the data bounds follow `includeBounds` | `src/scales/scale.linearbase.js`, `test/specs/scale.linear.spec.js`, `docs/axes/cartesian/_common_ticks.md`, `docs/axes/cartesian/index.md`, `controller.line/stacking/bounds-data.png` | [0, 97] with `includeBounds: false` shows 97; [0.31, 0.97] gives 0.41 | ~120 + png | P5 (same file) | | #10066 | 4.7.0 |
@@ -267,7 +277,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - **P2, P3, P5 → P11, P17:** linear tick values are finite and strictly increasing before `reverse`. They are on multiples of the spacing, except a bound tick and, when a nice bound falls back to the data bound, the ticks counted from it. No tick repeats.
 - **P5 → P15:** a non-finite range gives the two data bounds as ticks.
 - **P7 → P13, P14:** the formatter's output depends only on the value and the tick list passed.
-- **P12 → P14:** the scale keeps the generated tick list (after `afterBuildTicks`, before nulls are removed and ticks are skipped) in a private field. `scale.ticks` stays the kept list of original tick objects, in order.
+- **P12 → P14:** a category scale with `grid.offset` keeps the generated tick list (after `afterBuildTicks`, before nulls are removed and ticks are skipped) in the private field `_generatedTicks`. On every other scale the field is `null`, so P14 does not read it: P14 calls the callback before any tick is removed, when `scale.ticks` is still the full list. After skipping, `scale.ticks` stays the kept list of original tick objects, in order.
 - **P14:** the label callback is called once per generated tick, with its index in the generated list and that list. A `''` label survives skipping and takes a slot. Only `null` or `undefined` removes a tick.
 - **P16 → P17, P18:** the option is `ticks.autoSkipKeepEnds`, a boolean whose default lives in `core.scale.defaults.js` only.
 - **P17:** autoskip calls a scale method, when the scale has one, to pick the values to keep. It returns `null` to fall back to index skipping.

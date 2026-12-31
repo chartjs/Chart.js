@@ -57,7 +57,7 @@ The number of labels that fit SHALL be counted over the span of the axis that th
 
 ### Requirement: Offset grid lines stay between categories
 
-With `grid.offset`, each drawn tick SHALL have its grid line on the boundary before it among the generated ticks (whether they were skipped or removed by a `null` label), and one line SHALL close the last generated tick. When nothing is skipped or removed the lines SHALL be where they are today.
+On a category axis with `grid.offset`, each drawn tick SHALL have its grid line on the boundary before it among the generated ticks (whether they were skipped or removed by a `null` label), and one line SHALL close the last generated tick. When nothing is skipped or removed the lines SHALL be where they are today. On other axis types the lines SHALL be where they are today.
 
 #### Scenario: Every other label skipped
 
@@ -67,6 +67,11 @@ With `grid.offset`, each drawn tick SHALL have its grid line on the boundary bef
 #### Scenario: Odd labels removed by the callback
 
 - **WHEN** the same chart has a callback that returns `null` for odd indexes
+- **THEN** no grid line crosses a bar
+
+#### Scenario: Time axis
+
+- **WHEN** a bar chart 450 px wide has 10 bars two days apart on a time axis and labels are skipped
 - **THEN** no grid line crosses a bar
 
 ### Requirement: The ends can be kept when skipping

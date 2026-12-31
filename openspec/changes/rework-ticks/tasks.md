@@ -88,12 +88,13 @@
 - [x] 11.2 Count the span from `_startValue` and `_valueRange`. Take the smaller of this count and today's, and use today's count when the span is not finite.
 - [x] 11.3 The pull request says `Part of #9614`.
 
-## 12. P12: Offset grid lines on boundaries
+## 12. P12: Offset grid lines on category boundaries
 
 - [ ] 12.1 Add `test/specs/core.scale.grid.spec.js` for 12 categories at 300 px with `offset` and `grid.offset`:
   - with every other label skipped, the cells are equal and no line falls on a category (master: first cell 33.5 px, lines on 1, 3, …);
-  - the same holds with a callback that returns `null` for odd indexes.
-- [ ] 12.2 Keep the generated tick list on the scale: after `afterBuildTicks`, before null removal and before skipping.
+  - the same holds with a callback that returns `null` for odd indexes;
+  - on a time axis with skipped ticks the lines stay off the bars, as on master.
+- [ ] 12.2 On a category scale with `grid.offset`, keep the generated tick list: after `afterBuildTicks`, before null removal and before skipping.
 - [ ] 12.3 Place each kept tick's line midway to its neighbour in that list, plus one closing line. The lines stay where they are when nothing is skipped or removed.
 - [ ] 12.4 Update `docs/axes/styling.md` (`offset`) and the bar baselines that change. The pull request says `Closes #12100` and `Closes #11278`.
 
