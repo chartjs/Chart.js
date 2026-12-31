@@ -349,12 +349,33 @@ describe('Plugin.filler', function() {
       ]);
     });
 
-    it('should not fill to a hidden dataset if false', function() {
+    it('should fill past a hidden dataset if true', function() {
       const draw = (fill) => window.acquireChart({
         type: 'line',
         data: {
           labels: ['a', 'b'],
-          datasets: [{data: [1, 2], hidden: true}, {data: [4, 3], fill, backgroundColor: 'red'}]
+          datasets: [
+            {data: [1, 2]},
+            {data: [3, 3], hidden: true, fill: '-1'},
+            {data: [6, 5], fill, backgroundColor: 'red'}
+          ]
+        },
+        options: {animation: false}
+      }).canvas.toDataURL();
+
+      expect(draw('-1')).toBe(draw(0));
+      expect(draw('-1')).not.toBe(draw(false));
+    });
+
+    it.each([
+      ['hidden', {hidden: true}],
+      ['bar', {type: 'bar'}]
+    ])('should not fill to a %s dataset if false', function(_name, options) {
+      const draw = (fill) => window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2], ...options}, {data: [4, 3], fill, backgroundColor: 'red'}]
         },
         options: {animation: false, plugins: {filler: {propagate: false}}}
       }).canvas.toDataURL();
