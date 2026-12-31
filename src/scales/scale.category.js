@@ -69,6 +69,8 @@ export default class CategoryScale extends Scale {
     this._valueRange = 0;
     /** @type {any[]} */
     this._labels = undefined;
+    /** @type {boolean} @protected */
+    this._ticksAreSlots = true;
   }
 
   init(scaleOptions) {
