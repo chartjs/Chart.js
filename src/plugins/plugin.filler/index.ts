@@ -28,7 +28,7 @@ export default {
           index: i,
           fill: _decodeFill(line, i, count),
           chart,
-          axis: meta.iScale.axis,
+          axis: meta.indexAxis,
           scale: meta.vScale,
           line,
         };
