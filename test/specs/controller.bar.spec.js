@@ -534,6 +534,30 @@ describe('Chart.controllers.bar', function() {
 
       expect(skippedEdges(chart)).toEqual([['bottom', 'top'], ['bottom', 'top'], ['bottom'], ['top']]);
     });
+
+    it.each([
+      ['positive', 1, false, 'top'],
+      ['negative', -1, false, 'bottom'],
+      ['reversed negative', -1, true, 'top'],
+      ['zero-length', 0, false, 'top']
+    ])('should keep the outer end of a single %s bar in every stack', function(_name, value, reverse, far) {
+      const chart = createChart(['s', 't'].map(stack => ({data: [value], stack})), {
+        minBarLength: 5,
+        scales: {x: {stacked: true}, y: {stacked: true, reverse}}
+      });
+
+      expect(skippedEdges(chart).flat()).not.toContain(far);
+    });
+
+    it.each([
+      ['zero that is not drawn', {data: [0], stack: 's'}],
+      ['line', {type: 'line', data: [1], stack: 's'}]
+    ])('should not start the stack at a %s in the first dataset', function(_name, first) {
+      const chart = createChart([first, {data: [1], stack: 's'}, {data: [1], stack: 's'}]);
+      const edges = [1, 2].map(i => chart.getDatasetMeta(i).data[0].borderSkipped);
+
+      expect(edges).toEqual([{top: true}, {bottom: true}]);
+    });
   });
 
   it('should not throw when a dataset that shares its data is no longer stacked', function() {

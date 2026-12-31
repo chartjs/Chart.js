@@ -357,11 +357,10 @@ function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, st
   if (edge === 'middle' && stack) {
     properties.enableBorderRadius = true;
     const {_top, _bottom} = stack;
-    const first = _top === null || _bottom === null ? getFirstIndexInStack(stack, metas) : null;
-    if ((_top === null ? first : _top) === index) {
-      edge = top;
-    } else if ((_bottom === null ? first : _bottom) === index) {
-      edge = bottom;
+    if (_top === index || _bottom === index) {
+      edge = 'start';
+    } else if ((_top === null || _bottom === null) && getFirstIndexInStack(stack, metas) === index) {
+      edge = _top === null ? top : bottom;
     } else {
       res[parseEdge(bottom, start, end, reverse)] = true;
       edge = top;
