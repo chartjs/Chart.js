@@ -516,6 +516,9 @@ export default class BarController extends DatasetController {
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
     const {sharedOptions, includeOptions} = this._getSharedOptions(start, mode);
+    // `reverse` alone does not tell where values increase: a vertical category scale runs down without it
+    const direction = vScale.getPixelForDecimal(1) - vScale.getPixelForDecimal(0);
+    const reversedScale = horizontal ? direction < 0 : direction > 0;
 
     for (let i = start; i < start + count; i++) {
       const parsed: BarParsed = this.getParsed(i);
@@ -538,7 +541,7 @@ export default class BarController extends DatasetController {
         properties.options = sharedOptions || this.resolveDataElementOptions(i, bars[i].active ? 'active' : mode);
       }
       const options = properties.options || bars[i].options;
-      setBorderSkipped(properties, options, stack, index, !!vScale.options.reverse);
+      setBorderSkipped(properties, options, stack, index, reversedScale);
       setInflateAmount(properties, options, ruler.ratio);
       this.updateElement(bars[i], i, properties, mode);
     }
