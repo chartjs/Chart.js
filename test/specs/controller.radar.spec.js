@@ -72,6 +72,90 @@ describe('Chart.controllers.radar', function() {
     expect(meta.data[3].draw.mock.calls.length).toBe(1);
   });
 
+  it.each([
+    ['without gaps', [20, 5, 18, 8, 15], false],
+    ['with a gap', [20, 5, null, 8, 15], false],
+    ['with a spanned gap', [20, 5, null, 8, 15], true]
+  ])('should curve the line without the filler plugin (%s)', function(_, data, spanGaps) {
+    const [withFiller, withoutFiller] = [{}, false].map((filler) => window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e'],
+        datasets: [{data, spanGaps, borderColor: 'red', fill: false, tension: 2}]
+      },
+      options: {
+        animation: false,
+        layout: {padding: 50},
+        plugins: {filler}
+      }
+    }));
+
+    expect(withFiller.getDatasetMeta(0).data[1].cp1x).toBeDefined();
+    expect(withoutFiller.toBase64Image()).toBe(withFiller.toBase64Image());
+  });
+
+  it('should curve an animated line without the filler plugin', async function() {
+    const [withFiller, withoutFiller] = await Promise.all([{}, false].map((filler) => new Promise((resolve) => {
+      const chart = window.acquireChart({
+        type: 'radar',
+        data: {
+          labels: ['a', 'b', 'c', 'd', 'e'],
+          datasets: [{data: [20, 5, 18, 8, 15], borderColor: 'red', fill: false, tension: 2}]
+        },
+        options: {
+          animation: {duration: 60, onComplete: () => resolve(chart)},
+          plugins: {filler}
+        }
+      });
+    })));
+
+    expect(withoutFiller.toBase64Image()).toBe(withFiller.toBase64Image());
+  });
+
+  it.each([
+    ['straight', {tension: 0}],
+    ['curved', {tension: 0.4}],
+    ['curved, with a gap', {tension: 0.4, data: [20, 5, null, 8, 15]}],
+    ['curved, with a spanned gap', {tension: 0.4, data: [20, 5, null, 8, 15], spanGaps: true}],
+    ['filled', {tension: 0.4, fill: true}],
+    ['with the indexAxis of the chart set', {tension: 0.4}, {indexAxis: 'y'}]
+  ])('should draw a line with monotone interpolation like one with the default interpolation (%s)', function(_, options, chartOptions) {
+    const [monotone, normal] = ['monotone', 'default'].map((cubicInterpolationMode) => window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e'],
+        datasets: [{data: [20, 5, 18, 8, 15], borderColor: 'red', fill: false, cubicInterpolationMode, ...options}]
+      },
+      options: {
+        animation: false,
+        ...chartOptions
+      }
+    }));
+
+    expect(monotone.toBase64Image()).toBe(normal.toBase64Image());
+  });
+
+  it('should draw the line when the first update of a dataset is a resize', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3], tension: 0.4}]
+      },
+      options: {
+        animation: false
+      }
+    });
+
+    chart.data.datasets.push({data: [3, 1, 2], tension: 0.4});
+
+    chart.resize(300, 300);
+    const resized = chart.toBase64Image();
+    chart.update();
+
+    expect(resized).toBe(chart.toBase64Image());
+  });
+
   it('should draw all elements with object notation and default key', function() {
     var chart = window.acquireChart({
       type: 'radar',

@@ -90,8 +90,10 @@ function getCanvasPosition(
   let box = false;
   let x, y;
   if (useOffsetPos(offsetX, offsetY, e.target)) {
-    x = offsetX;
-    y = offsetY;
+    // offsetX/Y include CSS zoom, the chart size does not.
+    const zoom = (canvas as HTMLCanvasElement & {currentCSSZoom?: number}).currentCSSZoom || 1;
+    x = offsetX / zoom;
+    y = offsetY / zoom;
   } else {
     const rect = canvas.getBoundingClientRect();
     // clientX/Y and the rect include CSS transforms, the chart size does not.

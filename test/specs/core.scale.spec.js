@@ -733,6 +733,92 @@ describe('Core.scale', function() {
 
   });
 
+  describe('border drawn before the grid', function() {
+    // The border has to be at the edge of the scale that touches the chart area.
+    function expectBorders(chart) {
+      const {ctx, chartArea, scales: {x, y}} = chart;
+      const midX = Math.round((chartArea.left + chartArea.right) / 2);
+      const midY = Math.round((chartArea.top + chartArea.bottom) / 2);
+      const pixel = (left, top) => Array.from(ctx.getImageData(left, top, 1, 1).data);
+      const red = [255, 0, 0, 255];
+      expect(pixel(midX, Math.round(x.position === 'top' ? x.bottom : x.top) - 1)).toEqual(red);
+      expect(pixel(Math.round(y.position === 'right' ? y.left : y.right) - 1, midY)).toEqual(red);
+    }
+
+    const cases = [
+      {name: 'grid.z above the border', grid: {z: 1, color: 'transparent'}, border: {}},
+      {name: 'border.z below the grid', grid: {color: 'transparent'}, border: {z: -2}}
+    ];
+    const positions = [{x: 'bottom', y: 'left'}, {x: 'top', y: 'right'}];
+
+    describe.each(cases)('with $name', function({grid, border}) {
+      function createChart(position) {
+        const scale = {type: 'linear', min: 0, max: 10, grid, border: {color: '#ff0000', width: 4, ...border}};
+        return window.acquireChart({
+          type: 'scatter',
+          data: {datasets: []},
+          options: {
+            scales: {
+              x: {...scale, position: position.x},
+              y: {...scale, position: position.y}
+            }
+          }
+        }, {canvas: {width: 300, height: 200}});
+      }
+
+      it.each(positions)('should place the $x and $y borders on the first draw', function(position) {
+        expectBorders(createChart(position));
+      });
+
+      it.each(positions)('should move the $x and $y borders on resize', function(position) {
+        const chart = createChart(position);
+        chart.draw();
+        chart.resize(400, 280);
+        expectBorders(chart);
+      });
+
+      it('should draw the grid lines in the area given by a custom scale', function() {
+        class InsetScale extends Chart.registry.getScale('linear') {
+          static id = 'inset';
+
+          drawGrid(area) {
+            super.drawGrid({...area, left: area.left + 50});
+          }
+        }
+
+        Chart.register(InsetScale);
+        try {
+          const chart = window.acquireChart({
+            type: 'scatter',
+            data: {datasets: []},
+            options: {
+              scales: {
+                x: {display: false},
+                y: {
+                  type: 'inset',
+                  min: 0,
+                  max: 10,
+                  ticks: {stepSize: 5},
+                  grid: {...grid, color: '#0000ff', lineWidth: 4},
+                  border
+                }
+              }
+            }
+          }, {canvas: {width: 300, height: 200}});
+
+          const {ctx, chartArea, scales: {y}} = chart;
+          const left = Math.round(chartArea.left);
+          const top = Math.round(y.getPixelForValue(5));
+          const pixel = (x) => Array.from(ctx.getImageData(x, top, 1, 1).data);
+          expect(pixel(left + 25)).toEqual([0, 0, 0, 0]);
+          expect(pixel(left + 75)).toEqual([0, 0, 255, 255]);
+        } finally {
+          Chart.unregister(InsetScale);
+        }
+      });
+    });
+  });
+
   describe('min and max', function() {
     it('should be limited to visible data', function() {
       var chart = window.acquireChart({
@@ -987,6 +1073,40 @@ describe('Core.scale', function() {
 
         expect(backdrop.top).toBeCloseTo(top - 3);
         expect(backdrop.top + backdrop.height).toBeCloseTo(top + lineCount * font.lineHeight + 3);
+      });
+    });
+  });
+
+  describe('Vertical tick label alignment', () => {
+    it.each([
+      {align: 'start', baseline: 'top', anchorLine: 0},
+      {align: 'center', baseline: 'middle', anchorLine: 1},
+      {align: 'end', baseline: 'bottom', anchorLine: 2}
+    ])('should align a three-line label with its tick using $align', ({align, baseline, anchorLine}) => {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A', 'B'], datasets: [{data: [10, 20]}]},
+        options: {
+          scales: {
+            y: {
+              min: 10,
+              max: 20,
+              ticks: {
+                align,
+                autoSkip: false,
+                callback: value => [String(value), 'energy', 'kWh']
+              }
+            }
+          }
+        }
+      });
+
+      const scale = chart.scales.y;
+      const items = scale.getLabelItems();
+      expect(items.length).toBeGreaterThan(1);
+      items.forEach(({font, textOffset, options}, index) => {
+        expect(options.textBaseline).toBe(baseline);
+        expect(options.translation[1] + textOffset + anchorLine * font.lineHeight).toBeCloseTo(scale.getPixelForTick(index));
       });
     });
   });

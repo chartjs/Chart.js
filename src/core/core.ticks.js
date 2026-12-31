@@ -97,7 +97,12 @@ const formatters = {
     }
     const remain = ticks[index].significand || (tickValue / (Math.pow(10, Math.floor(log10(tickValue)))));
     if ([1, 2, 3, 5, 10, 15].includes(remain) || index > 0.8 * ticks.length) {
-      return formatters.numeric.call(this, tickValue, index, ticks);
+      // The numeric formatter takes the number of decimals from the spacing of the first ticks. On
+      // this axis they are the closest ones, unless it is reversed and starts with its largest ticks
+      const reversed = ticks[0].value > ticks[ticks.length - 1].value;
+      return reversed
+        ? formatters.numeric.call(this, tickValue, ticks.length - 1 - index, ticks.slice().reverse())
+        : formatters.numeric.call(this, tickValue, index, ticks);
     }
     return '';
   }

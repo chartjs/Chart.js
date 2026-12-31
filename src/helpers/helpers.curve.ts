@@ -188,7 +188,7 @@ export function _updateBezierControlPoints(
   options,
   area: ChartArea,
   loop: boolean,
-  indexAxis: 'x' | 'y'
+  indexAxis: 'x' | 'y' | 'r'
 ) {
   let i: number, ilen: number, point: SplinePoint, controlPoints: ReturnType<typeof splineCurve>;
 
@@ -197,7 +197,8 @@ export function _updateBezierControlPoints(
     points = points.filter((pt) => !pt.skip);
   }
 
-  if (options.cubicInterpolationMode === 'monotone') {
+  // Monotone interpolation needs an index axis that is x or y. A radial line has none, so it uses the default one.
+  if (options.cubicInterpolationMode === 'monotone' && indexAxis !== 'r') {
     splineCurveMonotone(points, indexAxis);
   } else {
     let prev = loop ? points[points.length - 1] : points[0];
