@@ -1030,6 +1030,65 @@ describe('Core.scale', function() {
     });
   });
 
+  describe('space for the tick labels at the ends of a category axis', () => {
+    const labels = ['A long first label', 'b', 'c', 'd'];
+    const lines = [['a', 'label', 'of', 'four lines'], 'b', 'c', 'd'];
+
+    function getScale(axis, scaleOptions, chartLabels) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: chartLabels,
+          datasets: [{data: [1, 2, 3, 4]}]
+        },
+        options: {
+          indexAxis: axis,
+          plugins: {legend: false},
+          scales: {
+            x: {display: axis === 'x'},
+            y: {display: axis === 'y'},
+            [axis]: scaleOptions
+          }
+        }
+      });
+      return chart.scales[axis];
+    }
+
+    it('should fit the labels of a reversed horizontal axis', () => {
+      const scale = getScale('x', {reverse: true, ticks: {maxRotation: 0}}, labels);
+      const {widths} = scale._getLabelSizes();
+
+      expect(scale.getPixelForTick(0) + widths[0] / 2).toBeLessThanOrEqual(scale.chart.width);
+    });
+
+    it('should fit the lines of the top label of a vertical axis', () => {
+      const scale = getScale('y', {}, lines);
+      const {heights} = scale._getLabelSizes();
+
+      expect(scale.getPixelForTick(0) - heights[0] / 2).toBeGreaterThanOrEqual(0);
+    });
+
+    it.each([
+      ['x', 'bottom', 0, 'center', labels],
+      ['x', 'bottom', 0, 'start', labels],
+      ['x', 'bottom', 0, 'end', labels],
+      ['x', 'bottom', 45, 'center', labels],
+      ['x', 'top', 45, 'center', labels],
+      ['y', 'left', 0, 'center', lines],
+      ['y', 'left', 0, 'start', lines],
+      ['y', 'left', 0, 'end', lines]
+    ])('should mirror the %s axis (%s, rotation %d, align %s) when it is reversed', (axis, position, rotation, align, chartLabels) => {
+      const ticks = {minRotation: rotation, maxRotation: rotation, align};
+      const {chartArea} = getScale(axis, {position, reverse: true, ticks}, chartLabels).chart;
+      const mirrored = getScale(axis, {position, ticks}, chartLabels.slice().reverse()).chart.chartArea;
+
+      expect(chartArea.left).toBeCloseTo(mirrored.left);
+      expect(chartArea.right).toBeCloseTo(mirrored.right);
+      expect(chartArea.top).toBeCloseTo(mirrored.top);
+      expect(chartArea.bottom).toBeCloseTo(mirrored.bottom);
+    });
+  });
+
   describe('Tick label backdrop', () => {
     // Distance from the text baseline of a line to the top of that line, in line heights
     const baselineOffset = {top: 0, middle: 0.5, bottom: 1};

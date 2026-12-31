@@ -722,9 +722,17 @@ export default class Scale extends Element {
     const isRotated = this.labelRotation !== 0;
     const labelsBelowTicks = position !== 'top' && this.axis === 'x';
 
+    let start = this.getPixelForTick(0);
+    let end = this.getPixelForTick(this.ticks.length - 1);
+
+    // The category scale keeps its ticks in the order of the labels, so the first one can be at either end
+    if (this.isHorizontal() ? start > end : start < end) {
+      [first, last, start, end] = [last, first, end, start];
+    }
+
     if (this.isHorizontal()) {
-      const offsetLeft = this.getPixelForTick(0) - this.left;
-      const offsetRight = this.right - this.getPixelForTick(this.ticks.length - 1);
+      const offsetLeft = start - this.left;
+      const offsetRight = this.right - end;
       let paddingLeft = 0;
       let paddingRight = 0;
 
