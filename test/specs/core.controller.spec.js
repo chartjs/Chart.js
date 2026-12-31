@@ -3991,6 +3991,150 @@ describe('Chart', function() {
       expect(chart.getActiveElements()).toEqual([]);
     });
 
+    it('should end dataset hover when the dataset is removed before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const count = chart._metasets.length;
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+
+      chart.data.datasets.pop();
+      chart.setActiveElements([]);
+
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart._metasets.length).toBe(count);
+    });
+
+    it('should end dataset hover when the dataset is moved before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const meta = chart.getDatasetMeta(0);
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+
+      chart.data.datasets.reverse();
+      chart.setActiveElements([]);
+
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.data[0].active).toBe(false);
+      expect(meta.data[0].options).toBe(meta.data[1].options);
+      chart.update();
+      expect(chart.getDatasetMeta(1)).toBe(meta);
+      expect(meta.dataset.options.borderWidth).toBe(1);
+    });
+
+    it('should style the dataset that is hovered after a move and before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const {dataset, data} = chart.getDatasetMeta(1);
+      const {borderWidth} = dataset.options;
+
+      chart.data.datasets.reverse();
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      expect(data[0].active).toBe(true);
+      // not the hoverBorderWidth of the other dataset
+      expect(dataset.options.borderWidth).toBe(borderWidth);
+
+      chart.setActiveElements([]);
+      expect(data[0].active).toBe(false);
+      expect(data[0].options).toBe(data[1].options);
+    });
+
+    it.each([
+      ['reverse', 0],
+      ['shift', 1]
+    ])('should end dataset hover after %s and an update', function(change, datasetIndex) {
+      const chart = acquireDatasetModeChart();
+      const meta = chart.getDatasetMeta(datasetIndex);
+      chart.setActiveElements([{datasetIndex, index: 0}]);
+
+      chart.data.datasets[change]();
+      chart.update();
+      chart.setActiveElements([]);
+
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.data[0].active).toBe(false);
+      expect(meta.data[0].options).toBe(meta.data[1].options);
+    });
+
+    it('should give a plugin the new datasets before an update that replaces them', function() {
+      let datasets;
+      const beforeUpdate = (chart) => {
+        datasets = chart.getSortedVisibleDatasetMetas().map(({controller}) => controller.getDataset());
+      };
+      const chart = acquireDatasetModeChart({}, [{id: 'test', beforeUpdate}]);
+
+      chart.data.datasets = [{data: [4, 5, 6]}, {data: [6, 5, 4]}];
+      chart.update();
+
+      expect(datasets[0]).toBe(chart.data.datasets[0]);
+      expect(datasets[1]).toBe(chart.data.datasets[1]);
+    });
+
+    it('should give point options an index of the data when a removed dataset is hovered', async function() {
+      const indexes = new Set();
+      const hoverRadius = (ctx) => {
+        indexes.add(ctx.datasetIndex);
+        return 9;
+      };
+      const chart = acquireDatasetModeChart({hover: {mode: 'nearest'}, elements: {point: {hoverRadius}}});
+      const point = chart.getDatasetMeta(0).data[0];
+
+      chart.data.datasets.shift();
+      chart.data.datasets.push({data: [4, 5, 6]});
+      indexes.clear();
+      await triggerMouseEvent(chart, 'mousemove', point);
+
+      expect(point.active).toBe(true);
+      expect(point.options.radius).toBe(9);
+      expect([...indexes]).toEqual([0]);
+    });
+
+    it('should end the hover of a point whose dataset an update moves away from the pointer', async function() {
+      const chart = acquireDatasetModeChart({
+        animation: false,
+        interaction: {mode: 'nearest', intersect: true},
+        elements: {point: {radius: () => 3, hoverRadius: 9}}
+      });
+      const [first, second] = chart.data.datasets;
+      const point = chart.getDatasetMeta(0).data[0];
+      await triggerMouseEvent(chart, 'mousemove', point);
+      expect(point.options.radius).toBe(9);
+
+      [first.data[0], second.data[0]] = [second.data[0], first.data[0]];
+      chart.data.datasets.reverse();
+      chart.update();
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+    });
+
+    function acquireScriptableChart() {
+      const radius = ctx => ctx.chart.data.datasets[ctx.datasetIndex].data[ctx.dataIndex];
+      return acquireDatasetModeChart({
+        hover: {mode: 'nearest'},
+        elements: {point: {radius, hoverRadius: radius}}
+      });
+    }
+
+    it('should not resolve point options for a dataset removed before an update', function() {
+      const chart = acquireScriptableChart();
+      const point = chart.getDatasetMeta(1).data[0];
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+
+      chart.data.datasets.pop();
+      chart.setActiveElements([]);
+
+      expect(point.active).toBe(false);
+    });
+
+    it.each(['reverse', 'shift'])('should give point options the current dataset index after %s', function(change) {
+      const chart = acquireScriptableChart();
+      const point = chart.getDatasetMeta(1).data[0];
+
+      chart.data.datasets[change]();
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      expect(point.options.radius).toBe(3);
+
+      chart.setActiveElements([]);
+      expect(point.options.radius).toBe(3);
+    });
+
     it('should not make a meta for a removed dataset that was active in hover mode \'dataset\'', function() {
       const chart = acquireDatasetModeChart();
 

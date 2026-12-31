@@ -70,22 +70,37 @@ const getChart = (key) => {
 };
 
 /**
+ * The datasets can be removed or moved after an item became active, so its
+ * `datasetIndex` may name another dataset. Find the meta that owns the element.
+ * @private
+ */
+function getActiveMeta(chart, {datasetIndex, index, element}) {
+  const metasets = chart._metasets;
+  const meta = metasets[datasetIndex];
+  if (meta && meta.data[index] === element) {
+    return meta;
+  }
+  return metasets.find((m) => m && m.data.includes(element)) || meta;
+}
+
+/**
  * An update can move a point while another takes its index. Once the event
  * has replayed, clear hover only on elements no longer under the pointer.
  * @private
  */
 function deactivateMoved(chart, active, lastActive) {
   const elements = new Set(active.map(({element}) => element));
-  for (const {datasetIndex, element} of lastActive) {
+  for (const item of lastActive) {
+    const {datasetIndex, element} = item;
     if (!element || !element.active || elements.has(element)) {
       continue;
     }
-    const {controller, data} = chart.getDatasetMeta(datasetIndex);
-    const index = data.indexOf(element);
+    const meta = getActiveMeta(chart, item);
+    const index = meta ? meta.data.indexOf(element) : -1;
     if (index === -1) {
       element.active = false;
     } else {
-      controller.removeHoverStyle(element, datasetIndex, index);
+      meta.controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
 }
@@ -624,9 +639,11 @@ class Chart {
       }
       if (item.datasetIndex !== datasetIndex) {
         datasetIndex = item.datasetIndex;
-        dropped.add(datasetIndex);
-        // A removed dataset has no meta left, and getDatasetMeta would make one.
-        controller = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex).controller;
+        const meta = getActiveMeta(this, item);
+        controller = meta && meta.controller;
+        if (meta) {
+          dropped.add(meta.index);
+        }
       }
       if (controller) {
         controller._clearHoverStyle(item.element, item.index);
@@ -1228,20 +1245,18 @@ class Chart {
 
   updateHoverStyle(items, mode, enabled) {
     const prefix = enabled ? 'set' : 'remove';
-    let meta, item, i, ilen;
 
-    if (mode === 'dataset') {
-      meta = this.getDatasetMeta(items[0].datasetIndex);
-      meta.controller['_' + prefix + 'DatasetHoverStyle']();
-    }
-
-    for (i = 0, ilen = items.length; i < ilen; ++i) {
-      item = items[i];
-      const controller = item && this.getDatasetMeta(item.datasetIndex).controller;
-      if (controller) {
-        controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    items.forEach((item, i) => {
+      const meta = item && getActiveMeta(this, item);
+      const controller = meta && meta.controller;
+      if (!controller) {
+        return;
       }
-    }
+      if (mode === 'dataset' && i === 0) {
+        controller['_' + prefix + 'DatasetHoverStyle']();
+      }
+      controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    });
   }
 
   /**
