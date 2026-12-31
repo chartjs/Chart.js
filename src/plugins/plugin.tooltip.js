@@ -372,7 +372,7 @@ function getAlignedX(tooltip, align, options) {
   const padding = toPadding(options.padding);
 
   return align === 'center'
-    ? tooltip.x + tooltip.width / 2
+    ? tooltip.x + (tooltip.width + padding.left - padding.right) / 2
     : align === 'right'
       ? tooltip.x + tooltip.width - padding.right
       : tooltip.x + padding.left;
@@ -931,7 +931,7 @@ export class Tooltip extends Element {
     ctx.fillStyle = this.labelTextColors[i];
   }
 
-  drawBody(pt, ctx, options, padding = toPadding(options.padding)) {
+  drawBody(pt, ctx, options) {
     const {body} = this;
     const {bodySpacing, bodyAlign, displayColors, boxHeight} = options;
     const bodyFont = toFont(options.bodyFont);
@@ -960,7 +960,7 @@ export class Tooltip extends Element {
 
     if (displayColors && bodyAlignForCalculation !== 'right') {
       const space = getColorBoxSpace(options);
-      xLinePadding = bodyAlign === 'center' ? (space + padding.left - padding.right) / 2 : space;
+      xLinePadding = bodyAlign === 'center' ? space / 2 : space;
     }
 
     // Draw body lines now
@@ -1143,7 +1143,7 @@ export class Tooltip extends Element {
       this.drawTitle(pt, ctx, options);
 
       // Body
-      this.drawBody(pt, ctx, options, padding);
+      this.drawBody(pt, ctx, options);
 
       // Footer
       this.drawFooter(pt, ctx, options);

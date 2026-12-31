@@ -1832,10 +1832,11 @@ describe('Plugin.Tooltip', function() {
       {bodyAlign: 'center', boxPadding: 24, rtl: true},
       {bodyAlign: 'center', boxPadding: 24, displayColors: false},
       {bodyAlign: 'left', boxPadding: 24},
+      {bodyAlign: 'right', boxPadding: 24},
       {bodyAlign: 'center'},
       {bodyAlign: 'center', boxPadding: 24, padding: {left: 18, right: 2}},
       {bodyAlign: 'center', boxPadding: 24, rtl: true, padding: {left: 18, right: 2}}
-    ])('should keep the outer padding opposite the color box with %j', function(options) {
+    ])('should keep the padding and the color box beside the body text with %j', function(options) {
       const label = 'Revenue';
       const {ctx, tooltip: tip} = window.acquireChart({
         type: 'line',
@@ -1844,18 +1845,54 @@ describe('Plugin.Tooltip', function() {
       });
 
       tip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
-      let margin;
+      let left, right;
       const fillText = vi.spyOn(ctx, 'fillText').mockImplementation(function(text, x) {
         expect(text).toBe(label);
         expect(ctx.textAlign).toBe(options.bodyAlign);
         const width = ctx.measureText(text).width;
-        const left = ctx.textAlign === 'center' ? x - width / 2 : x;
-        margin = options.rtl ? left - tip.x : tip.x + tip.width - (left + width);
+        const beforeX = {left: 0, center: width / 2, right: width}[options.bodyAlign];
+        left = x - beforeX - tip.x;
+        right = tip.width - left - width;
       });
 
       tip.draw(ctx);
       expect(fillText).toHaveBeenCalledTimes(1);
-      expect(margin).toBeCloseTo(options.padding ? options.padding.right : 6);
+
+      const padding = options.padding || {left: 6, right: 6};
+      const boxSpace = options.displayColors === false ? 0 : 12 + 2 + (options.boxPadding || 0);
+      const [boxSide, otherSide] = options.rtl ? [right, left] : [left, right];
+      expect(boxSide).toBeCloseTo(padding.left + boxSpace);
+      expect(otherSide).toBeCloseTo(padding.right);
+    });
+
+    it('should center all lines inside unequal padding', function() {
+      const {ctx, tooltip: tip} = window.acquireChart({
+        type: 'line',
+        data: {labels: [''], datasets: [{data: [1]}]},
+        options: {plugins: {tooltip: {
+          titleAlign: 'center',
+          bodyAlign: 'center',
+          footerAlign: 'center',
+          displayColors: false,
+          padding: {left: 18, right: 2},
+          callbacks: {
+            title: () => 'title',
+            beforeBody: () => 'before',
+            label: () => 'label',
+            afterBody: () => 'after',
+            footer: () => 'footer'
+          }
+        }}}
+      });
+
+      tip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      const fillText = vi.spyOn(ctx, 'fillText');
+      tip.draw(ctx);
+
+      expect(fillText).toHaveBeenCalledTimes(5);
+      for (const [, x] of fillText.mock.calls) {
+        expect(x - tip.x).toBeCloseTo((18 + tip.width - 2) / 2);
+      }
     });
   });
 
