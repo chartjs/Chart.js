@@ -226,7 +226,7 @@ The bar chart sets unique default values for the following configuration from th
 | Name | Type | Default | Description
 | ---- | ---- | ------- | -----------
 | `offset` | `boolean` | `true` | If true, extra space is added to both edges and the axis is scaled to fit into the chart area.
-| `grid.offset` | `boolean` | `true` | If true, the bars for a particular data point fall between the grid lines. The grid line will move to the left by one half of the tick interval. If false, the grid line will go right down the middle of the bars. [more...](#offset-grid-lines)
+| `grid.offset` | `boolean` | `true` | If true, the bars for a particular data point fall between the grid lines. If false, the grid line will go right down the middle of the bars. [more...](#offset-grid-lines)
 
 ### Example scale configuration
 
@@ -244,7 +244,7 @@ options = {
 
 ### Offset Grid Lines
 
-If true, the bars for a particular data point fall between the grid lines. The grid line will move to the left by one half of the tick interval, which is the space between the grid lines. If false, the grid line will go right down the middle of the bars. This is set to true for a category scale in a bar chart while false for other scales or chart types by default.
+If true, the bars for a particular data point fall between the grid lines. On a category axis, the grid lines are on the boundaries between the categories, also when labels are skipped. On other axes, such as a time axis, they are midway between the drawn ticks, so they can cross bars when labels are skipped. If false, the grid line will go right down the middle of the bars. This is true by default for the index axis of a bar chart, and false for other axes and chart types.
 
 ## Default Options
 
