@@ -168,6 +168,31 @@ describe('Legend block tests', function() {
     });
   });
 
+  describe('title text direction', function() {
+    // A title that mixes Arabic, Latin letters and digits, as in issue 11806
+    const title = 'تقرير الأداء PDF 2026';
+
+    it.each(['rtl', 'ltr', undefined])('draws the title with textDirection %s and restores the canvas direction', function(textDirection) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: [], datasets: []},
+        options: {plugins: {legend: {
+          textDirection,
+          title: {display: true, text: title}
+        }}}
+      });
+      const ctx = chart.ctx;
+      const before = ctx.direction;
+      let drawnWith;
+      vi.spyOn(ctx, 'fillText').mockImplementation(function() {
+        drawnWith = ctx.direction;
+      });
+      chart.legend.drawTitle();
+      expect(drawnWith).toBe(textDirection || before);
+      expect(ctx.direction).toBe(before);
+    });
+  });
+
   it('should have the correct default config', function() {
     expect(Chart.defaults.plugins.legend).toEqual({
       display: true,
