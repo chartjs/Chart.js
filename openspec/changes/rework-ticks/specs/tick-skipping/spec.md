@@ -57,7 +57,7 @@ The number of labels that fit SHALL be counted over the span of the axis that th
 
 ### Requirement: Offset grid lines stay between categories
 
-On a category axis with `grid.offset`, each drawn tick SHALL have its grid line on the boundary before it among the generated ticks (whether they were skipped or removed by a `null` label), and one line SHALL close the last generated tick. When nothing is skipped or removed the lines SHALL be where they are today. On other axis types the lines SHALL be where they are today.
+On a category axis with `grid.offset`, each drawn tick SHALL have its grid line on the boundary before it among the generated ticks (whether they were skipped or removed by a `null` label), and one line SHALL close the last generated tick. When nothing is skipped or removed the lines SHALL be where they are today. On other axis types the lines SHALL stay midway between the drawn ticks, as they are today.
 
 #### Scenario: Every other label skipped
 

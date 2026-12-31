@@ -39,7 +39,7 @@ None.
 
 ## Impact
 
-- Code: `src/scales/scale.linearbase.js`, `src/scales/scale.logarithmic.js`, `src/core/core.ticks.js`, `src/helpers/helpers.math.ts`, `src/core/core.scale.autoskip.js`, `src/core/core.scale.js`, `src/core/core.scale.defaults.js`, `src/controllers/controller.bar.js`, `src/types/index.d.ts`.
+- Code: `src/scales/scale.linearbase.js`, `src/scales/scale.logarithmic.js`, `src/scales/scale.category.js`, `src/core/core.ticks.js`, `src/helpers/helpers.math.ts`, `src/core/core.scale.autoskip.js`, `src/core/core.scale.js`, `src/core/core.scale.defaults.js`, `src/controllers/controller.bar.js`, `src/types/index.d.ts`.
 - Docs: `docs/axes/_common_ticks.md`, `docs/axes/cartesian/_common_ticks.md`, `docs/axes/cartesian/linear.md`, `docs/axes/cartesian/index.md`, `docs/axes/styling.md`, `docs/general/performance.md`, the 5.0 migration guide.
 - Open pull requests taken in, with their authors credited: #12266, #12288, #12225, #12390, #12383 (with changes), #12401, #12287 (with changes), #12543 (with changes). Superseded: #12185, #12237.
 - Image baselines change in the pieces that say so: one logarithmic fixture, bar charts with a category axis that skip labels with `grid.offset`, and one `bounds: 'data'` fixture; the majors pieces add a time fixture with uneven majors. Time and log axes with major ticks draw different ticks after the majors pieces, though no tick value changes.
