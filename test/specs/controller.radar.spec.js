@@ -117,8 +117,9 @@ describe('Chart.controllers.radar', function() {
     ['curved', {tension: 0.4}],
     ['curved, with a gap', {tension: 0.4, data: [20, 5, null, 8, 15]}],
     ['curved, with a spanned gap', {tension: 0.4, data: [20, 5, null, 8, 15], spanGaps: true}],
-    ['filled', {tension: 0.4, fill: true}]
-  ])('should draw a line with monotone interpolation like one with the default interpolation (%s)', function(_, options) {
+    ['filled', {tension: 0.4, fill: true}],
+    ['with the indexAxis of the chart set', {tension: 0.4}, {indexAxis: 'y'}]
+  ])('should draw a line with monotone interpolation like one with the default interpolation (%s)', function(_, options, chartOptions) {
     const [monotone, normal] = ['monotone', 'default'].map((cubicInterpolationMode) => window.acquireChart({
       type: 'radar',
       data: {
@@ -126,7 +127,8 @@ describe('Chart.controllers.radar', function() {
         datasets: [{data: [20, 5, 18, 8, 15], borderColor: 'red', fill: false, cubicInterpolationMode, ...options}]
       },
       options: {
-        animation: false
+        animation: false,
+        ...chartOptions
       }
     }));
 
