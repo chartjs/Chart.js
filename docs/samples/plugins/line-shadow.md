@@ -1,6 +1,8 @@
 # Line Shadow
 
-This plugin draws an offset copy of the line path in `beforeDatasetDraw`. It restores the canvas state before Chart.js draws the dataset, so the points, axes and legend have no shadow. Browsers without canvas filter support draw the shadow without the blur.
+This plugin draws an offset copy of the line path in `beforeDatasetDraw`. It restores the canvas state before Chart.js draws the dataset, so the dataset's points, the axes and the legend cast no shadow. A shadow can still overlap points from another dataset.
+
+The shadow is a solid line with the dataset's `borderWidth`. It ignores `borderDash` and `segment` styles, so even a transparent segment casts a shadow. Browsers without canvas filter support, including older versions of Safari, draw the shadow without blur.
 
 Try changing `config.type` to `'scatter'`. The same plugin works because the data uses `{x, y}` points and `showLine` is enabled.
 
@@ -32,7 +34,7 @@ const lineShadow = {
   id: 'line-shadow',
   beforeDatasetDraw(chart, {meta}, options) {
     const line = meta.dataset;
-    if ((meta.type !== 'line' && meta.type !== 'scatter') || !line?.options.borderWidth) {
+    if ((meta.type !== 'line' && meta.type !== 'scatter') || !line || !line.options.borderWidth) {
       return;
     }
 
@@ -48,7 +50,7 @@ const lineShadow = {
     ctx.lineWidth = line.options.borderWidth;
     ctx.strokeStyle = options.color;
     // Canvas filters use device pixels.
-    ctx.filter = `blur(${options.blur * chart.currentDevicePixelRatio}px)`;
+    ctx.filter = 'blur(' + options.blur * chart.currentDevicePixelRatio + 'px)';
     ctx.beginPath();
     line.path(ctx);
     ctx.stroke();
