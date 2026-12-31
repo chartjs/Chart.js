@@ -3,7 +3,7 @@
 The `data` property of a dataset can be passed in various formats. By default, that `data` is parsed using the associated chart type and scales.
 
 If the `labels` property of the main `data` property is used, it has to contain the same amount of elements as the dataset with the most values. These labels are used to label the index axis (default `x` axis). The values for the labels have to be provided in an array.
-The provided labels can be of the type string or number to be rendered correctly. If you want multiline labels, you can provide an array with each line as one entry in the array.
+On a [category axis](../axes/cartesian/category.md), the default index axis of bar and line charts, labels must be strings, or, for multiline labels, arrays of strings with each line as one entry. Convert numbers to strings, for example with `String(value)`, both in `labels` and in the data values on that axis, because a number there can also be read as an index into the labels.
 
 ## Primitive[]
 
@@ -71,7 +71,7 @@ const cfg = {
 }
 ```
 
-This is also the internal format used for parsed data. In this mode, parsing can be disabled by specifying `parsing: false` at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
+This is also the internal format used for parsed data. In this mode, parsing can be disabled by specifying `parsing: false` at chart options or dataset. If parsing is disabled, data must be in the formats the associated chart type and scales use internally. On charts with `x` and `y` axes, it must also be in ascending order on the index axis (`x` by default, `y` with `indexAxis: 'y'`). Chart.js does not check the order: with data in any other order, axis ranges and tooltips can be wrong, and a line can disappear when zoomed in.
 
 The values provided must be parsable by the associated scales or in the internal format of the associated scales. For example, the `category` scale uses integers as an internal format, where each integer represents an index in the labels array; but, if parsing is enabled, it can also parse string labels.
 
@@ -162,10 +162,10 @@ In this mode, the property name is used for the `index` scale and value for the 
 | Name | Type | Description
 | ---- | ---- | -----------
 | `label` | `string` | The label for the dataset which appears in the legend and tooltips.
-| `clip` | `number`\|`object` | How to clip relative to chartArea. Positive value allows overflow, negative value clips that many pixels inside chartArea. 0 = clip at chartArea. Clipping can also be configured per side: clip: {left: 5, top: false, right: -2, bottom: 0}
+| `clip` | `number`\|`object`\|`false` | How to clip relative to the chart area, or to the area of the dataset's scales when axes are stacked. A positive value allows overflow, a negative value clips that many pixels inside the area, and `0` clips at its edge. Set to `false` to disable dataset clipping. Clipping can also be configured per side, with all four sides given: `clip: {left: 5, top: false, right: -2, bottom: 0}`.
 | `order` | `number` | The drawing order of dataset. Also affects order for stacking, tooltip and legend.
 | `stack` | `string` | The ID of the group to which this dataset belongs to (when stacked, each group will be a separate stack). Defaults to dataset `type`.
-| `parsing` | `boolean`\|`object` | How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
+| `parsing` | `boolean`\|`object` | How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be in the formats the associated chart type and scales use internally. On charts with `x` and `y` axes, it must also be in ascending order on the index axis (`x` by default, `y` with `indexAxis: 'y'`).
 | `hidden`  | `boolean` | Configure the visibility of the dataset. Using `hidden: true` will hide the dataset from being rendered in the Chart.
 
 ### parsing

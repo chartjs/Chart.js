@@ -111,7 +111,11 @@ const hasOwnType = (obj) => isObject(obj) && _hasOwn(obj, 'type');
  */
 function splitScaleConfig(config, options, records) {
   const chartDefaults = overrides[config.type] || {scales: {}};
-  const configScales = options.scales || {};
+  // Reapplying chart.options can pass the whole scales resolver back in.
+  // Read its raw entries so explicit writes survive and defaults are resolved again.
+  const scales = options.scales || {};
+  const scopes = scales._proxy && scales._proxy._scopes;
+  const configScales = scopes && scopes[0] || scales;
   const chartIndexAxis = getIndexAxis(config.type, options);
   const stored = Object.create(null);
   const sources = Object.create(null);
@@ -417,7 +421,7 @@ export default class Config {
       keys.forEach(key => addIfFound(scopes, descriptors, key));
     });
 
-    const array = Array.from(scopes);
+    const array = [...scopes];
     if (array.length === 0) {
       array.push(Object.create(null));
     }

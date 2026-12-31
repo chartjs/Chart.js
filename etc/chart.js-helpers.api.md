@@ -980,7 +980,7 @@ interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -1775,6 +1775,8 @@ type EasingFunction = keyof typeof easingEffects;
 class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
+    // (undocumented)
+    $context?: AnyObject;
     // (undocumented)
     active: boolean;
     // (undocumented)
@@ -2949,7 +2951,7 @@ interface RenderTextOpts {
 }
 
 // @public
-export const requestAnimFrame: (((callback: FrameRequestCallback) => number) & typeof requestAnimationFrame) | ((callback: any) => any);
+export const requestAnimFrame: (callback: FrameRequestCallback) => any;
 
 // @public
 export function resolve(inputs: Array<unknown>, context?: object, index?: number, info?: {
@@ -3163,7 +3165,7 @@ type Scale_2 = Scale_3;
 // @public (undocumented)
 class Scale_3 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;

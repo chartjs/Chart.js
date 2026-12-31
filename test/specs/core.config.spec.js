@@ -27,6 +27,24 @@ describe('Chart.Config', function() {
     }
   });
 
+  it('should keep explicit scale options when a saved scales block is reapplied', function() {
+    const chart = acquireChart({
+      type: 'line',
+      data: {datasets: []},
+      options: {scales: {x: {type: 'time'}}}
+    });
+    const saved = chart.options.scales;
+    saved.x.ticks.maxTicksLimit = 4;
+    chart.update();
+
+    chart.options.scales = saved;
+    chart.update();
+
+    expect(chart.scales.x.type).toBe('time');
+    expect(chart.scales.x.options.ticks.maxTicksLimit).toBe(4);
+    expect(chart.config.options.scales.x.ticks.color).toBeUndefined();
+  });
+
   describe('axis of a scale', function() {
     // https://github.com/chartjs/Chart.js/issues/11640
     it('should take the axis of the dataset that binds an id starting with r', function() {
@@ -706,23 +724,21 @@ describe('Chart.Config', function() {
       }
     });
 
-    Object.keys(configurations).forEach((name) => {
-      it(`should resolve the scale options of the "${name}" configuration, also after updates`, function() {
-        const chart = window.acquireChart(configurations[name]());
-        const config = configurations[name]();
-        const created = readScales(chart, config);
-        const pixel = firstPointPixel(chart);
+    it.each(Object.keys(configurations))('should resolve the scale options of the "%s" configuration, also after updates', function(name) {
+      const chart = window.acquireChart(configurations[name]());
+      const config = configurations[name]();
+      const created = readScales(chart, config);
+      const pixel = firstPointPixel(chart);
 
-        chart.update();
-        expect(readScales(chart, config)).toEqual(created);
-        expect(firstPointPixel(chart)).toEqual(pixel);
+      chart.update();
+      expect(readScales(chart, config)).toEqual(created);
+      expect(firstPointPixel(chart)).toEqual(pixel);
 
-        chart.update();
-        expect(readScales(chart, config)).toEqual(created);
-        expect(firstPointPixel(chart)).toEqual(pixel);
+      chart.update();
+      expect(readScales(chart, config)).toEqual(created);
+      expect(firstPointPixel(chart)).toEqual(pixel);
 
-        expect(created).toMatchSnapshot();
-      });
+      expect(created).toMatchSnapshot();
     });
   });
 
