@@ -644,7 +644,8 @@ describe('Chart.layouts stacked axis width', function() {
     ['an x axis at a value', {x2: {position: {y: 500}, stack: 's', stackWeight: 2}}, 'x2', 'width'],
     ['a y axis at a value', {y2: {position: {x: 0}, stack: 's', stackWeight: 2}}, 'y2', 'height'],
     ['a y axis at the center', {y2: {position: 'center', stack: 's', stackWeight: 2}}, 'y2', 'height'],
-    ['a y axis without a stack', {y2: {position: 'left', stackWeight: 2}}, 'y2', 'height']
+    ['a y axis without a stack', {y2: {position: 'left', stackWeight: 2}}, 'y2', 'height'],
+    ['a y axis with a weight of 0', {y2: {position: 'left', stackWeight: 0}}, 'y2', 'height']
   ])('should not size %s by its stackWeight', function(_, scales, id, size) {
     const chart = createChart({x: {}, y: {position: 'left', stack: 's', stackWeight: 2}, ...scales});
 
