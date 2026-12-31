@@ -3,17 +3,16 @@ import {_createBoundaryLine} from './filler.helper.js';
 import {_getTargetPixel, _getTargetValue} from './filler.options.js';
 import {_buildStackLine} from './filler.target.stack.js';
 import {simpleArc} from './simpleArc.js';
-import type Chart from '../../core/core.controller.js';
 import type Scale from '../../core/core.scale.js';
 import type PointElement from '../../elements/element.point.js';
 
-export type {Chart, Scale, PointElement};
+export type {Scale, PointElement};
 
 export function _getTarget(source) {
-  const {chart, fill, line} = source;
+  const {fill, line, target} = source;
 
   if (isFinite(fill)) {
-    return getLineByIndex(chart, fill);
+    return target && target.visible ? target.line : null;
   }
 
   if (fill === 'stack') {
@@ -31,12 +30,6 @@ export function _getTarget(source) {
   }
 
   return _createBoundaryLine(boundary, line);
-}
-
-function getLineByIndex(chart: Chart, index: number) {
-  const meta = chart.getDatasetMeta(index);
-  const visible = meta && chart.isDatasetVisible(index);
-  return visible ? meta.dataset : null;
 }
 
 function computeBoundary(source) {
