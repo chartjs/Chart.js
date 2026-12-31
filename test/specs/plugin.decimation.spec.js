@@ -693,6 +693,22 @@ describe('Plugin.decimation', function() {
       expect(points.length).toBe(200);
     });
 
+    it('should keep the first point of a step before a wide gap instead of a small peak', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 2510 ? i : i + 5000, y: i === 2470 || i >= 2475 ? 500 : 100}));
+      data[2505].y = 750;
+      data[2510].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2475]);
+      expect(points).not.toContain(data[2505]);
+    });
+
+    it('should keep the values before missing values at the end', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= 4990 ? i : i + 5000, y: i >= 4990 ? null : 100 + i % 7}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[4977]);
+      expect(points[points.length - 1]).toBe(data[4999]);
+    });
+
     it('should keep the last of two wide gaps in a bucket', function() {
       const data = Array.from({length: 5000}, (_, i) => ({x: i + 5000 * [2503, 2515].filter(gap => i > gap).length, y: 100 + i % 7}));
       data[2503].y = null;
