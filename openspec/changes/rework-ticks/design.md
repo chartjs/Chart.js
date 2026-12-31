@@ -75,7 +75,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - Every 4.6.x piece is a fix under the patch rule (Decisions).
 
 **Non-Goals:**
-- Time-scale tick generation and units (#11545, #12128, #11582, #11568, #12406, #12489, #12490, #12491, #5490). The skipping rules here apply to time axes too, except the one for offset grid lines (P12), and P9 and P10 change which time ticks are drawn, but no time tick value changes. Labelling week starts or a weekday between majors is an input to the time-ticks design.
+- Time-scale tick generation and units (#11545, #12128, #11582, #11568, #12406, #12489, #12490, #12491, #5490). The skipping rules here apply to time axes too, except the count from tick values (P11), offset grid lines (P12) and round multiples of the step (P17), and P9 and P10 change which time ticks are drawn, but no time tick value changes. Labelling week starts or a weekday between majors is an input to the time-ticks design.
 - Where a label is drawn: crossAlign (#12095), padding (#11739), rotation (#10485, #11463, and the rotation half of #9614), ellipsis and wrapping (#10466, #10202).
 - Logarithmic tick density, `stepSize` on log axes, powers of ten only, given tick values and minor ticks (#11215, #5199, #5589, #10741, #11774). These need new log options and a choice between the v3 and v4 layouts.
 - Zero on a logarithmic axis (#9629). Symlog (#12386) is the answer there.
@@ -105,7 +105,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   | 10 bars two days apart | 0 | 11, every line |
 
   A patch must not break the charts that are right. Two more measurements of the rule on every axis (the first commit of #12650, d9d7e7a8):
-  - 396 bar charts on a time axis: 56 have fewer lines through bars than on master, and 134 have more, of which 28 have none on master. The charts are 5, 10, 20, 40 or 80 bars at midnight UTC, 1, 2, 7, 14 or 30 days apart, with the default unit or `day`, `week` or `month`, 300, 450, 600 or 900 px wide, without the four that are 80 bars 30 days apart with unit `day`.
+  - 396 bar charts on a time axis, in Chromium with the time zone UTC: 32 to 36 have fewer lines through bars than on master, and 136 to 140 have more, of which 22 or 23 have none on master. The spread comes from the date adapter (Luxon or Moment) and the canvas height. Other start dates and time zones move the counts more, but in every run far more charts got worse than better, so the numbers are not a baseline to score a rule against. The charts are 5, 10, 20, 40 or 80 bars at midnight, 1, 2, 7, 14 or 30 days apart, with the default unit or `day`, `week` or `month`, 300, 450, 600 or 900 px wide, without the four that are 80 bars 30 days apart with unit `day`.
   - A linear x axis from 0 to 40 with `offset`, `grid.offset` and `stepSize: 1`, 300 px wide: the last cell is 6 px beside cells of 23 and 24 px. On master they are all 23 or 24 px.
 
   Time axes get a piece of their own, with a rule that looks at the data. No such rule has been tried, so the piece is not in the table yet. It also covers the lines around the last tick that P16 keeps on those axes, and the offset grid of #10258, which the bar chart design leaves to this one.
@@ -163,8 +163,8 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   - A scale says that its generated ticks are slots of the data with a protected flag, `_ticksAreSlots`, which only the category scale sets. A test of `type === 'category'` would leave out scales that extend the category scale under another id.
   - With `grid.offset`, such a scale keeps the generated list, after `afterBuildTicks` and before nulls are removed and ticks are skipped.
   - Each drawn tick's line goes midway to its neighbour in that list, plus one closing line after the last generated tick.
+  - Alternative: the line before a tick at the pixel of its value minus 0.5, with no flag and no list. It needs less code. When nothing is changed by `afterBuildTicks` the lines are the same within 1 px, apart from an axis with one category and no `offset`, which needs a branch of its own. When `afterBuildTicks` removes ticks it moves lines, also ones that are off the bars on master and that a patch should leave alone. #12650 was approved with the list.
   - Keeping the list, rather than an index on each tick, stays right when a hook filters `scale.ticks`.
-  - Alternative: the line before a tick at the pixel of its value minus 0.5, with no flag and no list. It needs less code and gives the same lines, except when `afterBuildTicks` removes ticks. There it moves lines that a patch should leave alone. #12650 was approved with the list.
 - **`ticks.autoSkipKeepEnds`** keeps the last tick (the first is always kept).
   - The tick before it is dropped when it is closer than one label's room, or when keeping it would exceed `maxTicksLimit`.
   - The spacing stays even, with one shorter gap at the end.
