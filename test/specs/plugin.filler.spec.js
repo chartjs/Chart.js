@@ -243,6 +243,25 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('datasets changed before an update', function() {
+    it.each(['line', 'radar'])('should draw the fill of a removed dataset of a %s chart', function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3], fill: true}, {data: [4, 5, 6], fill: true}]
+        },
+        options: {animation: false}
+      });
+
+      chart.data.datasets.pop();
+      expect(() => chart.draw()).not.toThrow();
+
+      chart.update();
+      expect(chart.getSortedVisibleDatasetMetas().length).toBe(1);
+    });
+  });
+
   describe('options.plugins.filler.propagate', function() {
     it('should compute propagated fill targets if true', function() {
       var chart = window.acquireChart({

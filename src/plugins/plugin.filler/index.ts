@@ -26,6 +26,7 @@ export default {
         source = {
           visible: chart.isDatasetVisible(i),
           index: i,
+          meta,
           fill: _decodeFill(line, i, count),
           chart,
           axis: meta.controller.options.indexAxis,
