@@ -730,16 +730,16 @@ class Chart {
     }
 
     this._dataChanges = [];
-    const datasetCount = this.data.datasets.length;
-    const makeSet = (idx) => new Set(
+    const {datasets} = this.data;
+    const makeSet = (dataset) => new Set(
       _dataChanges
-        .filter(c => c[0] === idx)
-        .map((c, i) => i + ',' + c.splice(1).join(','))
+        .filter(c => c[0] === dataset)
+        .map((c, i) => i + ',' + c.slice(1).join(','))
     );
 
-    const changeSet = makeSet(0);
-    for (let i = 1; i < datasetCount; i++) {
-      if (!setsEqual(changeSet, makeSet(i))) {
+    const changeSet = makeSet(datasets[0]);
+    for (let i = 1; i < datasets.length; i++) {
+      if (!setsEqual(changeSet, makeSet(datasets[i]))) {
         return;
       }
     }
