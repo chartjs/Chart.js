@@ -1,4 +1,5 @@
-import DatasetController, {updateStackVisualValue} from '../core/core.datasetController.js';
+import DatasetController from '../core/core.datasetController.js';
+import {getPixelLimit} from '../core/core.scale.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -34,7 +35,8 @@ export interface BarStack {
   [datasetIndex: number]: number;
   _top: number | null;
   _bottom: number | null;
-  _visualValues: {[datasetIndex: number]: number};
+  _opposite?: {[datasetIndex: number]: number};
+  _visualValues: {[datasetIndex: number]: number; _opposite?: {[datasetIndex: number]: number}};
 }
 
 export type BarParsed = {[axis in BarAxis]?: number} & {
@@ -149,10 +151,11 @@ function findParsed(meta: BarMeta, axis: BarAxis, value: number, dataIndex: numb
 function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
+  const limit = getPixelLimit(scale._endPixel);
   let min = scale._length;
   let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
-    if (curr === 32767 || curr === -32768) {
+    if (curr === limit || curr === -32768) {
       // Ignore truncated pixels
       return;
     }
@@ -509,7 +512,7 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale}} = this;
+    const {index, _cachedMeta: {vScale, _stacked}} = this;
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
@@ -519,12 +522,13 @@ export default class BarController extends DatasetController {
       const parsed: BarParsed = this.getParsed(i);
       const vpixels: {base: number; head: number; size?: number} = reset || isNullOrUndef(parsed[vScale.axis]) ? {base, head: base} : this._calculateBarValuePixels(i);
       const ipixels = this._calculateBarIndexPixels(i, ruler);
-      const stack = (parsed._stacks || {})[vScale.axis];
+      // The parsed items can keep their stacks after the dataset is no longer stacked
+      const stack = _stacked && parsed._stacks ? parsed._stacks[vScale.axis] : undefined;
 
       const properties: BarProperties = {
         horizontal,
         base: vpixels.base,
-        enableBorderRadius: !stack || isFloatBar(parsed._custom) || (index === stack._top || index === stack._bottom),
+        enableBorderRadius: !stack || isFloatBar(parsed._custom) || index === (parsed[vScale.axis] < 0 ? stack._bottom : stack._top),
         x: horizontal ? vpixels.head : ipixels.center,
         y: horizontal ? ipixels.center : vpixels.head,
         height: horizontal ? ipixels.size : Math.abs(vpixels.size),
@@ -761,7 +765,14 @@ export default class BarController extends DatasetController {
 
       if (_stacked && !floating) {
         // visual data coordinates after applying minBarLength
-        updateStackVisualValue(parsed, vScale.axis, datasetIndex, vScale.getValueForPixel(head) - vScale.getValueForPixel(base));
+        const visualValue = vScale.getValueForPixel(head) - vScale.getValueForPixel(base);
+        const {[datasetIndex]: stackValue, _opposite: opposite, _visualValues: visualValues} = parsed._stacks[vScale.axis];
+        // Only the bars whose value is in the stack move the next datasets
+        if (value === stackValue) {
+          visualValues[datasetIndex] = visualValue;
+        } else if (opposite && value === opposite[datasetIndex]) {
+          visualValues._opposite[datasetIndex] = visualValue;
+        }
       }
     }
 

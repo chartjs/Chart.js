@@ -747,12 +747,13 @@ describe('Chart.DatasetController', function() {
         controller.parse(0, 2);
 
         expect(lookup).toHaveBeenCalledTimes(1);
-        const stacks = chart._stacks['x.y.' + type];
+        let stacks = chart._stacks['x.y.' + type];
         expect(stacks[0]).toMatchObject({_top: 1, _bottom: null});
         expect(stacks[1]).toMatchObject({_top: 1, _bottom: 0});
 
         chart.setDatasetVisibility(1, false);
         chart.update();
+        stacks = chart._stacks['x.y.' + type];
         expect(stacks[0]).toMatchObject({_top: 0, _bottom: null});
         expect(stacks[1]).toMatchObject({_top: null, _bottom: 0});
       });
@@ -1066,8 +1067,8 @@ describe('Chart.DatasetController', function() {
 
     expect(chart._stacks).toEqual({
       'x.y.1': {
-        0: {0: 1, _top: 2, _bottom: null, _visualValues: {0: 1}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        0: {0: 1, _top: 0, _bottom: null, _visualValues: {0: 1}},
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, 2: 3, _top: 2, _bottom: null, _visualValues: {1: 2, 2: 3}},
@@ -1111,7 +1112,7 @@ describe('Chart.DatasetController', function() {
     expect(chart._stacks).toEqual({
       'x.y.1': {
         0: {0: 1, 2: 4, _top: 2, _bottom: null, _visualValues: {0: 1, 2: 4}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, _top: 1, _bottom: null, _visualValues: {1: 2}},
@@ -1765,7 +1766,45 @@ describe('Chart.DatasetController', function() {
     });
   });
 
+  /** Segment callbacks receive the point elements, not their data contexts. */
+  it.each(['line', 'scatter'])('should expose raw object values on %s segment endpoints', function(type) {
+    // 1. Use numeric keys that overlap the element indices.
+    const borderColor = vi.fn(() => 'red');
+    acquireChart({
+      type,
+      data: {datasets: [{data: {1: '5', 2: '7'}, showLine: true, segment: {borderColor}}]},
+      options: {animation: false}
+    });
+
+    // 2. The original strings must survive numeric parsing.
+    const {p0, p1} = borderColor.mock.calls[0][0];
+    expect([p0.raw, p1.raw]).toEqual(['5', '7']);
+  });
+
   describe('getContext', function() {
+    /** String values distinguish the raw input from the parsed coordinates. */
+    it.each([
+      [{a: '1', b: '2'}, ['1', '2'], 'x'],
+      [{1: 5, 2: 7}, [5, 7], 'y']
+    ])('should expose raw values in data contexts and tooltips for %j', function(data, expected, indexAxis) {
+      // 1. Activate both items to check the order used by the tooltip.
+      const chart = acquireChart({
+        type: 'bar',
+        data: {datasets: [{data}]},
+        options: {animation: false, indexAxis}
+      });
+      const {controller} = chart.getDatasetMeta(0);
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+
+      expect([controller.getContext(0).raw, controller.getContext(1).raw]).toEqual(expected);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual(expected);
+
+      // 2. Switching to an array must restore positional lookup.
+      chart.data.datasets[0].data = [3, 4];
+      chart.update();
+      expect(controller.getContext(1).raw).toBe(4);
+    });
+
     it('should reflect updated data', function() {
       var chart = acquireChart({
         type: 'scatter',

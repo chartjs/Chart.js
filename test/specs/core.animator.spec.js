@@ -50,4 +50,29 @@ describe('Chart.animator', function() {
     Chart.animator.start(chart);
     expect(Chart.animator.running(chart)).toBe(false);
   });
+
+  it('should animate a chart that is updated when the animation of a later chart completes', async function() {
+    const createChart = (animation) => acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 2]}]
+      },
+      options: {animation}
+    });
+    const first = createChart(false);
+
+    await new Promise((resolve) => {
+      first.options.animation = {duration: 50, onComplete: resolve};
+      createChart({
+        duration: 50,
+        onComplete() {
+          first.data.datasets[0].data = [2, 1];
+          first.update();
+        }
+      });
+    });
+
+    expect(first.getDatasetMeta(0).data[0].y).toBeCloseToPixel(first.scales.y.getPixelForValue(2));
+  });
 });

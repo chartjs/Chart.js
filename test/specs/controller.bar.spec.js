@@ -389,6 +389,98 @@ describe('Chart.controllers.bar', function() {
     expect(meta.controller._getStackCount()).toBe(4);
   });
 
+  describe.each([undefined, false])('when the bars are no longer stacked and parsing is %s', function(parsing) {
+    function createChart(stack, stacked) {
+      return acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [1, 2, 3].map(value => ({
+            data: parsing === false ? [{x: 0, y: value}, {x: 1, y: value}] : [value, value],
+            borderRadius: 10,
+            stack
+          }))
+        },
+        options: {
+          parsing,
+          scales: {x: {stacked}, y: {stacked}}
+        }
+      });
+    }
+
+    function roundedBars(chart) {
+      return chart.data.datasets.map((_, i) => chart.getDatasetMeta(i).data.map(bar => bar.enableBorderRadius));
+    }
+
+    const onlyTop = [[false, false], [false, false], [true, true]];
+    const all = [[true, true], [true, true], [true, true]];
+
+    it('should round all the bars after the stacked option is turned off', function() {
+      const chart = createChart(undefined, true);
+      expect(roundedBars(chart)).toEqual(onlyTop);
+
+      chart.options.scales.x.stacked = false;
+      chart.options.scales.y.stacked = false;
+      chart.update();
+      expect(roundedBars(chart)).toEqual(all);
+
+      chart.update();
+      expect(roundedBars(chart)).toEqual(all);
+
+      chart.options.scales.x.stacked = true;
+      chart.options.scales.y.stacked = true;
+      chart.update();
+      expect(roundedBars(chart)).toEqual(onlyTop);
+    });
+
+    it('should round all the bars after the stack is removed from the datasets', function() {
+      const chart = createChart('s', undefined);
+      expect(roundedBars(chart)).toEqual(onlyTop);
+
+      chart.data.datasets.forEach(dataset => delete dataset.stack);
+      chart.update();
+      expect(roundedBars(chart)).toEqual(all);
+    });
+  });
+
+  it('should round all the bars when the data is replaced in the update that unstacks them', function() {
+    const chart = acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a'],
+        datasets: [1, 2].map(value => ({data: [{x: 0, y: value}], borderRadius: 10}))
+      },
+      options: {
+        parsing: false,
+        scales: {x: {stacked: true}, y: {stacked: true}}
+      }
+    });
+
+    chart.data.datasets.forEach(dataset => {
+      dataset.data = dataset.data.slice();
+    });
+    chart.options.scales.x.stacked = false;
+    chart.options.scales.y.stacked = false;
+    chart.update();
+
+    expect([0, 1].map(i => chart.getDatasetMeta(i).data[0].enableBorderRadius)).toEqual([true, true]);
+  });
+
+  it('should not throw when a dataset that shares its data is no longer stacked', function() {
+    const data = [{x: 0, y: 1}, {x: 1, y: 2}];
+    const chart = acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data, stack: 's'}, {data, stack: 's'}]
+      },
+      options: {parsing: false}
+    });
+
+    delete chart.data.datasets[1].stack;
+    expect(() => chart.update()).not.toThrow();
+  });
+
   it('should correctly count the number of stacks when a group is not specified and the scale is stacked', function() {
     var chart = window.acquireChart({
       type: 'bar',
@@ -610,6 +702,72 @@ describe('Chart.controllers.bar', function() {
     var meta = chart.getDatasetMeta(1);
     expect(meta.controller._getStackIndex(0)).toBe(0);
     expect(meta.controller._getStackIndex(3)).toBe(1);
+  });
+
+  describe('positive and negative values of one dataset at one index value', function() {
+    function createChart(datasets, options) {
+      return window.acquireChart({
+        type: 'bar',
+        data: {datasets: datasets.map((values) => ({data: values.map(([x, y]) => ({x, y}))}))},
+        options: {
+          ...options,
+          scales: {
+            x: {type: 'linear', stacked: true},
+            y: {stacked: true}
+          }
+        }
+      });
+    }
+
+    function getEnds(chart) {
+      const {y} = chart.scales;
+      return chart.data.datasets.map((dataset, i) => chart.getDatasetMeta(i).data.map((bar) => Math.round(y.getValueForPixel(bar.y))));
+    }
+
+    it('should stack the next dataset on the value of the same sign', function() {
+      const chart = createChart([[[0, 7], [0, -8], [1, 4], [1, -3]], [[0, 4], [0, -2], [1, 6], [1, -7]]]);
+
+      expect(getEnds(chart)).toEqual([[7, -8, 4, -3], [11, -10, 10, -10]]);
+      expect(chart.scales.y.max).toBeGreaterThanOrEqual(11);
+    });
+
+    it.each([undefined, false])('should not keep a value of the other sign after an update with parsing: %s', function(parsing) {
+      const chart = createChart([[[0, 7]], [[0, 2]]], parsing === false ? {parsing} : {});
+
+      chart.data.datasets[0].data[0] = {x: 0, y: -7};
+      chart.update();
+
+      expect(getEnds(chart)).toEqual([[-7], [2]]);
+    });
+
+    it.each([null, 0])('should keep both values with %s at the same index value', function(value) {
+      const chart = createChart([[[0, 5], [0, value], [0, -3], [0, value]], [[0, 2], [0, -1]]]);
+
+      expect(getEnds(chart)[1]).toEqual([7, -4]);
+    });
+
+    it('should round only the ends of the stack', function() {
+      const chart = createChart([[[0, 7], [0, -8]], [[0, -5]]], {borderRadius: 5});
+      const rounded = [0, 1].map((i) => chart.getDatasetMeta(i).data.map((bar) => bar.enableBorderRadius));
+
+      expect(rounded).toEqual([[true, false], [true]]);
+    });
+
+    it('should stack on the drawn length of a bar with minBarLength', function() {
+      const chart = createChart([[[0, 0.1], [0, -50]], [[0, 20], [0, -20]]], {minBarLength: 40});
+      const [first, second] = [0, 1].map((i) => chart.getDatasetMeta(i).data);
+
+      expect(second[0].base).toBeCloseToPixel(first[0].y);
+      expect(second[1].base).toBeCloseToPixel(first[1].y);
+    });
+
+    it('should stack on the drawn length of a zero with minBarLength and a missing value', function() {
+      const chart = createChart([[[0, 0], [0, null]], [[0, 20]]], {minBarLength: 40});
+      const [first, second] = [0, 1].map((i) => chart.getDatasetMeta(i).data);
+
+      // A zero bar is centered on its value
+      expect(first[0].base - second[0].base).toBeCloseToPixel(40);
+    });
   });
 
   describe('stack order with hidden datasets', function() {
@@ -1800,6 +1958,24 @@ describe('Chart.controllers.bar', function() {
     });
   });
 
+  it('should ignore points past a wide axis when sizing the bars', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c', 'd'],
+        datasets: [{data: [1, 2, 3, 4]}]
+      },
+      options: {
+        responsive: false,
+        scales: {x: {min: 'b', max: 'b'}}
+      }
+    }, {canvas: {width: 40000, height: 100}});
+    const bar = chart.getDatasetMeta(0).data[1];
+
+    // the only category in view, so the bar gets the whole axis
+    expect(bar.width).toBeCloseTo(chart.scales.x.width * 0.8 * 0.9);
+  });
+
   it('should not give a slot to a line dataset on a second index axis', function() {
     var chart = window.acquireChart({
       type: 'bar',
@@ -2498,101 +2674,5 @@ describe('Chart.controllers.bar', function() {
       expect(getBars(createChart({datasetOptions: {indexAxis: 'y'}}))).toEqual(expected);
       expect(getBars(createChart({options: {datasets: {bar: {indexAxis: 'y'}}}}))).toEqual(expected);
     });
-  });
-
-  it('should stack multiple positive and negative values at the same index within a dataset', function() {
-    const chart = window.acquireChart({
-      type: 'bar',
-      data: {
-        datasets: [
-          {
-            data: [
-              {x: 'eth0', y: 10},
-              {x: 'eth0', y: -5},
-              {x: 'eth0', y: 20},
-              {x: 'eth0', y: -8}
-            ]
-          },
-          {
-            data: [
-              {x: 'eth0', y: 15},
-              {x: 'eth0', y: -7}
-            ]
-          }
-        ]
-      },
-      options: {
-        animation: false,
-        scales: {
-          x: {stacked: true},
-          y: {stacked: true}
-        }
-      }
-    });
-
-    const yScale = chart.scales.y;
-    const meta0 = chart.getDatasetMeta(0);
-    const meta1 = chart.getDatasetMeta(1);
-
-    expect(meta0.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(0));
-    expect(meta0.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(10));
-    expect(meta0.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(0));
-    expect(meta0.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-5));
-    expect(meta0.data[2].base).toBeCloseToPixel(yScale.getPixelForValue(10));
-    expect(meta0.data[2].y).toBeCloseToPixel(yScale.getPixelForValue(30));
-    expect(meta0.data[3].base).toBeCloseToPixel(yScale.getPixelForValue(-5));
-    expect(meta0.data[3].y).toBeCloseToPixel(yScale.getPixelForValue(-13));
-
-    expect(meta1.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(30));
-    expect(meta1.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(45));
-    expect(meta1.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(-13));
-    expect(meta1.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-20));
-
-    // Popping two items at 'eth0' keeps the remaining items at 'eth0' stacked
-    chart.data.datasets[0].data.pop();
-    chart.data.datasets[0].data.pop();
-    chart.update();
-
-    expect(meta1.data[0].base).toBeCloseToPixel(yScale.getPixelForValue(10));
-    expect(meta1.data[0].y).toBeCloseToPixel(yScale.getPixelForValue(25));
-    expect(meta1.data[1].base).toBeCloseToPixel(yScale.getPixelForValue(-5));
-    expect(meta1.data[1].y).toBeCloseToPixel(yScale.getPixelForValue(-12));
-  });
-
-  it('should track _top and _bottom independently when a dataset has both positive and negative values at the same index', function() {
-    const chart = window.acquireChart({
-      type: 'bar',
-      data: {
-        datasets: [
-          {
-            data: [
-              {x: 'a', y: -5},
-              {x: 'a', y: 10}
-            ]
-          },
-          {
-            data: [
-              {x: 'a', y: 15}
-            ]
-          }
-        ]
-      },
-      options: {
-        animation: false,
-        scales: {
-          x: {stacked: true},
-          y: {stacked: true}
-        }
-      }
-    });
-
-    const stack = chart._stacks['x.y.bar'][0];
-    expect(stack._top).toBe(1);
-    expect(stack._bottom).toBe(0);
-
-    chart.setDatasetVisibility(1, false);
-    chart.update();
-    expect(stack._top).toBe(0);
-    expect(stack._bottom).toBe(0);
   });
 });
