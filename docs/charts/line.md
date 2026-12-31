@@ -170,6 +170,8 @@ The `'default'` algorithm uses a custom weighted cubic interpolation, which prod
 
 The `'monotone'` algorithm is more suited to `y = f(x)` datasets: it preserves monotonicity (or piecewise monotonicity) of the dataset being interpolated, and ensures local extremums (if any) stay at input data points.
 
+A radar chart draws its line with the `'default'` algorithm in both modes.
+
 If left untouched (`undefined`), the global `options.elements.line.cubicInterpolationMode` property is used.
 
 ### Segment
