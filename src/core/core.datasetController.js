@@ -100,14 +100,37 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
+/**
+ * @param {DatasetController} controller - Controller owning the data elements
+ * @param {number} index - Element index, not necessarily an object key
+ * @return The original value before parsing.
+ */
+export function getRaw(controller, index) {
+  // 1. Array entries are already in element order, including arrays of points.
+  const data = controller.getDataset().data;
+  if (data === controller._data || !isObject(data)) {
+    return data[index];
+  }
+
+  // 2. Object keys need not match indices. Read the unparsed value stored
+  // by convertObjectDataToArray rather than enumerating the keys again.
+  const point = controller._data[index];
+  const meta = controller._cachedMeta;
+  return meta.iScale === meta.vScale ? point : point && point[valueAxisKey(meta)];
+}
+
+/** The property holding the original value in a converted object entry. */
+function valueAxisKey(meta) {
+  return meta.vScale.axis === 'x' ? 'x' : 'y';
+}
+
 function convertObjectDataToArray(data, meta) {
-  const {iScale, vScale} = meta;
   // Radial charts share one scale or have no scales (doughnut and pie).
-  if (iScale === vScale) {
+  if (meta.iScale === meta.vScale) {
     return Object.values(data);
   }
-  const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
-  const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
+  const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
+  const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
@@ -156,13 +179,14 @@ function getLastIndexInStack(stack, metas, positive) {
 }
 
 function updateStacks(controller, parsed) {
-  if (!parsed.length) {
+  const {chart, _cachedMeta: meta} = controller;
+  const {iScale, vScale, index: datasetIndex} = meta;
+  // Doughnut and pie datasets have no scales to stack on
+  if (!parsed.length || !vScale) {
     return;
   }
 
-  const {chart, _cachedMeta: meta} = controller;
   const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
-  const {iScale, vScale, index: datasetIndex} = meta;
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
@@ -847,7 +871,7 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||

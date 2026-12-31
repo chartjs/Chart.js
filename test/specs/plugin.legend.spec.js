@@ -1158,6 +1158,7 @@ describe('Legend block tests', function() {
   it('should update the hit boxes of a right legend whose generateLabels returns fewer items after the layout', function() {
     // fit() runs during the layout and sees 3 items. afterUpdate builds the
     // labels again and gets 1, so two hit boxes have no item.
+    const onLeave = vi.fn();
     let laidOut = false;
     const generateLabels = function() {
       const count = laidOut ? 1 : 3;
@@ -1180,12 +1181,18 @@ describe('Legend block tests', function() {
         }],
         options: {
           animation: false,
-          plugins: {legend: {position: 'right', labels: {generateLabels}}}
+          plugins: {legend: {position: 'right', labels: {generateLabels}, onLeave}}
         }
       });
     }).not.toThrow();
     expect(chart.legend.legendHitBoxes.length).toBe(3);
     expect(chart.legend.legendItems.length).toBe(1);
+
+    const [item, empty] = chart.legend.legendHitBoxes;
+    chart.legend.handleEvent({type: 'mousemove', x: item.left + 1, y: item.top + 1});
+    chart.legend.handleEvent({type: 'mousemove', x: empty.left + 1, y: empty.top + 1});
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(chart.legend._hoveredItem).toBeNull();
   });
 
   it('should pick up the first item when the property is an array', function() {
@@ -1674,6 +1681,38 @@ describe('Legend block tests', function() {
     expect(legend.legendHitBoxes.length).toBe(0);
     // Only the title and the legend's fixed 10 pixels.
     expect(legend.height).toBe(legend._computeTitleHeight() + 10);
+  });
+
+  it.each(['top', 'left'])('should keep the last line clickable beside a tall box in a %s legend', function(position) {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['A'],
+        datasets: [
+          {label: ['one', 'two', 'three', 'four'], data: [1]},
+          {label: 'next', data: [2]}
+        ]
+      },
+      options: {animation: false, plugins: {legend: {position, maxWidth: 140, labels: {boxHeight: 60}}}}
+    }, {canvas: {width: 300, height: 400}});
+    const [, x, y] = fillText.mock.calls.find(([text]) => text === 'four');
+    fillText.mockRestore();
+
+    expect(chart.legend._getLegendItemAt(x + 1, y)).toBe(chart.legend.legendItems[0]);
+  });
+
+  it('should keep the first line centered when both lines fit beside a tall box', function() {
+    const fillText = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {labels: ['A'], datasets: [{label: ['one', 'two'], data: [1]}]},
+      options: {animation: false, plugins: {legend: {labels: {boxHeight: 60}}}}
+    });
+    const [, , y] = fillText.mock.calls.find(([text]) => text === 'one');
+    fillText.mockRestore();
+
+    expect(y).toBeCloseToPixel(chart.legend.legendHitBoxes[0].top + 30);
   });
 
   it('should make an array label in a top legend as wide as its widest line', function() {

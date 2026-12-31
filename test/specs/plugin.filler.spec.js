@@ -383,6 +383,33 @@ describe('Plugin.filler', function() {
   });
 
   describe('stack fill', function() {
+    it.each([false, true])('should fill a horizontal stack with reverse: %s', function(reverse) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {data: [{x: 2, y: 1}, {x: 4, y: 3}]},
+            {data: [{x: 3, y: 1}, {x: 3, y: 3}], fill: 'stack', backgroundColor: 'red'}
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          animation: false,
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            x: {display: false, stacked: true, min: 0, max: 8, reverse},
+            y: {display: false, type: 'linear', min: 0, max: 4}
+          }
+        }
+      });
+      const alpha = (x) => chart.ctx.getImageData(
+        chart.scales.x.getPixelForValue(x), chart.scales.y.getPixelForValue(2), 1, 1).data[3];
+
+      expect([alpha(1), alpha(4), alpha(7)]).toEqual([0, 255, 0]);
+      chart.hide(0);
+      expect([alpha(1), alpha(4), alpha(7)]).toEqual([255, 0, 0]);
+    });
+
     it('should fill to the stepped line below', function() {
       const chart = window.acquireChart({
         type: 'line',
