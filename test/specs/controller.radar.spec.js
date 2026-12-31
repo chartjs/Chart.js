@@ -112,6 +112,29 @@ describe('Chart.controllers.radar', function() {
     expect(withoutFiller.toBase64Image()).toBe(withFiller.toBase64Image());
   });
 
+  it.each([
+    ['straight', {tension: 0}],
+    ['curved', {tension: 0.4}],
+    ['curved, with a gap', {tension: 0.4, data: [20, 5, null, 8, 15]}],
+    ['curved, with a spanned gap', {tension: 0.4, data: [20, 5, null, 8, 15], spanGaps: true}],
+    ['filled', {tension: 0.4, fill: true}],
+    ['with the indexAxis of the chart set', {tension: 0.4}, {indexAxis: 'y'}]
+  ])('should draw a line with monotone interpolation like one with the default interpolation (%s)', function(_, options, chartOptions) {
+    const [monotone, normal] = ['monotone', 'default'].map((cubicInterpolationMode) => window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'b', 'c', 'd', 'e'],
+        datasets: [{data: [20, 5, 18, 8, 15], borderColor: 'red', fill: false, cubicInterpolationMode, ...options}]
+      },
+      options: {
+        animation: false,
+        ...chartOptions
+      }
+    }));
+
+    expect(monotone.toBase64Image()).toBe(normal.toBase64Image());
+  });
+
   it('should draw the line when the first update of a dataset is a resize', function() {
     const chart = window.acquireChart({
       type: 'radar',

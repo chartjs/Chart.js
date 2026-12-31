@@ -3050,7 +3050,7 @@ export interface LineElement<T extends LineProps = LineProps, O extends LineOpti
     // (undocumented)
     readonly segments: Segment[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3111,7 +3111,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     // @internal (undocumented)
     _segments: Segment_2[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
