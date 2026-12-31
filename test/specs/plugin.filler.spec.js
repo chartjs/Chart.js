@@ -396,7 +396,7 @@ describe('Plugin.filler', function() {
           animation: false,
           indexAxis,
           // Different on each side, so that no edge can stand in for another
-          layout: {padding: {left: 5, right: 40, top: 15, bottom: 70}},
+          layout: {padding: {left: 5, right: 40, top: 15, bottom: 200}},
           elements: {line: {borderWidth: 0}, point: {radius: 0}},
           scales: {
             [indexAxis]: {display: false},
@@ -413,18 +413,17 @@ describe('Plugin.filler', function() {
       });
     }
 
-    for (const indexAxis of ['x', 'y']) {
-      for (const reverse of [false, true]) {
-        const name = `with indexAxis: '${indexAxis}' and reverse: ${reverse}`;
-
-        it(`should fill 'start' and 'end' up to the edges of the chart area ${name}`, function() {
-          const below = [255, 255, 0, 0];
-          const above = [0, 0, 255, 255];
-          expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
-          expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
-        });
-      }
-    }
+    it.each([
+      {indexAxis: 'x', reverse: false},
+      {indexAxis: 'x', reverse: true},
+      {indexAxis: 'y', reverse: false},
+      {indexAxis: 'y', reverse: true},
+    ])('should fill \'start\' and \'end\' up to the edges of the chart area with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+      const below = [255, 255, 0, 0];
+      const above = [0, 0, 255, 255];
+      expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
+      expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
+    });
   });
 
   describe('stack fill', function() {
