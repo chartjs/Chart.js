@@ -104,6 +104,29 @@ function garbageCollect(caches, length) {
   });
 }
 
+function measureLabel(ctx, caches, label, font) {
+  const {string, lineHeight} = font;
+  ctx.font = string;
+  const cache = caches[string] = caches[string] || {data: {}, gc: []};
+  let width = 0;
+  let height = 0;
+
+  if (isArray(label)) {
+    for (const line of label) {
+      // Undefined labels and nested arrays should not be measured.
+      if (!isNullOrUndef(line) && !isArray(line)) {
+        width = _measureText(ctx, cache.data, cache.gc, width, /** @type {string} */ (line));
+        height += lineHeight;
+      }
+    }
+  } else if (!isNullOrUndef(label)) {
+    width = _measureText(ctx, cache.data, cache.gc, width, label);
+    height = lineHeight;
+  }
+
+  return {width, height};
+}
+
 /**
  * @param {object} options
  */
@@ -833,7 +856,7 @@ export default class Scale extends Element {
   }
 
   /**
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _getLabelSizes() {
@@ -855,7 +878,7 @@ export default class Scale extends Element {
   /**
 	 * Returns {width, height, offset} objects for the first, last, widest, highest tick
 	 * labels where offset indicates the anchor point offset from the top in pixels.
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _computeLabelSizes(ticks, length, maxTicksLimit) {
@@ -865,30 +888,11 @@ export default class Scale extends Element {
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
     let widestLabelSize = 0;
     let highestLabelSize = 0;
-    let i, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
 
-    for (i = 0; i < length; i += increment) {
-      label = ticks[i].label;
-      tickFont = this._resolveTickFontOptions(i);
-      ctx.font = fontString = tickFont.string;
-      cache = caches[fontString] = caches[fontString] || {data: {}, gc: []};
-      lineHeight = tickFont.lineHeight;
-      width = height = 0;
-      // Undefined labels and arrays should not be measured
-      if (!isNullOrUndef(label) && !isArray(label)) {
-        width = _measureText(ctx, cache.data, cache.gc, width, label);
-        height = lineHeight;
-      } else if (isArray(label)) {
-        // if it is an array let's measure each element
-        for (j = 0, jlen = label.length; j < jlen; ++j) {
-          nestedLabel = /** @type {string} */ (label[j]);
-          // Undefined labels and arrays should not be measured
-          if (!isNullOrUndef(nestedLabel) && !isArray(nestedLabel)) {
-            width = _measureText(ctx, cache.data, cache.gc, width, nestedLabel);
-            height += lineHeight;
-          }
-        }
-      }
+    for (let i = 0; i < length; i += increment) {
+      const label = ticks[i].label;
+      const tickFont = this._resolveTickFontOptions(i);
+      const {width, height} = measureLabel(ctx, caches, label, tickFont);
       widths.push(width);
       heights.push(height);
       widestLabelSize = Math.max(width, widestLabelSize);
@@ -906,8 +910,6 @@ export default class Scale extends Element {
       last: valueAt(length - 1),
       widest: valueAt(widest),
       highest: valueAt(highest),
-      widths,
-      heights,
     };
   }
 
@@ -1329,8 +1331,8 @@ export default class Scale extends Element {
 
       if (optsAtIndex.showLabelBackdrop) {
         const labelPadding = toPadding(optsAtIndex.backdropPadding);
-        const height = labelSizes.heights[i];
-        const width = labelSizes.widths[i];
+        // The layout can measure a sample of ticks, so measure the displayed label.
+        const {height, width} = measureLabel(this.ctx, this._longestTextCache, label, font);
 
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
