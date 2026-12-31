@@ -36,15 +36,19 @@ function lttbDecimation(data, start, count, availableWidth, options) {
   // Puts a gap in the place of the last selected point, or of the one before it, when the last point
   // differs more from the values before and after the two. The points stay in the order of the data.
   const addGap = (gap, isGapBeforeLast, nextY) => {
+    const before = decimated[sampledIndex - 3];
+    const previous = decimated[sampledIndex - 2];
     const last = decimated[sampledIndex - 1];
-    const [beforeY, previousY, lastY] = decimated.slice(-3).map(({y}) => y);
-    const differences = y => [Math.abs(y - beforeY), Math.abs(y - nextY)];
-    const keepsLast = [beforeY, previousY, lastY].every(isFinite)
-      && Math.min(...differences(lastY)) > Math.max(...differences(previousY));
+    const keepsLast = before && isFinite(before.y) && isFinite(previous.y) && isFinite(last.y)
+      && Math.min(Math.abs(last.y - before.y), Math.abs(last.y - nextY))
+        > Math.max(Math.abs(previous.y - before.y), Math.abs(previous.y - nextY));
 
-    if (keepsLast) {
-      decimated.splice(-2, 2, ...(isGapBeforeLast ? [gap, last] : [last, gap]));
+    if (!keepsLast) {
+      decimated[sampledIndex - 1] = gap;
+    } else if (isGapBeforeLast) {
+      decimated[sampledIndex - 2] = gap;
     } else {
+      decimated[sampledIndex - 2] = last;
       decimated[sampledIndex - 1] = gap;
     }
   };
