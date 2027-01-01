@@ -478,8 +478,10 @@ export default class BarController extends DatasetController {
     const {iScale, vScale} = meta;
     const parsed: BarParsed = this.getParsed(index);
     const custom = parsed._custom;
+    // A missing end is `null`, which a scale would format as 0 or as an invalid date
+    const formatEnd = (end: number | null) => end === null ? end : vScale.getLabelForValue(end);
     const value = isFloatBar(custom)
-      ? '[' + custom.start + ', ' + custom.end + ']'
+      ? '[' + formatEnd(custom.start) + ', ' + formatEnd(custom.end) + ']'
       : '' + vScale.getLabelForValue(parsed[vScale.axis]);
 
     return {
