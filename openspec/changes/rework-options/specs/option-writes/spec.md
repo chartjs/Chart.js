@@ -52,6 +52,31 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, `y.grid = {color: 'blue'}` and then `y.grid = g` are run, and the chart is updated
 - **THEN** the grid has line width 3 and the default colour, and its other options follow the defaults
 
+#### Scenario: Replaced options put back where nothing was set
+
+- **WHEN** a chart did not set `grid`, `const g = y.grid` is read, `y.grid = {color: 'blue'}` is run, the chart is updated or not, and `y.grid = g` is followed by an update
+- **THEN** every grid option of the y scale is the default, and the stored config has no `grid` for it
+
+#### Scenario: Replaced options put back after a write
+
+- **WHEN** a chart did not set `grid`, and `const g = y.grid; g.color = 'red'; y.grid = {color: 'blue'}; y.grid = g` is followed by an update
+- **THEN** the grid of `y` is red
+
+#### Scenario: Written since it was read
+
+- **WHEN** a chart did not set `grid`, `const g = y.grid` is read, the chart is updated, and `chart.options.scales.y.grid.color = 'red'; chart.options.scales.y.grid = g` is followed by an update
+- **THEN** the grid of `y` is red
+
+#### Scenario: Assigned back after the chart options were replaced
+
+- **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, `chart.options = {animation: false}` is run, the chart type is changed to line, the chart is updated, and `chart.options.scales.x.grid = g` is followed by an update
+- **THEN** the grid of `x` has the line chart's `offset: false`
+
+#### Scenario: The same place on another chart
+
+- **WHEN** `line.options.scales.x.grid = bar.options.scales.x.grid` is followed by an update of the line chart, and neither chart set `grid`
+- **THEN** the grid of `x` on the line chart has the bar chart's `offset: true`
+
 #### Scenario: Set options assigned back after a default was removed
 
 - **WHEN** `Chart.defaults.scales.linear.grid` is `{tickLength: 5}`, the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, that default is deleted, the chart is updated, and `y.grid = g; g.color = 'red'` is followed by an update
@@ -116,6 +141,21 @@ Options read from a chart SHALL be usable as values in the options of that chart
 
 - **WHEN** `chart.options.plugins.subtitle = chart.options.plugins.title` is followed by an update
 - **THEN** the subtitle has the title's bold weight, which comes from the defaults of the title
+
+#### Scenario: Options of another chart with its own root font
+
+- **WHEN** chart `a` set `options.font.size` to 33, chart `b` did not, and `b.options.plugins.subtitle = a.options.plugins.title` is followed by an update of `b`
+- **THEN** the font size of the subtitle is 33
+
+#### Scenario: Options of another chart, to a chart with its own root font
+
+- **WHEN** chart `b` set `options.font.size` to 33, chart `a` did not, and `b.options.plugins.subtitle = a.options.plugins.title` is followed by an update of `b`
+- **THEN** the font size of the subtitle is 12, as in chart `a`
+
+#### Scenario: Nothing to bring
+
+- **WHEN** a line chart did not set `grid`, and `x.grid = y.grid` is followed by an update
+- **THEN** the stored config has no `grid` for `x`
 
 #### Scenario: A shared default changes after the assignment
 
