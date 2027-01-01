@@ -1,4 +1,66 @@
 describe('Chart.controllers.bar', function() {
+  it('should position absolute floating bars independently of the stack', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [
+          {data: [8, -8]},
+          {data: [[3, 6], [-3, -6]]},
+          {data: [2, -2]}
+        ]
+      },
+      options: {scales: {y: {stacked: true}}}
+    });
+    const {y} = chart.scales;
+    const [positive, negative] = chart.getDatasetMeta(1).data;
+    expect(positive.base).toBeCloseTo(y.getPixelForValue(3));
+    expect(positive.y).toBeCloseTo(y.getPixelForValue(6));
+    expect(negative.base).toBeCloseTo(y.getPixelForValue(-3));
+    expect(negative.y).toBeCloseTo(y.getPixelForValue(-6));
+    const [above, below] = chart.getDatasetMeta(2).data;
+    expect(above.y).toBeCloseTo(y.getPixelForValue(10));
+    expect(below.y).toBeCloseTo(y.getPixelForValue(-10));
+    expect(y.getMinMax(true)).toEqual({min: -10, max: 10});
+  });
+
+  it('should skip no edge of a floating bar in a stack with borderSkipped middle', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a'],
+        datasets: [
+          {data: [4]},
+          {data: [2]},
+          {data: [[8, 9]]}
+        ]
+      },
+      options: {
+        elements: {bar: {borderSkipped: 'middle', borderWidth: 2, borderRadius: 5}},
+        scales: {x: {stacked: true}, y: {stacked: true}}
+      }
+    });
+    const skipped = index => {
+      const {top, bottom} = chart.getDatasetMeta(index).data[0].borderSkipped;
+      return {top: !!top, bottom: !!bottom};
+    };
+
+    expect(skipped(0)).toEqual({top: true, bottom: false});
+    expect(skipped(1)).toEqual({top: false, bottom: true});
+    expect(skipped(2)).toEqual({top: false, bottom: false});
+    expect(chart.getDatasetMeta(2).data[0].enableBorderRadius).toBe(true);
+  });
+
+  it('should not include floating bar values in the range of the index scale', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {datasets: [{data: [{x: 100, y: [1, 2]}, {x: 200, y: [3, 4]}]}]},
+      options: {scales: {x: {type: 'linear', offset: false}}}
+    });
+
+    expect(chart.scales.x.getMinMax(true)).toEqual({min: 100, max: 200});
+  });
+
   describe('per-bar base', function() {
     it('should avoid creating per-bar resolvers for default and scalar bases', function() {
       [undefined, -3].forEach(function(base) {

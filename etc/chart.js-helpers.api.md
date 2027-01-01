@@ -1484,6 +1484,8 @@ class DatasetController_2 {
     // (undocumented)
     _sharedOptions: any;
     // (undocumented)
+    protected _stackValue(item: any, axis: any): any;
+    // (undocumented)
     supportsDecimation: boolean;
     // (undocumented)
     _syncList: any[];
