@@ -6,7 +6,7 @@ How an object-valued option is merged across the layers that define it: the data
 
 ### Requirement: Object options merge key by key across layers
 
-An option whose value is an object SHALL take each key from the first layer that defines that key. A layer that gives a scriptable option as a function SHALL contribute the object the function returns for the current context. A function SHALL never be read for keys itself, and a function under an option that is not scriptable SHALL not be called.
+An option whose value is an object SHALL take each key from the first layer that defines that key. A layer that gives a scriptable option as a function SHALL contribute the object the function returns for the current context. A function SHALL never be read for keys itself, and a function under an option that is not scriptable SHALL not be called. The values inside the options of a date adapter (`adapters.<name>`) are not merged: `scale-defaults` says what the adapter gets.
 
 #### Scenario: Static object over a function
 

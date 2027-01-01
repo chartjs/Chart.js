@@ -10,12 +10,13 @@ Options are resolved in layers (the chart's options, the chart type's overrides,
 - An object-valued option is merged key by key across layers also when a lower layer gives it as a function. A function's own `name` and `length` no longer leak into the resolved object.
 - Items of an options array no longer see the array as one of their scopes (#12388).
 - A bar dataset's `base` can be an array or a function, as its documentation says (#12334).
-- Scale options that a chart does not set follow `Chart.defaults` at every update, and follow a changed chart or dataset type (minor release).
+- Scale options that a chart does not set follow `Chart.defaults` at every update, and follow a changed chart or dataset type (minor release). That includes the position, date formats and date adapter options given as defaults.
+- Writing, assigning and deleting through `chart.options` change only what the chart set: `delete` never removes a default, and options read from a chart can be copied or assigned anywhere in its options (minor release).
 - The chart's `options.font` is the base font of every text in that chart (minor release).
 - The dataset that binds a scale decides its axis before the first letter of the scale's id, also when the dataset arrives after the chart was created, and the first letter counts only when the scale's type is of that kind (minor release).
 - `Chart.defaults.set`, `get`, `describe`, `override` and `route` throw for a path that has a segment `__proto__`, `prototype` or `constructor`, or one that names an inherited property, and values given to them cannot replace a method of the defaults (#12268).
 - Documentation: hover options for plugin authors, which hover options of a line dataset reach its points (#10381), and which type defaults a scale receives (#11786).
-- No change is **BREAKING**. The behaviour changes a user can notice are listed in the release notes of their pieces: scale options following defaults and type changes, the stored scale options listing only what the chart set, the root font applying, the axis of a bound scale, and nested `hover…` keys taking effect.
+- No change is **BREAKING**. The behaviour changes a user can notice are listed in the release notes of their pieces: scale options following defaults and type changes, the stored scale options listing only what the chart set, a scale assigned to another id keeping its own type, an assigned options object being a copy that no longer follows its source, `delete` leaving the defaults alone, an adapter option that is an object no longer filled from the default's, options under `ticks.format`, `time.displayFormats` and `time.tooltipFormat` listing every layer's keys, a value that a plugin or a scale writes into a scale's options with `mergeIf` winning over defaults, a key added, overwritten or deleted in scale options the chart set staying so when options read earlier are assigned back, the root font applying, the axis of a bound scale, and nested `hover…` keys taking effect.
 
 ## Capabilities
 
@@ -25,6 +26,7 @@ Options are resolved in layers (the chart's options, the chart type's overrides,
 - `option-overrides`: what a plugin gets when it layers an object or a block of options over the options it was handed, and what a scriptable option's second argument reads.
 - `option-layers`: how an object-valued option is merged across the layers that define it.
 - `bar-base`: which forms a bar dataset's `base` takes.
+- `option-writes`: what writing, assigning, copying and deleting options of a chart changes.
 - `scale-defaults`: where a scale option comes from when the chart does not set it, and when it is read.
 - `scale-axis`: how the axis of a scale is decided.
 - `chart-font`: which font each text of a chart uses.
@@ -38,7 +40,8 @@ None. The existing specs (`category-scale-*`) are not touched.
 
 - Code:
   - `src/helpers/helpers.config.ts`, `src/helpers/helpers.config.types.ts`;
-  - `src/core/core.config.js`, `src/core/core.defaults.js`;
+  - `src/core/core.config.js`, `src/core/core.controller.js` (the default position), `src/core/core.defaults.js`;
+  - `src/scales/scale.time.js` (date formats and adapter options);
   - `src/helpers/helpers.core.ts` (a helper that tests for a radial scale), used by `src/plugins/plugin.filler`;
   - `src/controllers/controller.bar.js`;
   - one-line edits where fonts are read: `src/core/core.scale.js`, `src/scales/scale.radialLinear.js`, `src/plugins/plugin.title.js`, `src/plugins/plugin.legend.js`.
