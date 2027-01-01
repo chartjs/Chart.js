@@ -107,7 +107,8 @@ function garbageCollect(caches, length) {
 function measureLabel(ctx, caches, label, font) {
   const {string, lineHeight} = font;
   ctx.font = string;
-  const cache = caches[string] = caches[string] || {data: {}, gc: []};
+  // Null-prototype data, so a label like '__proto__' is stored as an own entry.
+  const cache = caches[string] = caches[string] || {data: Object.create(null), gc: []};
   let width = 0;
   let height = 0;
 
