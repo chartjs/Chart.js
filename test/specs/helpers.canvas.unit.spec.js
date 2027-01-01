@@ -1,6 +1,6 @@
 describe('Chart.helpers.canvas', function() {
-  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
-    'should measure a label named %s like any other label',
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty', ''])(
+    'should measure the label "%s" once',
     function(label) {
       var context = createMockContext();
       var font = "normal 12px 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif";
