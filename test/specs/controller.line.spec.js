@@ -1015,6 +1015,60 @@ describe('Chart.controllers.line', function() {
     }
   });
 
+  describe('line segments crossing the index scale bounds', function() {
+    function createChart(data, options = {}) {
+      return window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data, ...options}]},
+        options: {
+          animation: false,
+          scales: {x: {type: 'linear', min: 0, max: 100}}
+        }
+      });
+    }
+
+    it('should not extend the range across a missing value', function() {
+      const chart = createChart([{x: -10, y: 90}, {x: 20, y: null}, {x: 50, y: 10}]);
+      expect(chart.getDatasetMeta(0).controller.getMinMax(chart.scales.y, true)).toEqual({min: 10, max: 10});
+    });
+
+    it.each([{showLine: false}, {spanGaps: 20}, {stepped: true}, {tension: 0.4}, {cubicInterpolationMode: 'monotone'}])(
+      'should not interpolate a straight segment for %j', options => {
+        const chart = createChart([{x: -50, y: 90}, {x: 50, y: 10}], options);
+        expect(chart.getDatasetMeta(0).controller.getMinMax(chart.scales.y, true)).toEqual({min: 10, max: 10});
+      }
+    );
+
+    it('should interpolate a time window with a single lower bound', function() {
+      const chart = createChart([{x: 0, y: 100}, {x: 2000, y: 20}]);
+      chart.options.scales.x = {type: 'time', min: 1000};
+      chart.update();
+      expect(chart.getDatasetMeta(0).controller.getMinMax(chart.scales.y, true)).toEqual({min: 20, max: 60});
+    });
+
+    it('should keep a horizontal line visible with both endpoints outside the chart', function() {
+      const chart = createChart([{x: -10, y: 42}, {x: 110, y: 42}]);
+      const {top, bottom} = chart.chartArea;
+      const [point] = chart.getDatasetMeta(0).data;
+      expect(point.y).toBeGreaterThan(top);
+      expect(point.y).toBeLessThan(bottom);
+    });
+
+    it('should use only the part of a straight line inside the bounds', function() {
+      const chart = createChart([{x: -50, y: 80}, {x: 150, y: 40}]);
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller.getMinMax(chart.scales.y, true)).toEqual({min: 50, max: 70});
+      chart.options.scales.x.max = 50;
+      chart.update();
+      expect(controller.getMinMax(chart.scales.y, true)).toEqual({min: 60, max: 70});
+    });
+
+    it('should include the visible part up to a point on the right boundary', function() {
+      const chart = createChart([{x: -100, y: 100}, {x: 100, y: 20}]);
+      expect(chart.getDatasetMeta(0).controller.getMinMax(chart.scales.y, true)).toEqual({min: 20, max: 60});
+    });
+  });
+
   it('should correctly calc visible points on update', async() => {
     var chart = window.acquireChart({
       type: 'line',
