@@ -238,7 +238,7 @@ function getStartAndCountOfVisiblePointsSimplified(meta, points) {
     start = _limitValue(_lookupByKey(points, iScale.axis, min).lo, 0, pointCount - 1);
   }
   if (maxDefined) {
-    count = _limitValue(_lookupByKey(points, iScale.axis, max).hi + 1, start, pointCount) - start;
+    count = _limitValue(_lookupByKey(points, iScale.axis, max, true).hi + 1, start, pointCount) - start;
   } else {
     count = pointCount - start;
   }
