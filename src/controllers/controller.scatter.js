@@ -175,8 +175,9 @@ export default class ScatterController extends DatasetController {
       return max > 0 && max;
     }
 
+    // The line is added in `update`, after the layout, when `showLine` has just been turned on
     const dataset = meta.dataset;
-    const border = dataset.options && dataset.options.borderWidth || 0;
+    const border = dataset && dataset.options && dataset.options.borderWidth || 0;
 
     if (!data.length) {
       return border;
