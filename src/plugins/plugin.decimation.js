@@ -320,8 +320,12 @@ export default {
 
       const {config} = chart;
       const scopes = config.getOptionScopes(dataset, config.datasetScopeKeys(meta.type));
-      if (config.createResolver(scopes, meta.controller.getContext()).parsing) {
-        // Plugin only supports data that does not need parsing
+      const {parsing} = config.createResolver(scopes, meta.controller.getContext());
+      if (parsing || !Array.isArray(data)) {
+        // Plugin only supports an array of data that does not need parsing
+        if (dataset.data === dataset._decimated) {
+          cleanDecimatedDataset(dataset);
+        }
         return;
       }
 
