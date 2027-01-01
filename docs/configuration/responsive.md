@@ -41,6 +41,30 @@ chart.canvas.parentNode.style.width = '128px';
 
 Note that in order for the above code to correctly resize the chart height, the [`maintainAspectRatio`](#configuration-options) option must also be set to `false`.
 
+## Size a Chart Relative to Its Container
+
+To size a chart from the space available in its layout rather than from the viewport, set the dedicated container's width to `100%` and use CSS `aspect-ratio` to set its height from that width:
+
+```html
+<div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; min-width: 0; min-height: 0">
+    <canvas id="chart"></canvas>
+</div>
+```
+
+The `min-width: 0` and `min-height: 0` declarations let the container shrink even if the canvas was previously larger. Keep `responsive` enabled and set [`maintainAspectRatio`](#configuration-options) to `false` in the chart options so it uses both dimensions of the container.
+
+In a flexbox or grid layout, place this container inside the flex / grid item instead of using it as the item itself, since a flexbox can stretch or shrink its items regardless of `aspect-ratio`. The item needs a width from the layout, for example with `flex: 1`, and `min-width: 0` so that it can shrink:
+
+```html
+<div style="display: flex">
+    <div style="flex: 1; min-width: 0">
+        <div class="chart-container" style="position: relative; width: 100%; aspect-ratio: 2 / 1; min-width: 0; min-height: 0">
+            <canvas id="chart"></canvas>
+        </div>
+    </div>
+</div>
+```
+
 ## Flexbox / Grid Layout
 
 To prevent overflow issues when using flexbox / grid layout, you must set the flex / grid child element to have a `min-width` of `0`.
@@ -56,17 +80,20 @@ See [issue 4156](https://github.com/chartjs/Chart.js/issues/4156#issuecomment-29
 
 ## Printing Resizable Charts
 
-CSS media queries allow changing styles when printing a page. The CSS applied from these media queries may cause charts to need to resize. However, the resize won't happen automatically. To support resizing charts when printing, you need to hook the [onbeforeprint](https://developer.mozilla.org/en-US/docs/Web/API/WindowEventHandlers/onbeforeprint) event and manually trigger resizing of each chart.
+CSS media queries allow changing styles when printing a page. The CSS applied from these media queries may change the size of a chart's container. However, the chart isn't resized automatically for printing. To keep charts within the width of their containers on paper, scale the canvas in the print styles. In this example, `chart-container` is the class of the container.
 
-```javascript
-function beforePrintHandler () {
-    for (let id in Chart.instances) {
-        Chart.instances[id].resize();
-    }
+```css
+@media print {
+  .chart-container canvas {
+    max-width: 100%;
+    height: auto !important;
+  }
 }
 ```
 
-You may also find that, due to complexities in when the browser lays out the document for printing and when resize events are fired, Chart.js is unable to properly resize for the print layout. To work around this, you can pass an explicit size to `.resize()` then use an [onafterprint](https://developer.mozilla.org/en-US/docs/Web/API/WindowEventHandlers/onafterprint) event to restore the automatic size when done.
+This scales down the chart as it was drawn for the screen, including its text. `!important` is needed because Chart.js sets the height in the `style` attribute of the canvas.
+
+To redraw a chart at another size for printing instead, pass an explicit size to `.resize()` in the [beforeprint](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeprint_event) event. Calling `.resize()` without a size there doesn't help, because the event fires before the print styles are applied. Then use an [afterprint](https://developer.mozilla.org/en-US/docs/Web/API/Window/afterprint_event) event to restore the automatic size when done.
 
 ```javascript
 window.addEventListener('beforeprint', () => {

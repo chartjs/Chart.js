@@ -2,7 +2,7 @@ import {DoughnutController, PolarAreaController, defaults} from '../index.js';
 import type Config from '../core/core.config.js';
 import {getRoutes, overrides} from '../core/core.defaults.js';
 import registry from '../core/core.registry.js';
-import {isArray, resolveObjectKey} from '../helpers/helpers.core.js';
+import {isArray, isObject, resolveObjectKey} from '../helpers/helpers.core.js';
 import type {Chart, ChartComponent, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
@@ -49,14 +49,18 @@ function colorizeDefaultDataset(dataset: ChartDataset, i: number) {
 }
 
 // Use the array map for arc colors. A typed array's own map coerces color strings to numbers.
+function getArcColors({data}: ChartDataset, getColor: () => string) {
+  return Array.prototype.map.call(isObject(data) ? Object.values(data) : data, getColor);
+}
+
 function colorizeDoughnutDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBorderColor(i++));
+  dataset.backgroundColor = getArcColors(dataset, () => getBorderColor(i++));
 
   return i;
 }
 
 function colorizePolarAreaDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBackgroundColor(i++));
+  dataset.backgroundColor = getArcColors(dataset, () => getBackgroundColor(i++));
 
   return i;
 }
@@ -83,7 +87,7 @@ function containsColorsDefinitions(
   let k: number | string;
 
   for (k in descriptors) {
-    if (descriptors[k].borderColor || descriptors[k].backgroundColor) {
+    if (containsColorsDefinition(descriptors[k])) {
       return true;
     }
   }
@@ -145,8 +149,8 @@ function containsUserColors(
   });
 }
 
-// Colors that the user set in the defaults or overrides that the datasets of
-// this chart resolve from, see `Config.datasetElementScopeKeys`
+// Colors that the user set in `options.datasets`, the defaults or the overrides
+// that the datasets of this chart resolve from, see `Config.datasetElementScopeKeys`
 function containsUserDefaultsColors(chart: Chart) {
   // A chart whose datasets all name a type needs none itself
   const {type: chartType} = chart.config as {type?: string};
@@ -170,6 +174,7 @@ function containsUserDefaultsColors(chart: Chart) {
       checked.add(`${type}-${element.id}`);
 
       const elementKey = `elements.${element.id}`;
+      const optionPaths = [`datasets.${type}`, `datasets.${type}.${elementKey}`];
       const [keys] = (chart.config as unknown as Config).datasetElementScopeKeys(type, element.id);
       const datasetColors = getSetColors(`datasets.${type}`, defaults.datasets[type]);
       const elementColors = getSetColors(elementKey, defaults.elements[element.id]);
@@ -177,7 +182,8 @@ function containsUserDefaultsColors(chart: Chart) {
       // An element color that is not set falls back to the one in `defaults`
       const elementNames = names.filter(name => elementColors[name] !== defaults[name]);
 
-      return containsUserColors(datasetColors, controllerClass, 'defaults', '', names) ||
+      return optionPaths.some(path => names.some(name => resolveObjectKey(chart.config.options, `${path}.${name}`))) ||
+        containsUserColors(datasetColors, controllerClass, 'defaults', '', names) ||
         containsUserColors(defaults.datasets[type], controllerClass, 'defaults', elementKey, names) ||
         keys.some(path => containsUserColors(overrides[chartType], chartController, 'overrides', path, names)) ||
         containsUserColors(elementColors, element, 'defaults', '', elementNames);

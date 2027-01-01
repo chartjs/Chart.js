@@ -1,5 +1,5 @@
 import adapters from '../core/core.adapters.js';
-import {callback as call, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
+import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
@@ -155,21 +155,22 @@ function addTick(ticks, time, timestamps) {
 /**
  * @param {TimeScale} scale
  * @param {object[]} ticks
- * @param {object} map
  * @param {Unit} majorUnit
  * @return {object[]}
  */
-function setMajorTicks(scale, ticks, map, majorUnit) {
+function setMajorTicks(scale, ticks, majorUnit) {
   const adapter = scale._adapter;
-  const first = +adapter.startOf(ticks[0].value, majorUnit);
-  const last = ticks[ticks.length - 1].value;
-  let major, index;
+  let major = +adapter.startOf(ticks[0].value, majorUnit);
 
-  for (major = first; major <= last; major = +adapter.add(major, 1, majorUnit)) {
-    index = map.get(major);
-    if (index >= 0) {
-      ticks[index].major = true;
+  for (const tick of ticks) {
+    if (major < tick.value) {
+      major = +adapter.add(major, 1, majorUnit);
+      // Jump over empty intervals rather than visiting every unit in a gap.
+      if (major < tick.value) {
+        major = +adapter.startOf(tick.value, majorUnit);
+      }
     }
+    tick.major = major === tick.value;
   }
   return ticks;
 }
@@ -192,14 +193,7 @@ function ticksFromTimestamps(scale, values, majorUnit) {
     return ticks;
   }
 
-  // We set the major ticks separately from the above loop because calling startOf for every tick
-  // is expensive when there is a large number of ticks
-  /** @type {Map<number, number>} */
-  const map = new Map();
-  for (i = 0; i < ilen; ++i) {
-    map.set(values[i], i);
-  }
-  return setMajorTicks(scale, ticks, map, majorUnit);
+  return setMajorTicks(scale, ticks, majorUnit);
 }
 
 /**
@@ -369,9 +363,14 @@ export default class TimeScale extends Scale {
     min = isFinite(min) && !isNaN(min) ? min : +adapter.startOf(Date.now(), unit);
     max = isFinite(max) && !isNaN(max) ? max : +adapter.endOf(Date.now(), unit) + 1;
 
-    // Make sure that max is strictly higher than min (required by the timeseries lookup table)
-    this.min = Math.min(min, max - 1);
-    this.max = Math.max(min + 1, max);
+    // Keep max above min for the timeseries lookup table without moving a lone user bound.
+    // With offset, pad both sides for a bar at that bound, or it can be cut off.
+    const singleBound = minDefined !== maxDefined;
+    const barAtBound = singleBound && options.offset && options.bounds === 'data' && min === max
+      && this.getDataTimestamps().includes(min);
+    const keepBound = singleBound && !barAtBound;
+    this.min = keepBound && minDefined ? min : Math.min(min, max - 1);
+    this.max = keepBound && maxDefined ? max : Math.max(min + 1, max);
     this._paddedValue = min === max ? min : undefined;
   }
 
@@ -402,9 +401,10 @@ export default class TimeScale extends Scale {
     let {min, max} = this;
 
     if (options.bounds === 'ticks' && timestamps.length) {
-      min = this._userMin || timestamps[0];
-      max = this._userMax || timestamps[timestamps.length - 1];
-      Object.assign(this, padRange(min, max, !!this._userMin, !!this._userMax));
+      const {minDefined, maxDefined} = this.getUserBounds();
+      min = finiteOrDefault(this._userMin, timestamps[0]);
+      max = finiteOrDefault(this._userMax, timestamps[timestamps.length - 1]);
+      Object.assign(this, padRange(min, max, minDefined, maxDefined));
     }
 
     // Filter with the resolved bounds, not with the padded range
@@ -430,7 +430,9 @@ export default class TimeScale extends Scale {
     // Offsets for bar charts need to be handled with the auto skipped
     // ticks. Once ticks have been skipped, we re-compute the offsets.
     if (this.options.offsetAfterAutoskip) {
-      this.initOffsets(this.ticks.map(tick => +tick.value));
+      // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
+      const timestamps = this.ticks.map(tick => +tick.value).sort(sorter);
+      this.initOffsets(timestamps);
     }
   }
 
@@ -657,11 +659,11 @@ export default class TimeScale extends Scale {
 	 * @protected
 	 */
   getDataTimestamps() {
-    let timestamps = this._cache.data || [];
+    const cached = this._cache.data;
     let i, ilen;
 
-    if (timestamps.length) {
-      return timestamps;
+    if (cached && cached.length) {
+      return cached;
     }
 
     const metas = this.getMatchingVisibleMetas();
@@ -670,8 +672,12 @@ export default class TimeScale extends Scale {
       return (this._cache.data = metas[0].controller.getAllParsedValues(this));
     }
 
+    const timestamps = [];
     for (i = 0, ilen = metas.length; i < ilen; ++i) {
-      timestamps = timestamps.concat(metas[i].controller.getAllParsedValues(this));
+      const values = metas[i].controller.getAllParsedValues(this);
+      for (let j = 0; j < values.length; ++j) {
+        timestamps.push(values[j]);
+      }
     }
 
     return (this._cache.data = this.normalize(timestamps));
@@ -690,7 +696,11 @@ export default class TimeScale extends Scale {
 
     const labels = this.getLabels();
     for (i = 0, ilen = labels.length; i < ilen; ++i) {
-      timestamps.push(parse(this, labels[i]));
+      const timestamp = parse(this, labels[i]);
+      // A label without a valid time would otherwise count as 1970
+      if (isFinite(timestamp)) {
+        timestamps.push(timestamp);
+      }
     }
 
     return (this._cache.labels = this._normalized ? timestamps : this.normalize(timestamps));

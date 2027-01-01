@@ -43,11 +43,70 @@ describe('Chart.animator', function() {
     await complete;
   });
 
+  it('should apply a resize that comes after the last draw of the animations', async function() {
+    const chart = acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 2]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        maintainAspectRatio: false,
+        responsive: false
+      }
+    }, {
+      canvas: {
+        height: 150,
+        width: 250
+      }
+    });
+    const end = Date.now() + 2000;
+
+    // Every animation ends in this frame, and is removed in the next one
+    Chart.animator._update(end);
+    expect(Chart.animator.running(chart)).toBe(true);
+
+    chart.resize(200, 100);
+    Chart.animator._update(end + 16);
+
+    expect(Chart.animator.running(chart)).toBe(false);
+    expect([chart.width, chart.height]).toEqual([200, 100]);
+
+    // Let the animator end the frame it has requested
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+
   it('should not fail when adding no items', function() {
     const chart = {};
     Chart.animator.add(chart, undefined);
     Chart.animator.add(chart, []);
     Chart.animator.start(chart);
     expect(Chart.animator.running(chart)).toBe(false);
+  });
+
+  it('should animate a chart that is updated when the animation of a later chart completes', async function() {
+    const createChart = (animation) => acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 2]}]
+      },
+      options: {animation}
+    });
+    const first = createChart(false);
+
+    await new Promise((resolve) => {
+      first.options.animation = {duration: 50, onComplete: resolve};
+      createChart({
+        duration: 50,
+        onComplete() {
+          first.data.datasets[0].data = [2, 1];
+          first.update();
+        }
+      });
+    });
+
+    expect(first.getDatasetMeta(0).data[0].y).toBeCloseToPixel(first.scales.y.getPixelForValue(2));
   });
 });

@@ -243,6 +243,38 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('datasets changed before an update', function() {
+    it.each([
+      ['line', 'origin', 'pop'],
+      ['line', 'origin', 'unshift'],
+      ['radar', 'origin', 'pop'],
+      ['radar', 'origin', 'unshift'],
+      ['line', '+1', 'pop'],
+      ['line', '-1', 'shift'],
+      ['line', '-1', 'unshift']
+    ])('should draw the same %s chart with fill %s after %s', function(type, fill, change) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c', 'd'],
+          datasets: [{data: [1, 2, 3, 2]}, {data: [4, 6, 5, 4]}, {data: [9, 7, 8, 9]}]
+        },
+        options: {
+          animation: false,
+          elements: {line: {fill, backgroundColor: 'red'}},
+          // the fill is clipped to the points inside the index scale
+          scales: type === 'line' ? {x: {offset: true, min: 'b', max: 'c'}} : {}
+        }
+      });
+      const before = chart.canvas.toDataURL();
+
+      // only unshift uses the argument
+      chart.data.datasets[change]({data: [2, 2, 2, 2]});
+      chart.draw();
+      expect(chart.canvas.toDataURL()).toBe(before);
+    });
+  });
+
   describe('options.plugins.filler.propagate', function() {
     it('should compute propagated fill targets if true', function() {
       var chart = window.acquireChart({
@@ -317,6 +349,40 @@ describe('Plugin.filler', function() {
       ]);
     });
 
+    it('should fill past a hidden dataset if true', function() {
+      const draw = (fill) => window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [1, 2]},
+            {data: [3, 3], hidden: true, fill: '-1'},
+            {data: [6, 5], fill, backgroundColor: 'red'}
+          ]
+        },
+        options: {animation: false}
+      }).canvas.toDataURL();
+
+      expect(draw('-1')).toBe(draw(0));
+      expect(draw('-1')).not.toBe(draw(false));
+    });
+
+    it.each([
+      ['hidden', {hidden: true}],
+      ['bar', {type: 'bar'}]
+    ])('should not fill to a %s dataset if false', function(_name, options) {
+      const draw = (fill) => window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2], ...options}, {data: [4, 3], fill, backgroundColor: 'red'}]
+        },
+        options: {animation: false, plugins: {filler: {propagate: false}}}
+      }).canvas.toDataURL();
+
+      expect(draw('-1')).toBe(draw(false));
+    });
+
     it('should prevent recursive propagation', function() {
       var chart = window.acquireChart({
         type: 'line',
@@ -382,7 +448,78 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('start and end on each index axis', function() {
+    // The alpha below and above a line at 3
+    function fillAlpha(indexAxis, fill, reverse) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 3, 3], fill, backgroundColor: 'rgb(255, 0, 0)'}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          // Different on each side, so that no edge can stand in for another
+          layout: {padding: {left: 5, right: 40, top: 15, bottom: 200}},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false},
+            [valueAxis]: {display: false, reverse, min: 0, max: 6}
+          }
+        }
+      });
+      const index = Math.round(chart.scales[indexAxis].getPixelForValue(1));
+
+      return [0.5, 2.5, 3.5, 5.5].map((value) => {
+        const pixel = Math.round(chart.scales[valueAxis].getPixelForValue(value));
+        const [x, y] = indexAxis === 'x' ? [index, pixel] : [pixel, index];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      });
+    }
+
+    it.each([
+      {indexAxis: 'x', reverse: false},
+      {indexAxis: 'x', reverse: true},
+      {indexAxis: 'y', reverse: false},
+      {indexAxis: 'y', reverse: true},
+    ])('should fill \'start\' and \'end\' up to the edges of the chart area with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+      const below = [255, 255, 0, 0];
+      const above = [0, 0, 255, 255];
+      expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
+      expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
+    });
+  });
+
   describe('stack fill', function() {
+    it.each([false, true])('should fill a horizontal stack with reverse: %s', function(reverse) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {data: [{x: 2, y: 1}, {x: 4, y: 3}]},
+            {data: [{x: 3, y: 1}, {x: 3, y: 3}], fill: 'stack', backgroundColor: 'red'}
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          animation: false,
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            x: {display: false, stacked: true, min: 0, max: 8, reverse},
+            y: {display: false, type: 'linear', min: 0, max: 4}
+          }
+        }
+      });
+      const alpha = (x) => chart.ctx.getImageData(
+        chart.scales.x.getPixelForValue(x), chart.scales.y.getPixelForValue(2), 1, 1).data[3];
+
+      expect([alpha(1), alpha(4), alpha(7)]).toEqual([0, 255, 0]);
+      chart.hide(0);
+      expect([alpha(1), alpha(4), alpha(7)]).toEqual([255, 0, 0]);
+    });
+
     it('should fill to the stepped line below', function() {
       const chart = window.acquireChart({
         type: 'line',
@@ -432,21 +569,19 @@ describe('Plugin.filler', function() {
       };
     }
 
-    [
+    it.each([
       {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
       {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
       {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
-    ].forEach(({stepped, filled, empty}) => {
-      it(`should follow the nearest line below with stepped: ${stepped}`, function() {
-        const alpha = stackAlpha([
-          {data: [0, 0]},
-          {data: [0, 10], stepped},
-          {data: [10, 10]},
-        ]);
+    ])('should follow the nearest line below with stepped: $stepped', function({stepped, filled, empty}) {
+      const alpha = stackAlpha([
+        {data: [0, 0]},
+        {data: [0, 10], stepped},
+        {data: [10, 10]},
+      ]);
 
-        expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
-        expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
-      });
+      expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
+      expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
     });
 
     it('should follow the straight line below a stepped line without points', function() {
