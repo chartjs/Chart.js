@@ -6,7 +6,7 @@ How the axis of a scale (`x`, `y` or `r`) is decided.
 
 ### Requirement: The axis of a scale
 
-The axis of a scale given in `options.scales` SHALL be the first of: the id when it is exactly `x`, `y` or `r`; its `axis` option; the axis of the `position` the chart gave it; the axis by which the first dataset that names the id binds it; the first letter of the id when the scale's type allows it; the axis of `axis` or `position` in the defaults of the scale's type; `r` when the scale's type is radial. When none applies, creating the chart SHALL fail with a message that asks for `axis` or `position`.
+The axis of a scale given in `options.scales` SHALL be the first of: the id when it is exactly `x`, `y` or `r`; its `axis` option; the axis of the `position` the chart gave it; the axis by which the first dataset that names the id binds it; the first letter of the id when the scale's type allows it; the axis of `axis` or `position` in the defaults of the scale's type; `r` when the scale's type is radial; for an entry copied from another id, the axis the chart did not give but that scale had. When none applies, creating the chart SHALL fail with a message that asks for `axis` or `position`.
 
 #### Scenario: Bound id that starts with r
 

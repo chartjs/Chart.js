@@ -60,7 +60,7 @@ A scale option that the chart does not set SHALL take its value from the default
 
 ### Requirement: An update resolves scale defaults as a new chart would
 
-The defaults a scale takes from the chart type and from the types of the datasets that use it SHALL be decided again at every update. A scale that no dataset uses any more SHALL keep the defaults that the chart type and its datasets last gave it.
+The defaults a scale takes from the chart type and from the types of the datasets that use it SHALL be decided again at every update. A scale that no dataset uses SHALL keep the defaults it had until a dataset uses it.
 
 #### Scenario: The chart type changes
 
@@ -75,16 +75,21 @@ The defaults a scale takes from the chart type and from the types of the dataset
 #### Scenario: A scale only a dataset implies
 
 - **WHEN** a scatter chart without scale options has a line dataset
-- **THEN** its x scale is a category scale, as the line dataset asks, not a linear one
+- **THEN** its x scale is a category scale, as the line dataset asks, not a linear one, and still shows its labels after two updates
 
 #### Scenario: The last dataset is removed
 
 - **WHEN** all datasets of a line, bar or radar chart are removed and the chart is updated
 - **THEN** its scales keep their type and defaults, and a category axis still shows its labels
 
+#### Scenario: A scale no dataset uses
+
+- **WHEN** a bar chart is given `y: {}` and a linear scale `y2` that no dataset uses, its type is changed to line, and it is updated
+- **THEN** `y` takes the line chart's `beginAtZero: false`, and `y2` keeps `beginAtZero: true`
+
 #### Scenario: A radar chart becomes a line chart
 
-- **WHEN** the type of a radar chart, with or without options for its scale `r`, is changed to line and the chart is updated
+- **WHEN** the type of a radar chart that has datasets, options for its scale `r`, or both, is changed to line and the chart is updated
 - **THEN** the radial scale stays radial, and the scales `x` and `y` are added
 
 ### Requirement: A scale's id does not choose its defaults
@@ -98,7 +103,7 @@ A scale SHALL take the defaults of its own type also when its id is the name of 
 
 #### Scenario: A scale called format
 
-- **WHEN** a dataset uses a y scale with the id `format`, `displayFormats` or `tooltipFormat`
+- **WHEN** a dataset uses a y scale with the id `format`, `displayFormats`, `tooltipFormat` or `adapters`
 - **THEN** it has the grid, ticks and limits it has under another id
 
 ### Requirement: Options handed to a date adapter or a number format are complete
@@ -181,13 +186,23 @@ The scale options a chart stores SHALL hold what the chart was given, and the ob
 
 #### Scenario: A stored scale for an id of the other axis
 
-- **WHEN** a dataset has `yAxisID: 'foo'`, and `chart.config.options.scales.foo = chart.config.options.scales.x` is followed by an update
+- **WHEN** a dataset has `yAxisID: 'foo'`, and `chart.config.options.scales.foo = chart.config.options.scales.x`, or the same through `chart.options`, is followed by an update
 - **THEN** `foo` is a vertical linear scale
 
 #### Scenario: A stored scale for an id with no axis of its own
 
-- **WHEN** the chart was given `left: {axis: 'y'}`, and `chart.config.options.scales.second = chart.config.options.scales.left` is followed by an update
+- **WHEN** no dataset names `second`, and `chart.config.options.scales.second = chart.config.options.scales.y` is followed by an update
 - **THEN** `second` is a vertical scale
+
+#### Scenario: A stored scale with an axis of its own
+
+- **WHEN** the chart was given `left: {axis: 'y'}`, and `chart.config.options.scales.x2 = chart.config.options.scales.left` is followed by an update
+- **THEN** `x2` is a vertical scale, as the chart gave
+
+#### Scenario: A scale of another chart
+
+- **WHEN** a chart set `ticks.padding` for its x scale, and a new line chart is created with `scales: {y: a.options.scales.x}` from it
+- **THEN** `y` has that padding and is a linear scale
 
 #### Scenario: A scale is taken away
 

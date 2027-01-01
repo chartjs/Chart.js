@@ -145,12 +145,12 @@ This is a change of output for input that works today, with no doc that promised
 
 The entries are kept in one object over the updates, so a `chart.options.scales` read earlier can be assigned back. After an update that object holds exactly the ids that have an entry: a scale set to `undefined`, `null` or `false` is removed from it, as on master.
 
-`Config` remembers, per stored entry object (a `WeakMap`, so the record goes when `chart.options` or a scale's object is replaced), whether it created the entry for an id only a dataset implies. The entry's own `id`, which `Config` writes, says which id it belongs to. An entry found under another id is copied for that id, without its `axis` and `id`, so two scales never share one entry. The axis of the new id is decided as for any scale (D8); only when nothing decides it, as for an unbound `second` given the entry of `left`, is it the axis of the copied entry. The same holds for the copy that an assignment through `chart.options` makes. The implied entries take the dataset types' defaults only, as the first merge does today; an entry the user gave takes the chart type's first. This keeps a new chart's output identical now that no copy masks the second pass.
+`Config` remembers, per stored entry object (a `WeakMap`, so the record goes when `chart.options` or a scale's object is replaced), whether it created the entry for an id only a dataset implies, and whether the chart gave its `axis`. The entry's own `id`, which `Config` writes, says which id it belongs to. An entry found under another id is copied for that id, without its `id` and without an `axis` that core wrote, so two scales never share one entry. The axis of the new id is decided as for any scale (D8); the axis core wrote into the copied entry is used only when nothing else decides, as for an unbound `second` given the entry of `y`. The copy counts as given by the chart. The same holds for the copy that an assignment through `chart.options` makes, also from another chart. The implied entries take the dataset types' defaults only, as the first merge does today; an entry the user gave takes the chart type's first. This keeps a new chart's output identical now that no copy masks the second pass.
 
 Prototyped in memory over 24 configurations (cartesian, radial, mixed in both orders, multi-axis, time, scriptable): every resolved scale option, min, max and point pixel equals master's after create and after two updates, except the intended differences:
 
 1. defaults follow at `update()`;
-2. type defaults follow a changed chart or dataset type; a scale no dataset uses any more keeps the defaults that the chart type and its datasets last gave it, as on master, so the `r` scale of a radar chart stays radial when the chart becomes a line chart, also when the chart gives options for `r`;
+2. type defaults follow a changed chart or dataset type; a scale that no dataset uses keeps the defaults it had, as on master, until a dataset uses it, so the `r` scale of a radar chart stays radial when the chart becomes a line chart, also when the chart gives options for `r`;
 3. an explicit `undefined` under a key the type defines resolves to the type's default instead of blocking it, as every other option family treats `undefined`;
 4. two charts sharing one options object no longer leak the first chart's scale defaults into the second;
 5. the keys of `chart.options.scales.x` and of `scale.options` list `axis`, `id` and the user's keys, not every default; `position` is read by name;
@@ -160,13 +160,13 @@ Prototyped in memory over 24 configurations (cartesian, radial, mixed in both or
 
 - The first write makes the chart's object the first layer.
 - `delete` removes what the chart set at that place, and nothing when it set nothing. It never reaches a default. (A plugin hook that deletes from the options it is handed is left as it is: D20.) On master `delete chart.options.plugins.legend.labels.boxWidth` removes the default for every chart.
-- Assigning a place to itself changes nothing. That is the case when both have the same chart object as their first layer, or the same layers throughout. The derived object is built again at every update, so its objects are compared by their chart and path, not by identity: options read before an update and assigned back after it are still the same place.
+- Assigning a place to itself changes nothing. That is the case when both have the same chart object as their first layer, or when the chart set nothing at the place and the assigned options have no layer that the place does not read. The derived object is built again at every update, so its objects are compared by their chart and path, not by identity, and one from an earlier update always counts as read at its own path, also when the update left nothing there: options read before an update and assigned back after it never bring old defaults.
 - An options object read anywhere else is stored as a plain copy, never as a resolver. The copy takes the layers that the new place does not read itself, so it brings what it showed, and what both places share keeps following the defaults. What a scale has from its type, the chart type and its datasets is its own, so for another scale it comes along as a value. The copy does not follow later writes to its source; on master it often did, because both places held one object. It is made from the raw layers, so a scriptable option stays a function; keys that begin with `_` are left out. Options objects inside an assigned plain object are replaced the same way, in a copy of that object.
 - A scale entry, and the object that holds the entries, is copied alone: `scales.y = scales.x` gives `y` what the chart set for `x`, and `y` keeps its own axis, type and defaults.
 - Every property descriptor is reported as configurable, so `{...scales.y.grid}` works.
 - An assigned object is read through the layers at once, not only after the next update.
 
-Where `Config` reads the scales it replaces the options objects that were written past `chart.options`, also inside an entry it already has, and the warning about an ignored resolver goes away. It does not know there which layers the new place reads, so such a copy holds every layer, defaults included, as on master.
+Where `Config` reads the scales it replaces the options objects that were written past `chart.options`, also inside an entry it already has, and the warning about an ignored resolver goes away. It does not know there which layers the new place reads, so such a copy holds every layer, defaults included, as on master. A scale entry is copied alone there too.
 
 **What core computes.** Core writes only into the derived object, never into the chart's options:
 
@@ -175,7 +175,7 @@ Where `Config` reads the scales it replaces the options objects that were writte
 
 **Objects handed on.** `adapters`, `displayFormats`, `tooltipFormat` and `ticks.format` go to a date adapter or to `Intl`, which copy them. They merge over the layers, list the keys of every layer and have no fallback to the scale's other options. The values inside `adapters.<name>` are returned as they are: no function in them is called, and an object such as a locale is the chart's or the default's, not a mix. The adapter gets a new object, because Luxon writes its locale into it. They are matched by name and by the object they are in: `displayFormats` and `tooltipFormat` in `time`, `format` in `ticks`, and `adapters` anywhere but in `scales`. By name alone, a scale with the id `format` would lose the fallback to `defaults.scale` and with it its grid and ticks.
 
-Run as a prototype on the pull request of P9 merged with master at 4680380d: the Chromium and Node suites with the image fixtures pass, except three specs in `core.config.spec.js` that compare the derived object. The part in the helpers alone passes every spec on master, so it can land before P9. `update('none')` of a line chart with 100 points per dataset, Chromium, one process per variant: with two scales 580 kB and 0.66 ms (master 583 kB, 0.65 ms), with ten scales and nine datasets 1887 kB and 2.23 ms (master 1924 kB, 2.22 ms). Firefox was not run.
+Run as a prototype on the pull request of P9 merged with master at 4680380d: the Chromium and Node suites with the image fixtures pass, except six specs in `core.config.spec.js` that compare the private record and the derived object. The part in the helpers alone passes every spec on master, so it can land before P9. `update('none')` of a line chart with 100 points per dataset, Chromium, one process per variant: with two scales and one dataset 580 kB and 0.66 ms (master 583 kB, 0.65 ms), with ten scales and nine datasets 1887 kB and 2.23 ms (master 1924 kB, 2.22 ms). Firefox was not run.
 
 - *Keep the resolver as it is and repair assigned scales at the update* (the change suggested in the review of P9): an option assigned to itself still throws, or overflows the stack, when it is read before the update, and `delete` still reaches the defaults.
 - *Copy each entry at every update, as master does*: a write through an options object read before the update goes to the old copy and is lost, as on master.
@@ -196,7 +196,7 @@ The refactor that separates "what the chart gave" from "what is derived" is a pi
 
 ### D8. The dataset binding decides the axis before the id's first letter
 
-Order: exact id, `axis`, a `position` the chart gave, the first dataset that names the id (`xAxisID`, `yAxisID` or `rAxisID`), the first letter when the scale's type allows it, `axis` or `position` in the defaults of the scale's type (`defaults.scales[type]`), `r` when the scale's type is radial. An id that nothing decides throws the documented message also without a `type`.
+Order: exact id, `axis`, a `position` the chart gave, the first dataset that names the id (`xAxisID`, `yAxisID` or `rAxisID`), the first letter when the scale's type allows it, `axis` or `position` in the defaults of the scale's type (`defaults.scales[type]`), `r` when the scale's type is radial. An entry of one scale that is put under another id brings its `axis` only when the chart gave it; an axis that core wrote comes last of all (D7). An id that nothing decides throws the documented message also without a `type`.
 
 The scale's type limits the first letter, because a scale of the wrong kind does not work on the axis (Context): a first letter `r` counts only when the chart gave the scale no `type` or a radial one, and a first letter `x` or `y` only when it gave none or one that is not radial. An unbound `ramazan: {type: 'linear'}` is then decided by nothing and throws the documented message, where today it is a scale laid over the plot; `xFoo: {type: 'radialLinear'}` is the radial axis. The type never overrules `axis`, `position`, a binding or an exact id.
 
@@ -321,7 +321,7 @@ The work was designed a second time from the same ask and the same decisions, by
 
 The review of the pull request that builds P9 (https://github.com/chartjs/Chart.js/pull/12765#pullrequestreview-6583113109) ran it against master and found nine uses that work on master and broke: removed datasets, copied options, copied and reassigned scales, assigned options, `delete`, default date formats, default adapter options, a scale named after a scale type, and swapped scales. D7 said that most of these behave as on master, and did not see the others. Two causes were in the design: it kept the entry but not the rule that made writes to it safe, and it did not see that core itself merges into the chart's options (the date formats and the position) and that `adapters` is never merged.
 
-- **D7:** has the rule for writes, assignment and `delete`, an entry belongs to one id, a scale that lost its datasets keeps its defaults, what core computes goes into the derived object, and objects handed on to an adapter or a formatter merge over the layers.
+- **D7:** has the rule for writes, assignment and `delete`, an entry belongs to one id, a scale without datasets keeps its defaults, what core computes goes into the derived object, and objects handed on to an adapter or a formatter merge over the layers.
 - **D8:** P16 no longer needs to know whether the chart gave a position.
 
 Decided by the maintainer:
@@ -331,6 +331,7 @@ Decided by the maintainer:
 3. **Position:** core does not write it into the chart's options. It follows the defaults and is not among the keys of a scale's options. This narrows D14, 1.
 4. **An adapter option that is an object on both sides** is the chart's whole. Master filled its missing keys from the default. Release note.
 5. **An options object assigned to another place** is a copy there and does not follow later writes to its source, for every option and between charts. On master, after `options.plugins.foo = options.elements.point`, a later `options.elements.point.radius = 9` changed both. Release note.
+6. **`mergeIf` into a scale's options** fills what the chart did not set, over the defaults. `mergeIf` itself is not changed. Release note.
 
 Settled here: the function that adds computed values to the derived object is private, and a position that does not fit the axis gives way to a default that fits before it gives way to core's.
 
@@ -338,11 +339,12 @@ Not changed: a nested write into the raw stored options of an object the chart d
 
 ## Risks / Trade-offs
 
-- [P9 changes what `Object.keys()` and `JSON.stringify` of a scale's options return] → release note; reads by name are unchanged. The scale options specs in `test/specs/core.controller.spec.js` and three specs in `core.config.spec.js` need edits.
+- [P9 changes what `Object.keys()` and `JSON.stringify` of a scale's options return] → release note; reads by name are unchanged. The scale options specs in `test/specs/core.controller.spec.js` and six specs in `core.config.spec.js` need edits.
 - [P11 was prototyped by patching the bundle in memory; the suites and the image fixtures were not run on it] → the builder runs them before P11 turns ready.
 - [The rule for writes, assignment and `delete` changes the resolver every plugin and element uses] → it is a change of its own with specs for plugin options too; the specs of #12648 pin what reapplied options keep. Published plugins were not run on the prototype.
 - [An option object `ticks.format`, `time.displayFormats` or `time.tooltipFormat` in a plugin's options also loses its fallback and lists all keys] → release note.
-- [A scale outside core that writes a default into its options in `init` still leaves it in the chart's options] → unchanged from master. When it does so with `mergeIf`, as the time scale did, its value now also wins over `Chart.defaults`, because the default is no longer copied into the chart's options → release note.
+- [A scale outside core that writes a default into its options in `init` still leaves it in the chart's options] → unchanged from master.
+- [`mergeIf` into a scale's options, by a scale or a plugin, now writes every key the chart did not set, so the value wins over the defaults of the chart type, of the scale type and of `Chart.defaults`. On master it did nothing, because those were copied into the chart's options] → accepted (D20, 6); release note.
 - [P12 is not prototyped] → it is the last behaviour piece and can be dropped without touching the others; the hover block then keeps one documented limit.
 - [P11 makes one-line edits in files many open pull requests and two open designs hold] → it is small where it overlaps; whoever lands later rebases one line.
 - [The fall-through of unset scale options costs two or three more scopes per option, once per update, while the deep clone of `defaults.scale` per scale per update goes away] → measured on the prototype (D7), and again in P9 with time and allocation, before and after.

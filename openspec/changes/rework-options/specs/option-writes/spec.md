@@ -37,6 +37,16 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, the chart is updated, `x.grid = g` is run, the chart type is changed to line, and the chart is updated
 - **THEN** the grid of `x` has the line chart's `offset: false`
 
+#### Scenario: Assigned back after the defaults changed
+
+- **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, the chart type is changed to line, the chart is updated, and `x.grid = g` is followed by an update
+- **THEN** the grid of `x` has the line chart's `offset: false`, and the stored config gets no new object
+
+#### Scenario: Set options assigned back after a default was added
+
+- **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, `Chart.defaults.scales.linear.grid` is set to `{tickLength: 5}`, the chart is updated, and `y.grid = g; g.color = 'red'` is followed by an update
+- **THEN** the grid of `y` is red with line width 3 and tick length 5
+
 #### Scenario: All scales read before an update
 
 - **WHEN** `const s = chart.options.scales` is read, the chart is updated, `chart.options.scales = s` and `s.y.min = -5` are run, and the chart is updated
@@ -74,8 +84,8 @@ Options read from a chart SHALL be usable as values in the options of that chart
 
 #### Scenario: Inside a plain object
 
-- **WHEN** `const o = {title: x.title}; chart.options.scales.y = o` is followed by an update
-- **THEN** the y scale has the title of the x scale, and `o` is not modified
+- **WHEN** the chart set `elements.point.radius` to 5, `const o = {point: chart.options.elements.point}; chart.options.plugins.foo = o` is run, and `elements.point.radius` is then set to 9
+- **THEN** `chart.options.plugins.foo.point.radius` is 5, and `o` is not modified
 
 #### Scenario: Written past chart.options
 
