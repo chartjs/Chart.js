@@ -340,6 +340,7 @@ class BarController_2 extends DatasetController_2 {
         size: number;
         base: number;
         head: number;
+        isAtStackBase: boolean;
     };
     // (undocumented)
     static defaults: any;
