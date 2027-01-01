@@ -3174,6 +3174,48 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(3)).toBe(true);
     });
 
+    describe('when the datasets change before the data and the same update', function() {
+      function getHidden(change) {
+        const chart = acquireChart({
+          type: 'doughnut',
+          data: {
+            labels: ['a', 'b', 'c'],
+            datasets: [{data: [1, 2, 3]}, {data: [4, 5, 6]}]
+          }
+        });
+        chart.toggleDataVisibility(1);
+        chart.update();
+
+        change(chart.data);
+        chart.update();
+
+        return chart.data.labels.filter((label, index) => !chart.getDataVisibility(index));
+      }
+
+      it('should keep the same item hidden when a dataset is removed', function() {
+        expect(getHidden(({labels, datasets}) => {
+          datasets.shift();
+          labels.unshift('new');
+          datasets[0].data.unshift(10);
+        })).toEqual(['b']);
+      });
+
+      it('should ignore changes to the data of a removed dataset', function() {
+        expect(getHidden(({datasets}) => {
+          const [removed] = datasets.splice(0, 1);
+          removed.data.unshift(10);
+        })).toEqual(['b']);
+      });
+
+      it('should keep the same item hidden when the datasets are reordered', function() {
+        expect(getHidden(({labels, datasets}) => {
+          datasets.reverse();
+          labels.unshift('new');
+          datasets.forEach(({data}) => data.unshift(10));
+        })).toEqual(['b']);
+      });
+    });
+
     describe('when several data items are hidden', function() {
       function getHidden(values, hidden, change) {
         const chart = acquireChart({

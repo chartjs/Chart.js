@@ -1240,7 +1240,8 @@ export default class DatasetController {
       const [method, arg1, arg2] = args;
       this[method](arg1, arg2);
     }
-    this.chart._dataChanges.push([this.index, ...args]);
+    // Not `this.index`: until the next update it can point to another dataset.
+    this.chart._dataChanges.push([this._cachedMeta._dataset, ...args]);
   }
 
   _onDataPush() {
