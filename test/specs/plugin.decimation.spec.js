@@ -477,6 +477,111 @@ describe('Plugin.decimation', function() {
       expect(chart.getDatasetMeta(0).data.length).toBe(10);
     });
 
+    it('should decimate a dataset that disables parsing', function() {
+      const config = decimatedConfig({data: originalData, label: 'dataset1', parsing: false});
+      delete config.options.parsing;
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should decimate when the dataset options of the chart type disable parsing', function() {
+      const config = decimatedConfig({data: originalData, label: 'dataset1'});
+      delete config.options.parsing;
+      config.options.datasets = {line: {parsing: false}};
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should leave a dataset that needs parsing undecimated', function() {
+      const data = originalData.map(({x, y}) => ({x, value: y}));
+      const dataset = {data, label: 'dataset1', parsing: {yAxisKey: 'value'}};
+      let chart;
+
+      expect(function() {
+        chart = window.acquireChart(decimatedConfig(dataset));
+      }).not.toThrow();
+      expect(dataset.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+    });
+
+    it('should decimate on the update that disables parsing of the dataset', function() {
+      const dataset = {data: originalData, label: 'dataset1'};
+      const config = decimatedConfig(dataset);
+      delete config.options.parsing;
+      const chart = window.acquireChart(config);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+
+      dataset.parsing = false;
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
+    it('should leave a dataset undecimated on the update that makes it need parsing', function() {
+      const dataset = {data: [], label: 'dataset1'};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      const data = originalData.map(({x, y}) => ({x, value: y}));
+
+      dataset.parsing = {yAxisKey: 'value'};
+      dataset.data = data;
+
+      expect(function() {
+        chart.update();
+      }).not.toThrow();
+      expect(dataset.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+    });
+
+    it('should restore the data on the update that makes a decimated dataset need parsing', function() {
+      const dataset = {data: originalData, label: 'dataset1', parsing: false};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+
+      dataset.parsing = true;
+      chart.update();
+
+      expect(dataset.data).toBe(originalData);
+      expect(chart.getDatasetMeta(0).data.length).toBe(10);
+    });
+
+    it('should draw object data set on a decimated dataset', function() {
+      const dataset = {data: originalData, label: 'dataset1', parsing: false};
+      const chart = window.acquireChart(decimatedConfig(dataset));
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+      const data = {0: 1, 1: 2, 2: 3};
+
+      dataset.data = data;
+      chart.update();
+
+      expect(dataset.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(3);
+    });
+
+    it('should keep the new data of a copied dataset that needs parsing', function() {
+      const chart = window.acquireChart(decimatedConfig({data: originalData, label: 'dataset1'}));
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+      const data = originalData.slice(0, 8);
+      const copy = {...chart.data.datasets[0], data, parsing: true};
+
+      chart.data.datasets = [copy];
+      chart.update();
+
+      expect(copy.data).toBe(data);
+      expect(chart.getDatasetMeta(0).data.length).toBe(8);
+    });
+
+    it('should use the dataset options of the line type in a mixed chart', function() {
+      const config = decimatedConfig({type: 'line', data: originalData, label: 'dataset1'});
+      delete config.options.parsing;
+      config.type = 'bar';
+      config.options.datasets = {line: {parsing: false}};
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(5);
+    });
+
     it('should not throw on destroy for a dataset frozen after decimation', function() {
       const dataset = {data: originalData, label: 'dataset1'};
       const chart = window.acquireChart(decimatedConfig(dataset));
