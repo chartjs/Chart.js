@@ -1111,6 +1111,23 @@ class Chart {
   }
 
   /**
+   * Copies the visibility set at runtime from removed metasets to new ones.
+   * @param {object[]} metasets - the removed metasets
+   * @private
+   */
+  _restoreVisibility(metasets) {
+    metasets.forEach(({hidden, _dataset}) => {
+      if (typeof hidden !== 'boolean') {
+        return;
+      }
+      const index = this.data.datasets.indexOf(_dataset);
+      if (index !== -1) {
+        this.setDatasetVisibility(index, !hidden);
+      }
+    });
+  }
+
+  /**
    * Adds the chart to the animator. `_stop` removes it, along with these listeners.
    * @private
    */
@@ -1232,7 +1249,10 @@ class Chart {
       _remove('resize', listener);
 
       // Stop animating and remove metasets, so when re-attached, the animations start from beginning.
+      // The datasets hidden or shown at runtime, for example from the legend, stay that way.
+      const metasets = this._metasets.slice();
       this._stop();
+      this._restoreVisibility(metasets);
       this._resize(0, 0);
       this._listenAnimations();
 

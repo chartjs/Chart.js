@@ -1749,6 +1749,122 @@ describe('Chart', function() {
       await complete;
     });
 
+    describe('when removed from the DOM and attached again', function() {
+      let chart, wrapper, parent;
+
+      // A detach and an attach in the same task cancel out, so wait for the detach.
+      const detach = async() => {
+        parent.removeChild(wrapper);
+        await vi.waitFor(() => expect(chart.attached).toBe(false));
+      };
+
+      const attach = async() => {
+        const resized = new Promise((resolve) => {
+          waitForResize(chart, resolve);
+        });
+        parent.appendChild(wrapper);
+        await resized;
+      };
+
+      const visibility = () => chart.data.datasets.map((_, i) => chart.isDatasetVisible(i));
+
+      beforeEach(function() {
+        chart = acquireChart({
+          type: 'line',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [
+              {label: 'first', data: [1, 2]},
+              {label: 'second', data: [30, 40]},
+              {label: 'third', data: [3, 4], hidden: true},
+              {label: 'fourth', data: [5, 6], hidden: true}
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        }, {
+          canvas: {
+            style: ''
+          },
+          wrapper: {
+            style: 'width: 320px; height: 350px'
+          }
+        });
+        wrapper = chart.canvas.parentNode;
+        parent = wrapper.parentNode;
+      });
+
+      it('should keep the datasets hidden or shown at runtime', async function() {
+        const {onClick} = chart.legend.options;
+        onClick.call(chart.legend, null, chart.legend.legendItems[1], chart.legend);
+        chart.show(2);
+        expect(visibility()).toEqual([true, false, true, false]);
+        const max = chart.scales.y.max;
+
+        await detach();
+        expect(visibility()).toEqual([true, false, true, false]);
+
+        await attach();
+        expect(visibility()).toEqual([true, false, true, false]);
+        expect(chart.legend.legendItems.map(({hidden}) => hidden)).toEqual([false, true, false, true]);
+        expect(chart.getSortedVisibleDatasetMetas().map(({index}) => index)).toEqual([0, 2]);
+        expect(chart.scales.y.max).toBe(max);
+
+        await detach();
+        await attach();
+        expect(visibility()).toEqual([true, false, true, false]);
+      });
+
+      it('should still follow the hidden option of a dataset not hidden or shown at runtime', async function() {
+        chart.hide(1);
+        await detach();
+        chart.data.datasets[0].hidden = true;
+        chart.data.datasets[3].hidden = false;
+        await attach();
+        expect(visibility()).toEqual([false, false, false, true]);
+      });
+
+      it('should keep the visibility with its dataset when the datasets change while detached', async function() {
+        chart.hide(1);
+        await detach();
+        chart.data.datasets.shift();
+        chart.data.datasets.push({label: 'fifth', data: [7, 8]});
+        await attach();
+        expect(visibility()).toEqual([false, false, false, true]);
+        expect(chart.getDatasetMeta(0).label).toBe('second');
+      });
+
+      it('should keep the visibility with its dataset when the datasets change before the detach', async function() {
+        chart.hide(1);
+        chart.data.datasets.shift();
+        await detach();
+        await attach();
+        expect(visibility()).toEqual([false, false, false]);
+      });
+
+      it('should not bring back the metaset of a dataset removed before the detach', async function() {
+        chart.hide(3);
+        chart.data.datasets.pop();
+        await detach();
+        expect(chart.getDatasetMeta(3).hidden).toBe(null);
+        await attach();
+        expect(visibility()).toEqual([true, true, false]);
+        expect(chart._metasets.length).toBe(3);
+      });
+
+      it('should play the initial animation again', async function() {
+        const {y} = chart.getDatasetMeta(1).data[1];
+        chart.options.animation = {duration: 5000};
+        await detach();
+        await attach();
+        const point = chart.getDatasetMeta(1).data[1];
+        expect(point.getProps(['y'], true).y).toBeCloseTo(y);
+        expect(point.y).toBeGreaterThan(y + 50);
+      });
+    });
+
     // https://github.com/chartjs/Chart.js/issues/9875
     it('should detect detach/attach in series', async function() {
       let done;
