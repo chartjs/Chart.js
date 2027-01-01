@@ -412,6 +412,106 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r._pointLabels).toEqual(['a', 'b', 'c', 'e', 'f']);
   });
 
+  it.each(['pointLabels', 'angleLines'])('should keep the data index in the %s context when data is hidden', function(option) {
+    let indices = {};
+    const chart = window.acquireChart({
+      type: 'polarArea',
+      data: {
+        datasets: [{
+          data: [10, 5, 0, 25, 78, 20]
+        }],
+        labels: ['a', 'b', 'c', 'd', 'e', 'f']
+      },
+      options: {
+        scales: {
+          r: {
+            [option]: {
+              display: true,
+              color: function(context) {
+                indices[context.label] = context.index;
+                return 'red';
+              }
+            }
+          }
+        }
+      }
+    });
+    chart.toggleDataVisibility(1);
+    chart.update();
+    indices = {};
+    chart.draw();
+
+    expect(indices).toEqual({a: 0, c: 2, d: 3, e: 4, f: 5});
+  });
+
+  it('should give point labels added by a scale callback a numeric index', function() {
+    const indices = {};
+    window.acquireChart({
+      type: 'radar',
+      data: {
+        datasets: [{
+          data: [10, 5, 15]
+        }],
+        labels: ['a', 'b', 'c']
+      },
+      options: {
+        scales: {
+          r: {
+            afterTickToLabelConversion: function(scale) {
+              scale._pointLabels.push('d');
+            },
+            pointLabels: {
+              color: function(context) {
+                indices[context.label] = context.index;
+                return 'red';
+              }
+            }
+          }
+        }
+      }
+    });
+
+    expect(indices).toEqual({a: 0, b: 1, c: 2, d: 3});
+  });
+
+  it('should keep the point label colors when data is hidden', function() {
+    const chart = window.acquireChart({
+      type: 'polarArea',
+      data: {
+        datasets: [{
+          data: [10, 5, 15, 25]
+        }],
+        labels: ['a', 'b', 'c', 'd']
+      },
+      options: {
+        plugins: {
+          legend: false
+        },
+        scales: {
+          r: {
+            ticks: {
+              display: false
+            },
+            pointLabels: {
+              display: true,
+              color: ['#ff0000', '#00ff00', '#0000ff', '#000000']
+            }
+          }
+        }
+      }
+    });
+    chart.toggleDataVisibility(1);
+    chart.update();
+
+    const colors = {};
+    vi.spyOn(chart.ctx, 'fillText').mockImplementation(function(text) {
+      colors[text] = chart.ctx.fillStyle;
+    });
+    chart.draw();
+
+    expect(colors).toEqual({a: '#ff0000', c: '#0000ff', d: '#000000'});
+  });
+
   it('should correctly set the center point', function() {
     var chart = window.acquireChart({
       type: 'radar',

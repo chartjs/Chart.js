@@ -3768,6 +3768,7 @@ class RadialLinearScale_2 extends LinearScaleBase {
     static id: string;
     // (undocumented)
     _padding: ChartArea;
+    _pointLabelIndices: number[];
     // (undocumented)
     _pointLabelItems: any[];
     _pointLabels: string[];

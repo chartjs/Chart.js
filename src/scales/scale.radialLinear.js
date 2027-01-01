@@ -421,6 +421,8 @@ export default class RadialLinearScale extends LinearScaleBase {
     this.drawingArea = undefined;
     /** @type {string[]} */
     this._pointLabels = [];
+    /** @type {number[]} */
+    this._pointLabelIndices = [];
     this._pointLabelItems = [];
   }
 
@@ -456,12 +458,18 @@ export default class RadialLinearScale extends LinearScaleBase {
     LinearScaleBase.prototype.generateTickLabels.call(this, ticks);
 
     // Point labels
-    this._pointLabels = this.getLabels()
+    const labels = this.getLabels();
+    this._pointLabels = labels
       .map((value, index) => {
         const label = callCallback(this.options.pointLabels.callback, [value, index], this);
         return label || label === 0 ? label : '';
       })
       .filter((v, i) => this.chart.getDataVisibility(i));
+
+    // Data indices of the visible labels, as their positions shift when data is hidden
+    this._pointLabelIndices = labels
+      .map((v, i) => i)
+      .filter(i => this.chart.getDataVisibility(i));
   }
 
   fit() {
@@ -521,7 +529,7 @@ export default class RadialLinearScale extends LinearScaleBase {
 
     if (index >= 0 && index < pointLabels.length) {
       const pointLabel = pointLabels[index];
-      return createPointLabelContext(this.getContext(), index, pointLabel);
+      return createPointLabelContext(this.getContext(), valueOrDefault(this._pointLabelIndices[index], index), pointLabel);
     }
   }
 
