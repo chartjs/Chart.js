@@ -58,12 +58,15 @@ module.exports = {
 };
 ```
 
+To move the symbols up or down next to the text, set `boxYOffset` to a negative or a positive number of pixels.
+
 ## Docs 
 * [Data structures (`labels`)](../../general/data-structures.md)
 * [Line](../../charts/line.md)
 * [Legend](../../configuration/legend.md)
   * [Legend Label Configuration](../../configuration/legend.md#legend-label-configuration)
     * `usePointStyle`
+    * `boxYOffset`
 * [Elements](../../configuration/elements.md)
   * [Point Configuration](../../configuration/elements.md#point-configuration)
   * [Point Styles](../../configuration/elements.md#point-styles)

@@ -2522,6 +2522,11 @@ export interface LegendOptions<TType extends ChartType> {
      */
     pointStyleWidth: number;
     /**
+     * Moves the symbol (box or point style) of each item down by this many pixels. The text stays in place.
+     * @default 0
+     */
+    boxYOffset: number;
+    /**
      * Generates legend items for each thing in the legend. Default implementation returns the text + styling for the color box. See Legend Item for details.
      */
     generateLabels(chart: Chart): LegendItem[];

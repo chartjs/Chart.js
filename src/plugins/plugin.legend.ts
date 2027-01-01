@@ -67,6 +67,7 @@ interface LegendLabelLayout {
   /** The symbol is a point style, else a box. */
   usePointStyle: boolean;
   pointStyleWidth: number;
+  boxYOffset: number;
 }
 
 /**
@@ -164,7 +165,7 @@ interface ItemPlacement {
  * @param x - the left edge of the item, before right-to-left mirroring
  * @param right - the right end of the item's text area, before mirroring
  */
-function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, item: LegendItem | undefined, textAlign: TextAlign, x: number, right: number) {
+function placeItem({layout: {font, boxWidth, boxHeight, boxYOffset, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, item: LegendItem | undefined, textAlign: TextAlign, x: number, right: number) {
   const halfFontSize = font.size / 2;
   const y = hitbox.top;
   const realX = rtlHelper.x(x);
@@ -179,6 +180,8 @@ function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyl
     symbol.x = rtlHelper.leftForLtr(realX, boxWidth);
     symbol.y = y + Math.max((font.size - boxHeight) / 2, 0);
   }
+
+  symbol.y += boxYOffset;
 
   // The canvas alignment, which is mirrored for right-to-left, places the text.
   text.align = rtlHelper.textAlign(textAlign);
@@ -327,7 +330,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       font,
       ...getBoxSize(labelOpts, font.size),
       usePointStyle: labelOpts.usePointStyle,
-      pointStyleWidth: labelOpts.pointStyleWidth
+      pointStyleWidth: labelOpts.pointStyleWidth,
+      boxYOffset: labelOpts.boxYOffset || 0
     };
 
     ctx.font = font.string;

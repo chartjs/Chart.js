@@ -1417,6 +1417,31 @@ describe('Legend block tests', function() {
     }]);
   });
 
+  it.each([
+    {symbol: 'box', usePointStyle: false, method: 'rect'},
+    {symbol: 'point style', usePointStyle: true, method: 'arc'}
+  ])('should move the $symbol by boxYOffset and leave the text in place', function({usePointStyle, method}) {
+    const getPositions = function(labels) {
+      const {legend} = window.acquireChart({
+        type: 'line',
+        data: {labels: ['A'], datasets: [{label: 'dataset1', data: [1]}]},
+        options: {plugins: {legend: {labels: {usePointStyle, ...labels}}}}
+      });
+      legend.ctx = window.createMockContext();
+      legend.draw();
+
+      const calls = legend.ctx.getCalls();
+      return {
+        // The legend clips to its own box first, with a rect() too.
+        symbolY: calls.findLast(({name}) => name === method).args[1],
+        textY: calls.find(({name}) => name === 'fillText').args[2]
+      };
+    };
+    const {symbolY, textY} = getPositions({});
+
+    expect(getPositions({boxYOffset: 6})).toEqual({symbolY: symbolY + 6, textY});
+  });
+
   it('should draw correctly when usePointStyle is true and pointStyle override is set', function() {
     var chart = window.acquireChart({
       type: 'line',

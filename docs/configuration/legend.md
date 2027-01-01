@@ -116,6 +116,7 @@ Namespace: `options.plugins.legend.labels`
 | ---- | ---- | ------- | -----------
 | `boxWidth` | `number` | `40` | Width of coloured box.
 | `boxHeight` | `number` | `font.size` | Height of the coloured box.
+| `boxYOffset` | `number` | `0` | Moves the symbol (the coloured box or the point style) down by this many pixels, or up when negative. The text stays in place.
 | `color` | [`Color`](../general/colors.md) | `Chart.defaults.color` | Color of label and the strikethrough.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | `number` | `10` | Padding between rows of colored boxes.
