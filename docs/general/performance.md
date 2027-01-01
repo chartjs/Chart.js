@@ -84,11 +84,22 @@ By moving all Chart.js calculations onto a separate thread, the main thread can 
 * Ensure that you have a fallback if you support older browsers.
 * Resizing the chart must be done manually. See an example in the worker code below.
 
-Example main thread code:
+Place the Chart.js UMD build (`chart.umd.min.js`) next to `worker.js`. Add a canvas to the page and run the main-thread script after the canvas is available:
+
+```html
+<canvas id="worker-chart" width="300" height="150"></canvas>
+```
 
 ```javascript
-const config = {};
-const canvas = new HTMLCanvasElement();
+const config = {
+    type: 'line',
+    data: {
+        labels: ['A', 'B', 'C'],
+        datasets: [{label: 'Example', data: [1, 3, 2]}],
+    },
+    options: {animation: false, responsive: false},
+};
+const canvas = document.getElementById('worker-chart');
 const offscreenCanvas = canvas.transferControlToOffscreen();
 
 const worker = new Worker('worker.js');
@@ -98,14 +109,14 @@ worker.postMessage({canvas: offscreenCanvas, config}, [offscreenCanvas]);
 Example worker code, in `worker.js`:
 
 ```javascript
+importScripts('./chart.umd.min.js');
+
 onmessage = function(event) {
     const {canvas, config} = event.data;
     const chart = new Chart(canvas, config);
 
-    // Resizing the chart must be done manually, since OffscreenCanvas does not include event listeners.
-    canvas.width = 100;
-    canvas.height = 100;
-    chart.resize();
+    // Pass the new dimensions explicitly when resizing in a worker.
+    chart.resize(400, 200);
 };
 ```
 
