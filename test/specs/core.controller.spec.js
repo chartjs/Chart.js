@@ -1580,6 +1580,41 @@ describe('Chart', function() {
       await complete;
     });
 
+    // https://github.com/chartjs/Chart.js/issues/12900
+    it('should honor dataset visibility changes on reattach after hide, show and reset', async function() {
+      const chart = acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [1, 2]}, {data: [3, 4], hidden: true}]
+        },
+        options: {responsive: true, animation: false}
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 400px'}
+      });
+      const wrapper = chart.canvas.parentNode;
+      const parent = wrapper.parentNode;
+
+      wrapper.remove();
+      await Promise.resolve();
+      expect(chart.attached).toBe(false);
+
+      chart.hide(0);
+      chart.show(1);
+      chart.show(0, 1);
+      chart.hide(1, 0);
+      chart.reset();
+      expect(chart.isDatasetVisible(0)).toBe(false);
+      expect(chart.isDatasetVisible(1)).toBe(true);
+      expect(chart.getDatasetMeta(0).controller).toBeNull();
+
+      parent.appendChild(wrapper);
+      await Promise.resolve();
+      expect(chart.attached).toBe(true);
+      expect(chart.getSortedVisibleDatasetMetas().map(meta => meta.index)).toEqual([1]);
+    });
+
     // https://github.com/chartjs/Chart.js/issues/3521
     it('should resize the canvas after the wrapper has been re-attached to the DOM', async function() {
       let done;
@@ -1710,6 +1745,51 @@ describe('Chart', function() {
         done();
       }, 100);
       await complete;
+    });
+
+    it('should redraw a chart detached while a resize is pending', async function() {
+      var chart = acquireChart({
+        type: 'bar',
+        data: {labels: ['a'], datasets: [{data: [1]}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'width: 320px; height: 350px'
+        }
+      });
+
+      var wrapper = chart.canvas.parentNode;
+      var parent = wrapper.parentNode;
+
+      // remove the canvas after a resize observation, before its throttled callback runs on the next frame
+      await new Promise((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          parent.removeChild(wrapper);
+          resolve();
+        });
+        observer.observe(wrapper);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(chart.attached).toBe(false);
+      expect(chart.width).toBe(0);
+
+      const render = vi.spyOn(chart, 'render');
+      parent.appendChild(wrapper);
+      await vi.waitFor(() => expect(render).toHaveBeenCalled());
+
+      expect(chart).toBeChartOfSize({
+        dw: 320, dh: 350,
+        rw: 320, rh: 350,
+      });
     });
 
     it('should detect attach/detach in series', async function() {
@@ -2176,6 +2256,80 @@ describe('Chart', function() {
       var finalY = chart.scales.y.getPixelForValue(5);
       expect(point.y).toBeCloseTo(baseY, 0);
       expect(point.y).not.toBeCloseTo(finalY, 0);
+    });
+  });
+
+  // https://github.com/chartjs/Chart.js/issues/11550
+  // https://github.com/chartjs/Chart.js/issues/11555
+  describe('initial animation in a container that is hidden at first', function() {
+    function createHidden(type) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 5, 2]}]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {duration: 1000},
+          plugins: {legend: false}
+        }
+      }, {
+        canvas: {
+          style: ''
+        },
+        wrapper: {
+          style: 'display: none; width: 300px; height: 200px; position: relative'
+        }
+      });
+
+      expect(chart.width).toBe(0);
+      return chart;
+    }
+
+    // Resolves after the update with the new size, before the next animation frame
+    function show(chart) {
+      return new Promise((resolve) => {
+        const update = chart.update;
+        chart.update = function(mode) {
+          update.call(this, mode);
+          resolve();
+        };
+        chart.canvas.parentNode.style.display = 'block';
+      });
+    }
+
+    it('should start the bars from the base', async function() {
+      const chart = createHidden('bar');
+      chart.stop();
+      await show(chart);
+
+      const bar = chart.getDatasetMeta(0).data[1];
+      expect(bar.y).toBeCloseToPixel(chart.scales.y.getBasePixel());
+      expect(bar.x).toBeCloseToPixel(chart.scales.x.getPixelForValue(1));
+      expect(bar.width).toBeCloseToPixel(bar.getProps(['width'], true).width);
+    });
+
+    it('should not scale the arcs of a pie', async function() {
+      const chart = createHidden('pie');
+      chart.stop();
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
+      expect(arc.x).toBeCloseToPixel(150);
+      expect(arc.y).toBeCloseToPixel(100);
+      expect(arc.circumference).toBe(0);
+    });
+
+    it('should start over when shown while the hidden chart still animates', async function() {
+      const chart = createHidden('doughnut');
+      await show(chart);
+
+      const {controller, data: [arc]} = chart.getDatasetMeta(0);
+      expect(arc.circumference).toBe(0);
+      expect(arc.outerRadius).toBeCloseToPixel(controller.outerRadius);
     });
   });
 
@@ -2917,6 +3071,39 @@ describe('Chart', function() {
       expect(meta.hidden).toBe(true);
     });
 
+    // https://github.com/chartjs/Chart.js/issues/11705
+    it.each(['hide', 'show'])('should keep fading a dataset out when calling %s on another', function(method) {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [1, 2], borderColor: 'red'},
+            {data: [2, 1], borderColor: 'green', hidden: method === 'show'},
+            {data: [2, 2], borderColor: 'blue'}
+          ]
+        },
+        options: {animation: {duration: 1000, easing: 'linear'}}
+      });
+      chart.stop();
+
+      chart.hide(0);
+      chart[method](1);
+      Chart.animator._update(Date.now() + 500);
+
+      const alpha = index => Chart.helpers.color(chart.getDatasetMeta(index).dataset.options.borderColor).rgb.a;
+      expect(chart.getDatasetMeta(0).visible).toBeTruthy();
+      expect(alpha(0)).toBeGreaterThan(0);
+      expect(alpha(0)).toBeLessThan(1);
+      expect(alpha(1)).toBeGreaterThan(0);
+      expect(alpha(1)).toBeLessThan(1);
+      expect(alpha(2)).toBe(1);
+
+      Chart.animator._update(Date.now() + 1000);
+      expect(chart.getDatasetMeta(0).visible).toBe(false);
+      expect(chart.getDatasetMeta(1).visible).toBe(method === 'show');
+    });
+
     it('should toggle data visibility by index', function() {
       var chart = acquireChart({
         type: 'pie',
@@ -3018,6 +3205,39 @@ describe('Chart', function() {
       expect(chart.getDataVisibility(1)).toBe(true);
       expect(chart.getDataVisibility(2)).toBe(false);
       expect(chart.getDataVisibility(3)).toBe(true);
+    });
+
+    describe('when several data items are hidden', function() {
+      function getHidden(values, hidden, change) {
+        const chart = acquireChart({
+          type: 'pie',
+          data: {
+            labels: [],
+            datasets: [{data: values}]
+          }
+        });
+        hidden.forEach(value => chart.toggleDataVisibility(values.indexOf(value)));
+
+        change(chart.data.datasets[0].data);
+        chart.update();
+
+        return values.filter((value, index) => !chart.getDataVisibility(index));
+      }
+
+      it('should keep all of them hidden when data is inserted before them', function() {
+        expect(getHidden([1, 2, 3, 4], [2, 3], data => data.unshift(0))).toEqual([2, 3]);
+        expect(getHidden([1, 2, 3, 4], [1, 2, 3], data => data.splice(1, 0, 0))).toEqual([1, 2, 3]);
+      });
+
+      it('should not hide other data when some of them are removed', function() {
+        expect(getHidden([1, 2, 3, 4, 5], [3, 5], data => data.splice(1, 3))).toEqual([5]);
+        expect(getHidden([1, 2, 3], [2, 3], data => data.splice(1, 2))).toEqual([]);
+      });
+
+      it('should not hide data that was shown again', function() {
+        // 1 is hidden and shown again
+        expect(getHidden([1, 2, 3], [1, 1, 2], data => data.unshift(0))).toEqual([2]);
+      });
     });
 
     it('should leave data visibility indices intact when data changes in non-uniform way', function() {
@@ -3802,6 +4022,150 @@ describe('Chart', function() {
 
       expect(() => chart.hide(0)).not.toThrow();
       expect(chart.getActiveElements()).toEqual([]);
+    });
+
+    it('should end dataset hover when the dataset is removed before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const count = chart._metasets.length;
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+
+      chart.data.datasets.pop();
+      chart.setActiveElements([]);
+
+      expect(chart.getActiveElements()).toEqual([]);
+      expect(chart._metasets.length).toBe(count);
+    });
+
+    it('should end dataset hover when the dataset is moved before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const meta = chart.getDatasetMeta(0);
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+
+      chart.data.datasets.reverse();
+      chart.setActiveElements([]);
+
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.data[0].active).toBe(false);
+      expect(meta.data[0].options).toBe(meta.data[1].options);
+      chart.update();
+      expect(chart.getDatasetMeta(1)).toBe(meta);
+      expect(meta.dataset.options.borderWidth).toBe(1);
+    });
+
+    it('should style the dataset that is hovered after a move and before an update', function() {
+      const chart = acquireDatasetModeChart();
+      const {dataset, data} = chart.getDatasetMeta(1);
+      const {borderWidth} = dataset.options;
+
+      chart.data.datasets.reverse();
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      expect(data[0].active).toBe(true);
+      // not the hoverBorderWidth of the other dataset
+      expect(dataset.options.borderWidth).toBe(borderWidth);
+
+      chart.setActiveElements([]);
+      expect(data[0].active).toBe(false);
+      expect(data[0].options).toBe(data[1].options);
+    });
+
+    it.each([
+      ['reverse', 0],
+      ['shift', 1]
+    ])('should end dataset hover after %s and an update', function(change, datasetIndex) {
+      const chart = acquireDatasetModeChart();
+      const meta = chart.getDatasetMeta(datasetIndex);
+      chart.setActiveElements([{datasetIndex, index: 0}]);
+
+      chart.data.datasets[change]();
+      chart.update();
+      chart.setActiveElements([]);
+
+      expect(meta.dataset.active).toBe(false);
+      expect(meta.data[0].active).toBe(false);
+      expect(meta.data[0].options).toBe(meta.data[1].options);
+    });
+
+    it('should give a plugin the new datasets before an update that replaces them', function() {
+      let datasets;
+      const beforeUpdate = (chart) => {
+        datasets = chart.getSortedVisibleDatasetMetas().map(({controller}) => controller.getDataset());
+      };
+      const chart = acquireDatasetModeChart({}, [{id: 'test', beforeUpdate}]);
+
+      chart.data.datasets = [{data: [4, 5, 6]}, {data: [6, 5, 4]}];
+      chart.update();
+
+      expect(datasets[0]).toBe(chart.data.datasets[0]);
+      expect(datasets[1]).toBe(chart.data.datasets[1]);
+    });
+
+    it('should give point options an index of the data when a removed dataset is hovered', async function() {
+      const indexes = new Set();
+      const hoverRadius = (ctx) => {
+        indexes.add(ctx.datasetIndex);
+        return 9;
+      };
+      const chart = acquireDatasetModeChart({hover: {mode: 'nearest'}, elements: {point: {hoverRadius}}});
+      const point = chart.getDatasetMeta(0).data[0];
+
+      chart.data.datasets.shift();
+      chart.data.datasets.push({data: [4, 5, 6]});
+      indexes.clear();
+      await triggerMouseEvent(chart, 'mousemove', point);
+
+      expect(point.active).toBe(true);
+      expect(point.options.radius).toBe(9);
+      expect([...indexes]).toEqual([0]);
+    });
+
+    it('should end the hover of a point whose dataset an update moves away from the pointer', async function() {
+      const chart = acquireDatasetModeChart({
+        animation: false,
+        interaction: {mode: 'nearest', intersect: true},
+        elements: {point: {radius: () => 3, hoverRadius: 9}}
+      });
+      const [first, second] = chart.data.datasets;
+      const point = chart.getDatasetMeta(0).data[0];
+      await triggerMouseEvent(chart, 'mousemove', point);
+      expect(point.options.radius).toBe(9);
+
+      [first.data[0], second.data[0]] = [second.data[0], first.data[0]];
+      chart.data.datasets.reverse();
+      chart.update();
+
+      expect(point.active).toBe(false);
+      expect(point.options.radius).toBe(3);
+    });
+
+    function acquireScriptableChart() {
+      const radius = ctx => ctx.chart.data.datasets[ctx.datasetIndex].data[ctx.dataIndex];
+      return acquireDatasetModeChart({
+        hover: {mode: 'nearest'},
+        elements: {point: {radius, hoverRadius: radius}}
+      });
+    }
+
+    it('should not resolve point options for a dataset removed before an update', function() {
+      const chart = acquireScriptableChart();
+      const point = chart.getDatasetMeta(1).data[0];
+      chart.setActiveElements([{datasetIndex: 1, index: 0}]);
+
+      chart.data.datasets.pop();
+      chart.setActiveElements([]);
+
+      expect(point.active).toBe(false);
+    });
+
+    it.each(['reverse', 'shift'])('should give point options the current dataset index after %s', function(change) {
+      const chart = acquireScriptableChart();
+      const point = chart.getDatasetMeta(1).data[0];
+
+      chart.data.datasets[change]();
+      chart.setActiveElements([{datasetIndex: 0, index: 0}]);
+      expect(point.options.radius).toBe(3);
+
+      chart.setActiveElements([]);
+      expect(point.options.radius).toBe(3);
     });
 
     it('should not make a meta for a removed dataset that was active in hover mode \'dataset\'', function() {

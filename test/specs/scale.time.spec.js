@@ -1266,6 +1266,28 @@ describe('Time scale tests', function() {
     expect(scale.getPixelForDecimal(1.0)).toBeCloseToPixel(512);
   });
 
+  describe.each(['timeseries', 'time'])('with a "%s" scale', function(type) {
+    it.each([[null], [''], ['n/a']])('should leave the label %j out of the range', function(label) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['2015-01-01', label, '2015-01-02'],
+          datasets: [{data: [1, 2, 3]}]
+        },
+        options: {
+          scales: {
+            x: {type}
+          }
+        }
+      });
+      const scale = chart.scales.x;
+
+      expect(scale.min).toEqual(+moment('2015-01-01'));
+      expect(scale.max).toEqual(+moment('2015-01-02'));
+      expect(scale.getLabelTimestamps()).toEqual([scale.min, scale.max]);
+    });
+  });
+
   it.each(['timeseries', 'time'])('should skip points without a time on a "%s" scale', function(type) {
     const chart = window.acquireChart({
       type: 'line',

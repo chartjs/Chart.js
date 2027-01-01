@@ -59,6 +59,75 @@ describe('Chart.DatasetController', function() {
     expect(data.length).toBe(0);
   });
 
+  describe('data changed after the datasets and before the update', function() {
+    function createChart(options) {
+      return acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd'],
+          datasets: [
+            {data: [{x: 0, y: 1}, {x: 1, y: 2}]},
+            {data: [{x: 0, y: 4}, {x: 1, y: 5}, {x: 2, y: 6}]}
+          ]
+        },
+        options
+      });
+    }
+
+    const getValues = (chart) => chart.getSortedVisibleDatasetMetas().map((meta) => meta._parsed.map((item) => item.y));
+
+    [undefined, false].forEach(function(parsing) {
+      describe(`with parsing: ${parsing}`, function() {
+        it('should add data to the datasets left after removing the first one', function() {
+          const chart = createChart({parsing});
+          const {datasets} = chart.data;
+
+          datasets.shift();
+          datasets[0].data.push({x: 3, y: 7});
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[4, 5, 6, 7]]);
+          expect(chart.getDatasetMeta(0).data.length).toBe(4);
+        });
+
+        it('should remove data from the datasets left after removing the first one', function() {
+          const chart = createChart({parsing});
+          const {datasets} = chart.data;
+
+          datasets.shift();
+          datasets[0].data.pop();
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[4, 5]]);
+          expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        });
+
+        it('should not throw when data is added to a removed dataset', function() {
+          const chart = createChart({parsing});
+          const removed = chart.data.datasets.pop();
+
+          expect(() => removed.data.push({x: 3, y: 7})).not.toThrow();
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[1, 2]]);
+        });
+      });
+    });
+
+    it('should insert the new element at its own index after the datasets are reordered', function() {
+      const chart = createChart();
+      const {datasets} = chart.data;
+      const elements = chart.getDatasetMeta(1).data.slice();
+
+      datasets.reverse();
+      datasets[0].data.push({x: 3, y: 7});
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(4);
+      chart.getDatasetMeta(0).data.slice(0, 3).forEach((element, i) => expect(element).toBe(elements[i]));
+    });
+  });
+
   it('should not try to delete non existent stacks', function() {
     function createAndUpdateChart() {
       var chart = acquireChart({
@@ -231,6 +300,31 @@ describe('Chart.DatasetController', function() {
     expect(meta2.data.length).toBe(5);
     expect(parsedXValues2).toEqual([1, 10, 100, 1000, 2000]); // logarithmic scale labels
     expect(parsedYValues2).toEqual([0, 1, 2, 3, 0]); // label indices
+  });
+
+  describe.each([
+    ['doughnut', [2, 3, 1]],
+    ['pie', [2, 3, 1]],
+    ['polarArea', [{r: 2}, {r: 3}, {r: 1}]],
+    ['radar', [{r: 2}, {r: 3}, {r: 1}]]
+  ])('object data in %s charts', function(type, expected) {
+    it.each([
+      [{b: 2, c: 3, a: 1}, {}],
+      [{b: {count: 2}, c: {count: 3}, a: {count: 1}}, {key: 'count'}]
+    ])('should parse %j in key order and preserve raw values', function(data, parsing) {
+      const chart = acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data}]
+        },
+        options: {parsing}
+      });
+
+      const meta = chart.getDatasetMeta(0);
+      expect(meta._parsed).toEqual(expected);
+      expect(meta.controller.getContext(0).raw).toEqual(data.b);
+    });
   });
 
   it('should parse using provided keys', function() {
@@ -1765,7 +1859,45 @@ describe('Chart.DatasetController', function() {
     });
   });
 
+  /** Segment callbacks receive the point elements, not their data contexts. */
+  it.each(['line', 'scatter'])('should expose raw object values on %s segment endpoints', function(type) {
+    // 1. Use numeric keys that overlap the element indices.
+    const borderColor = vi.fn(() => 'red');
+    acquireChart({
+      type,
+      data: {datasets: [{data: {1: '5', 2: '7'}, showLine: true, segment: {borderColor}}]},
+      options: {animation: false}
+    });
+
+    // 2. The original strings must survive numeric parsing.
+    const {p0, p1} = borderColor.mock.calls[0][0];
+    expect([p0.raw, p1.raw]).toEqual(['5', '7']);
+  });
+
   describe('getContext', function() {
+    /** String values distinguish the raw input from the parsed coordinates. */
+    it.each([
+      [{a: '1', b: '2'}, ['1', '2'], 'x'],
+      [{1: 5, 2: 7}, [5, 7], 'y']
+    ])('should expose raw values in data contexts and tooltips for %j', function(data, expected, indexAxis) {
+      // 1. Activate both items to check the order used by the tooltip.
+      const chart = acquireChart({
+        type: 'bar',
+        data: {datasets: [{data}]},
+        options: {animation: false, indexAxis}
+      });
+      const {controller} = chart.getDatasetMeta(0);
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+
+      expect([controller.getContext(0).raw, controller.getContext(1).raw]).toEqual(expected);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual(expected);
+
+      // 2. Switching to an array must restore positional lookup.
+      chart.data.datasets[0].data = [3, 4];
+      chart.update();
+      expect(controller.getContext(1).raw).toBe(4);
+    });
+
     it('should reflect updated data', function() {
       var chart = acquireChart({
         type: 'scatter',
