@@ -2054,6 +2054,26 @@ describe('Chart.controllers.bar', function() {
   });
 
   describe('Bar thickness with a category scale', function() {
+    it.each(['x', 'y'])('should size a single bar by category when %s ticks are skipped', function(indexAxis) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: Array.from({length: 30}, (_, i) => String(i)),
+          datasets: [{data: [1], categoryPercentage: 1, barPercentage: 1}]
+        },
+        options: {
+          indexAxis,
+          scales: {[indexAxis]: {ticks: {maxTicksLimit: 5}}}
+        }
+      });
+      const scale = chart.scales[indexAxis];
+      const bar = chart.getDatasetMeta(0).data[0];
+      const interval = Math.abs(scale.getPixelForValue(1) - scale.getPixelForValue(0));
+
+      expect(scale.ticks.length).toBeLessThan(chart.data.labels.length);
+      expect(indexAxis === 'x' ? bar.width : bar.height).toBeCloseToPixel(interval);
+    });
+
     describe.each([undefined, 20])('When barThickness is %s', function(barThickness) {
       let chart;
 
