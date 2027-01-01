@@ -2788,6 +2788,7 @@ interface RadarControllerDatasetOptions extends ControllerDatasetOptions, Script
 // @public (undocumented)
 type RadialLinearScaleOptions = CoreScaleOptions & {
     animate: boolean;
+    stacked?: boolean | 'single';
     startAngle: number;
     angleLines: {
         display: boolean;
@@ -2820,6 +2821,8 @@ type RadialLinearScaleOptions = CoreScaleOptions & {
 interface RadialParsedData {
     // (undocumented)
     r: number;
+    // (undocumented)
+    _stacks?: CartesianParsedData['_stacks'];
 }
 
 // @public (undocumented)

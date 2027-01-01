@@ -3589,6 +3589,12 @@ export type RadialTickOptions = TickOptions & {
 export type RadialLinearScaleOptions = CoreScaleOptions & {
   animate: boolean;
 
+  /**
+   *   If true, data will be comprised between datasets of data
+   * @default false
+   */
+  stacked?: boolean | 'single';
+
   startAngle: number;
 
   angleLines: {
@@ -3776,6 +3782,8 @@ export interface BubbleParsedData extends CartesianParsedData {
 
 export interface RadialParsedData {
   r: number;
+  // Only specified when the r axis is stacked
+  _stacks?: CartesianParsedData['_stacks'];
 }
 
 export interface ChartTypeRegistry {

@@ -4,6 +4,7 @@ import {_getTargetPixel, _getTargetValue} from './filler.options.js';
 import {_buildStackLine} from './filler.target.stack.js';
 import {simpleArc} from './simpleArc.js';
 import type Scale from '../../core/core.scale.js';
+import type LineElement from '../../elements/element.line.js';
 import type PointElement from '../../elements/element.point.js';
 
 export type {Scale, PointElement};
@@ -16,7 +17,10 @@ export function _getTarget(source) {
   }
 
   if (fill === 'stack') {
-    return _buildStackLine(source);
+    const below = _isRadialScale(source.scale) ? getRadialLineBelow(source) : _buildStackLine(source);
+    if (below) {
+      return below;
+    }
   }
 
   if (fill === 'shape') {
@@ -30,6 +34,44 @@ export function _getTarget(source) {
   }
 
   return _createBoundaryLine(boundary, line);
+}
+
+function getRadialLineBelow({meta: source, scale, line}): LineElement | null {
+  const {type, stack, _stacked} = source;
+  const metas = scale.getMatchingVisibleMetas()
+    .filter((meta) => meta.dataset && meta._stacked && meta.vScale === scale && (meta.stack || meta.type) === (stack || type));
+  const below = _stacked ? metas.slice(0, metas.indexOf(source)).reverse() : [];
+
+  if (!below.length) {
+    return null;
+  }
+
+  const getEnd = (meta, i: number) => meta._parsed[i] ? meta.controller.applyStack(scale, meta._parsed[i], _stacked) : NaN;
+  const ends = scale.getLabels().map((_label, i: number) => getEnd(source, i));
+  const count = ends.length;
+  const findEnd = (i: number, step: number) => {
+    const next = ends.findIndex((_end, n: number) => isFinite(ends[(i + n * step) % count]));
+    return ends[(i + next * step) % count];
+  };
+  const nearest = ends.map((_end, i: number) => {
+    // In a gap that the line spans, the values on both sides count, so that the fill does not cross zero
+    const sides = [findEnd(i, 1), findEnd(i, count - 1)];
+    return below.find((meta) => {
+      const start = getEnd(meta, i);
+      return isFinite(start) && (_stacked === 'single' || sides.every((end) => start * end >= 0));
+    });
+  });
+  const isDrawn = (i: number) => line.options.spanGaps || isFinite(ends[i]);
+
+  if (!nearest.some((meta, i: number) => meta && isDrawn(i))) {
+    return null;
+  }
+
+  const points = nearest.map((meta, i: number) => meta ? meta.data[i] : scale.getBasePosition(i));
+  // The line itself can have curves
+  const lineBelow = below.find(({data}) => points.every((point, i: number) => point === data[i] || !isDrawn(i)));
+
+  return lineBelow ? lineBelow.dataset : _createBoundaryLine(points, line);
 }
 
 function computeBoundary(source) {

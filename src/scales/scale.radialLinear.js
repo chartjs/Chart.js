@@ -435,7 +435,7 @@ export default class RadialLinearScale extends LinearScaleBase {
   }
 
   determineDataLimits() {
-    const {min, max} = this.getMinMax(false);
+    const {min, max} = this.getMinMax(true);
 
     this.min = isFinite(min) && !isNaN(min) ? min : 0;
     this.max = isFinite(max) && !isNaN(max) ? max : 0;

@@ -5,6 +5,13 @@ import type {ChartMeta, UpdateMode} from '../types/index.js';
 import type ArcElement from '../elements/element.arc.js';
 import type Chart from '../core/core.controller.js';
 
+/** Stacked datasets share their slices, also when some have fewer values. */
+function countSlices(controller: PolarAreaController): number {
+  const {type, rScale, _stacked} = controller._cachedMeta;
+  const metas = _stacked ? rScale.getMatchingVisibleMetas(type) : [];
+  return metas.reduce((max, meta) => Math.max(max, meta.controller.countVisibleElements()), controller.countVisibleElements());
+}
+
 export default class PolarAreaController extends DatasetController {
 
   static id = 'polarArea';
@@ -128,10 +135,12 @@ export default class PolarAreaController extends DatasetController {
 
   protected override getMinMax(): {min: number; max: number} {
     const meta = this._cachedMeta;
+    const {rScale, _stacked} = meta;
     const range = {min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY};
 
     meta.data.forEach((_element, index) => {
-      const parsed = this.getParsed(index).r;
+      const item = this.getParsed(index);
+      const parsed = _stacked ? this.applyStack(rScale, item, _stacked) : item.r;
 
       if (!isNaN(parsed) && this.chart.getDataVisibility(index)) {
         if (parsed < range.min) {
@@ -174,7 +183,7 @@ export default class PolarAreaController extends DatasetController {
     let angle = datasetStartAngle;
     let i;
 
-    const defaultAngle = 360 / this.countVisibleElements();
+    const defaultAngle = 360 / countSlices(this);
 
     for (i = 0; i < start; ++i) {
       angle += this._computeAngle(i, mode, defaultAngle);
@@ -183,12 +192,12 @@ export default class PolarAreaController extends DatasetController {
       const arc = arcs[i];
       let startAngle = angle;
       let endAngle = angle + this._computeAngle(i, mode, defaultAngle);
-      let outerRadius = chart.getDataVisibility(i) ? scale.getDistanceFromCenterForValue(this.getParsed(i).r) : 0;
+      let {innerRadius, outerRadius} = this._computeRadii(i);
       angle = endAngle;
 
       if (reset) {
         if (animationOpts.animateScale) {
-          outerRadius = 0;
+          innerRadius = outerRadius = 0;
         }
         if (animationOpts.animateRotate) {
           startAngle = endAngle = datasetStartAngle;
@@ -198,7 +207,7 @@ export default class PolarAreaController extends DatasetController {
       const properties = {
         x: centerX,
         y: centerY,
-        innerRadius: 0,
+        innerRadius,
         outerRadius,
         startAngle,
         endAngle,
@@ -218,16 +227,34 @@ export default class PolarAreaController extends DatasetController {
   }
 
   countVisibleElements(): number {
-    const meta = this._cachedMeta;
     let count = 0;
 
-    meta.data.forEach((_element, index) => {
-      if (!isNaN(this.getParsed(index).r) && this.chart.getDataVisibility(index)) {
+    this._cachedMeta._parsed.forEach((parsed, index) => {
+      if (!isNaN(parsed.r) && this.chart.getDataVisibility(index)) {
         count++;
       }
     });
 
     return count;
+  }
+
+  /** @internal */
+  _computeRadii(index: number): {innerRadius: number; outerRadius: number} {
+    const {rScale: scale, _stacked} = this._cachedMeta;
+    const parsed = this.getParsed(index);
+    if (!this.chart.getDataVisibility(index) || (_stacked && !this.chart.isDatasetVisible(this.index))) {
+      return {innerRadius: 0, outerRadius: 0};
+    }
+    const end = _stacked ? this.applyStack(scale, parsed, _stacked) : parsed.r;
+    const endDistance = scale.getDistanceFromCenterForValue(end);
+    const startDistance = _stacked ? scale.getDistanceFromCenterForValue(end - parsed.r) : NaN;
+    if (isNaN(startDistance) || isNaN(endDistance)) {
+      return {innerRadius: 0, outerRadius: endDistance};
+    }
+    return {
+      innerRadius: Math.max(Math.min(startDistance, endDistance), 0),
+      outerRadius: Math.max(startDistance, endDistance, 0)
+    };
   }
 
   /** @internal */
