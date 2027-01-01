@@ -28,7 +28,6 @@ interface LayoutBox {
 }
 
 interface LayoutStack {
-  count: number;
   placed?: number;
   weight?: number;
   size?: number;
@@ -86,7 +85,8 @@ function wrapBoxes(boxes: LayoutBoxItem[]) {
       pos,
       horizontal: box.isHorizontal(),
       weight: box.weight,
-      stack: stack && (pos + stack),
+      // only boxes at a static position are stacked
+      stack: stack && STATIC_POSITIONS.includes(pos) ? pos + stack : undefined,
       stackWeight
     });
   }
@@ -96,12 +96,11 @@ function wrapBoxes(boxes: LayoutBoxItem[]) {
 function buildStacks(layouts: LayoutBox[]) {
   const stacks: Record<string, LayoutStack> = {};
   for (const wrap of layouts) {
-    const {stack, pos, stackWeight} = wrap;
-    if (!stack || !STATIC_POSITIONS.includes(pos)) {
+    const {stack, stackWeight} = wrap;
+    if (!stack) {
       continue;
     }
-    const _stack = stacks[stack] || (stacks[stack] = {count: 0, placed: 0, weight: 0, size: 0});
-    _stack.count++;
+    const _stack = stacks[stack] || (stacks[stack] = {placed: 0, weight: 0, size: 0});
     _stack.weight += stackWeight;
   }
   return stacks;
@@ -167,14 +166,14 @@ function updateDims(chartArea: LayoutArea, params: LayoutParams, layout: LayoutB
 
   // dynamically placed boxes size is not considered
   if (!isObject(pos)) {
-    if (layout.size) {
-      // this layout was already counted for, lets first reduce old size
-      chartArea[pos] -= layout.size;
-    }
-    const stack = stacks[layout.stack] || {size: 0, count: 1};
-    stack.size = Math.max(stack.size, layout.horizontal ? box.height : box.width);
-    layout.size = stack.size / stack.count;
-    chartArea[pos] += layout.size;
+    // Stacked boxes share a column or a row, which is as large as the largest of them.
+    // A negative size, e.g. from a negative title padding, does not grow the chart area.
+    const stack = stacks[layout.stack];
+    const {size: oldSize = 0} = stack || layout;
+    const boxSize = layout.horizontal ? box.height : box.width;
+    const size = Math.max(stack ? oldSize : 0, boxSize);
+    (stack || layout).size = size;
+    chartArea[pos] += size - oldSize;
   }
 
   if (box.getPadding) {
@@ -269,7 +268,8 @@ function placeBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutPar
 
   for (const layout of boxes) {
     const box = layout.box;
-    const stack = stacks[layout.stack] || {count: 1, placed: 0, weight: 1};
+    // an axis that is not in a stack takes the whole length, whatever its stackWeight
+    const stack = stacks[layout.stack] || {placed: 0, weight: layout.stackWeight};
     const weight = (layout.stackWeight / stack.weight) || 1;
     if (layout.horizontal) {
       const width = chartArea.w * weight;
@@ -397,8 +397,6 @@ export default {
     // The areas L1 and L2 are the left axes. R1 is the right axis, T1 is the top axis and
     // B1 is the bottom axis
     // There are also 4 quadrant-like locations (left to right instead of clockwise) reserved for chart overlays
-    // These locations are single-box locations only, when trying to register a chartArea location that is already taken,
-    // an error will be thrown.
     //
     // |----------------------------------------------------|
     // |                  T1 (Full Width)                   |
@@ -419,8 +417,10 @@ export default {
     // |----------------------------------------------------|
     //
 
-    const visibleVerticalBoxCount = verticalBoxes.reduce((total, wrap) =>
-      wrap.box.options && wrap.box.options.display === false ? total : total + 1, 0) || 1;
+    // Stacked boxes share a column, so each stack counts once
+    const visibleVerticalBoxCount = new Set(verticalBoxes
+      .filter(wrap => !(wrap.box.options && wrap.box.options.display === false))
+      .map(wrap => wrap.stack || wrap)).size || 1;
 
     const params = Object.freeze({
       outerWidth: width,

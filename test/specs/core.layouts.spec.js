@@ -568,3 +568,121 @@ describe('Chart.layouts', function() {
     });
   });
 });
+
+describe('Chart.layouts stacked axis width', function() {
+  const long = '1000 widgets/hour';
+
+  function createChart(scales, labels = ['a', 'b']) {
+    return window.acquireChart({
+      type: 'line',
+      data: {labels, datasets: Object.keys(scales).filter(id => id.startsWith('y')).map(yAxisID => ({data: [0, 1000], yAxisID}))},
+      options: {responsive: false, animation: false, plugins: {legend: false}, scales}
+    }, {canvas: {width: 400, height: 240}});
+  }
+
+  const axis = (text, options) => ({position: 'left', ticks: {callback: () => text}, ...options});
+  const stacked = text => axis(text, {stack: 's'});
+
+  it('should give a stack the width that a single axis gets', function() {
+    const single = createChart({x: {display: false}, y: axis(long)});
+    const chart = createChart({x: {display: false}, y: stacked(long), y2: stacked(long)});
+
+    expect(chart.scales.y.width).toBeCloseToPixel(single.scales.y.width);
+    expect(chart.scales.y2.width).toBeCloseToPixel(single.scales.y.width);
+  });
+
+  it('should not draw the chart area over a stack of axes with different widths', function() {
+    const chart = createChart({x: {display: false}, y: stacked('1234567'), y2: stacked('1')});
+
+    expect(chart.chartArea.left).toBeCloseToPixel(chart.scales.y.right);
+  });
+
+  it('should count a stack as one column for the axes beside it', function() {
+    const right = axis(long, {position: 'right'});
+    const single = createChart({x: {display: false}, y: axis('1'), y3: right});
+    const chart = createChart({x: {display: false}, y: stacked('1'), y2: stacked('1'), y3: right});
+
+    expect(chart.scales.y3.width).toBeCloseToPixel(single.scales.y3.width);
+  });
+
+  it.each([
+    ['two stacks', {position: 'left', stack: 's'}, {position: 'left', stack: 't'}],
+    ['the same stack on both sides', {position: 'left', stack: 's'}, {position: 'right', stack: 's'}],
+    ['two axes at the center', {position: 'center', stack: 's'}, {position: 'center', stack: 's'}],
+    ['two axes at a value', {position: {x: 0}, stack: 's'}, {position: {x: 1}, stack: 's'}]
+  ])('should count %s as two columns', function(_, y, y2) {
+    const beside = createChart({x: {display: false}, y: axis('1', {...y, stack: undefined}), y2: axis('1', {...y2, stack: undefined}), y3: axis(long)});
+    const chart = createChart({x: {display: false}, y: axis('1', y), y2: axis('1', y2), y3: axis(long)});
+
+    expect(chart.scales.y3.width).toBeCloseToPixel(beside.scales.y3.width);
+  });
+
+  it('should place the chart area beside a stack of three axes', function() {
+    const chart = createChart({x: {display: false}, y: stacked(long), y2: stacked('12'), y3: stacked('1')});
+
+    expect(chart.chartArea.left).toBeCloseToPixel(chart.scales.y.right);
+  });
+
+  it.each([
+    ['last', ['abc', 0], [long, 90]],
+    ['first', [long, 90], ['abc', 0]]
+  ])('should keep stacked x axes inside the canvas when the tallest is %s', function(_, first, second) {
+    const x = ([text, rotation]) => ({
+      position: 'bottom',
+      stack: 's',
+      ticks: {callback: () => text, minRotation: rotation, maxRotation: rotation}
+    });
+    const labels = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const single = createChart({y: axis('1'), x: x([long, 90])}, labels);
+    const chart = createChart({y: axis('1'), x: x(first), x2: x(second)}, labels);
+
+    expect(chart.scales.x2.bottom).toBeCloseToPixel(240);
+    expect(chart.chartArea.bottom).toBeCloseToPixel(single.chartArea.bottom);
+  });
+
+  it.each([
+    ['an x axis at a value', {x2: {position: {y: 500}, stack: 's', stackWeight: 2}}, 'x2', 'width'],
+    ['a y axis at a value', {y2: {position: {x: 0}, stack: 's', stackWeight: 2}}, 'y2', 'height'],
+    ['a y axis at the center', {y2: {position: 'center', stack: 's', stackWeight: 2}}, 'y2', 'height'],
+    ['a y axis without a stack', {y2: {position: 'left', stackWeight: 2}}, 'y2', 'height'],
+    ['a y axis with a weight of 0', {y2: {position: 'left', stackWeight: 0}}, 'y2', 'height']
+  ])('should not size %s by its stackWeight', function(_, scales, id, size) {
+    const chart = createChart({x: {}, y: {position: 'left', stack: 's', stackWeight: 2}, ...scales});
+
+    expect(chart.scales[id][size]).toBeCloseToPixel(chart.chartArea[size]);
+  });
+
+  it('should give no room to a box with a negative height', function() {
+    const createWithTitle = title => window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [0, 1]}]},
+      options: {responsive: false, animation: false, plugins: {title}}
+    }, {canvas: {width: 400, height: 240}});
+    const plain = createWithTitle({display: false});
+    const chart = createWithTitle({display: true, text: 'T', padding: -30});
+
+    expect(chart.chartArea.top).toBeCloseToPixel(plain.chartArea.top);
+    expect(chart.chartArea.bottom).toBeCloseToPixel(plain.chartArea.bottom);
+  });
+
+  it('should give back the room of a box that is narrower when it is fitted again', function() {
+    const box = {
+      position: 'left',
+      options: {},
+      isHorizontal: () => false,
+      update(width, height) {
+        this.width = height / 4;
+        this.height = height;
+      },
+      draw() {}
+    };
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {labels: ['a', 'b'], datasets: [{data: [0, 1]}]},
+      options: {responsive: false, animation: false},
+      plugins: [{id: 'narrowing', beforeInit: instance => Chart.layouts.addBox(instance, box)}]
+    }, {canvas: {width: 400, height: 240}});
+
+    expect(chart.chartArea.left).toBeCloseToPixel(box.right);
+  });
+});

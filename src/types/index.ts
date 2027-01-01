@@ -3295,7 +3295,8 @@ export interface CartesianScaleOptions extends CoreScaleOptions {
   position: 'left' | 'top' | 'right' | 'bottom' | 'center' | { [scale: string]: number };
 
   /**
-   * Stack group. Axes at the same `position` with same `stack` are stacked.
+   * Stack group. Axes at the same `position` (`'left'`, `'top'`, `'right'` or `'bottom'`) with the same `stack` are stacked.
+   * It has no effect on an axis at `'center'` or at a value position.
    */
   stack?: string;
 
