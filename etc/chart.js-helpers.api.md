@@ -1196,7 +1196,7 @@ interface ControllerDatasetOptions extends ParsingOptions {
 // @public (undocumented)
 interface CoreChartOptions<TType extends ChartType> extends ParsingOptions, AnimationOptions<TType> {
     aspectRatio: number;
-    backgroundColor: ScriptableAndArray<Color_2, ScriptableContext<TType>>;
+    backgroundColor: Scriptable<Color_2 | readonly Color_2[], ScriptableContext<TType>>;
     borderColor: ScriptableAndArray<Color_2, ScriptableContext<TType>>;
     clip: number | ChartArea | false;
     color: Scriptable<Color_2, ScriptableContext<TType>>;
@@ -3385,7 +3385,7 @@ type ScatterDataPoint = Point;
 type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) => T | undefined);
 
 // @public (undocumented)
-type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T, TContext>;
+type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T | readonly T[], TContext>;
 
 // @public (undocumented)
 type ScriptableAndArrayOptions<T, TContext> = {

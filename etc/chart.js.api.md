@@ -1577,7 +1577,7 @@ export { controllers }
 // @public (undocumented)
 export interface CoreChartOptions<TType extends ChartType> extends ParsingOptions, AnimationOptions<TType> {
     aspectRatio: number;
-    backgroundColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
+    backgroundColor: Scriptable<Color | readonly Color[], ScriptableContext<TType>>;
     borderColor: ScriptableAndArray<Color, ScriptableContext<TType>>;
     clip: number | ChartArea | false;
     color: Scriptable<Color, ScriptableContext<TType>>;
@@ -4328,7 +4328,7 @@ export type ScatterDataPoint = Point;
 export type Scriptable<T, TContext> = T | ((ctx: TContext, options: AnyObject) => T | undefined);
 
 // @public (undocumented)
-export type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T, TContext>;
+export type ScriptableAndArray<T, TContext> = readonly T[] | Scriptable<T | readonly T[], TContext>;
 
 // @public (undocumented)
 export type ScriptableAndArrayOptions<T, TContext> = {
