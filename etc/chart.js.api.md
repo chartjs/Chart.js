@@ -4094,6 +4094,8 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     afterUpdate(): void;
     // (undocumented)
     _alignToPixels: any;
+    // (undocumented)
+    protected _autoSkip(samplingEnabled: boolean): void;
     axis: string | undefined;
     // (undocumented)
     beforeBuildTicks(): void;
@@ -4212,6 +4214,7 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _maxLength: number;
     maxWidth: number;
+    protected _measureTickWidths(): number[];
     // (undocumented)
     min: any;
     options: any;
@@ -4239,6 +4242,8 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     _suggestedMin: any;
     ticks: Tick_2[];
     protected _ticksAreSlots: boolean;
+    // (undocumented)
+    protected _tickSize(padding?: number): number;
     // (undocumented)
     _ticksLength: number;
     top: number;

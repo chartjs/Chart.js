@@ -2,6 +2,7 @@ import adapters from '../core/core.adapters.js';
 import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
+import {skipOverlappingTicks} from '../core/core.scale.autoskip.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
 
 /**
@@ -424,6 +425,20 @@ export default class TimeScale extends Scale {
     const result = ticksFromTimestamps(this, ticks, this._majorUnit);
 
     return options.reverse ? result.reverse() : result;
+  }
+
+  /**
+   * @param {boolean} samplingEnabled
+   * @protected
+   */
+  _autoSkip(samplingEnabled) {
+    super._autoSkip(samplingEnabled);
+    if (this.options.ticks.source !== 'auto' && this.ticks.length > 1) {
+      // Measure only the survivors. The first pass already accounted for
+      // autoSkipPadding; this pass checks for actual overlap.
+      const widths = this._measureTickWidths();
+      skipOverlappingTicks(this, widths, this._tickSize(0));
+    }
   }
 
   afterAutoSkip() {

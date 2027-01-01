@@ -510,13 +510,8 @@ export default class Scale extends Element {
 
     // Auto-skip
     if (tickOpts.display && (tickOpts.autoSkip || tickOpts.source === 'auto')) {
-      this.ticks = autoSkip(this, this.ticks);
-      this._labelSizes = null;
-      this.afterAutoSkip();
-    }
-
-    if (samplingEnabled) {
-      // Generate labels using all non-skipped ticks
+      this._autoSkip(samplingEnabled);
+    } else if (samplingEnabled) {
       this._convertTicksToLabels(this.ticks);
     }
 
@@ -680,6 +675,20 @@ export default class Scale extends Element {
     call(this.options.afterCalculateLabelRotation, [this]);
   }
   afterAutoSkip() {}
+
+  /**
+   * @param {boolean} samplingEnabled
+   * @protected
+   */
+  _autoSkip(samplingEnabled) {
+    this.ticks = autoSkip(this, this.ticks);
+    this._labelSizes = null;
+    this.afterAutoSkip();
+    if (samplingEnabled) {
+      // Ticks outside the original sample don't have a label yet.
+      this._convertTicksToLabels(this.ticks);
+    }
+  }
 
   //
 
@@ -877,14 +886,26 @@ export default class Scale extends Element {
   }
 
   /**
+   * Measure every remaining label, not a sample, and use those same
+   * measurements for the shared tick size.
+   * @return {number[]}
+   * @protected
+   */
+  _measureTickWidths() {
+    const {ticks} = this;
+    const widths = [];
+    this._labelSizes = this._computeLabelSizes(ticks, ticks.length, ticks.length, widths);
+    return widths;
+  }
+
+  /**
 	 * Returns {width, height, offset} objects for the first, last, widest, highest tick
 	 * labels where offset indicates the anchor point offset from the top in pixels.
 	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
-  _computeLabelSizes(ticks, length, maxTicksLimit) {
+  _computeLabelSizes(ticks, length, maxTicksLimit, widths = []) {
     const {ctx, _longestTextCache: caches} = this;
-    const widths = [];
     const heights = [];
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
     let widestLabelSize = 0;
@@ -1017,19 +1038,17 @@ export default class Scale extends Element {
   }
 
   /**
+	 * @param {number} [padding]
 	 * @return {number}
-	 * @private
+	 * @protected
 	 */
-  _tickSize() {
-    const optionTicks = this.options.ticks;
-
+  _tickSize(padding = this.options.ticks.autoSkipPadding || 0) {
     // Calculate space needed by label in axis direction.
     const rot = toRadians(this.labelRotation);
     const cos = Math.abs(Math.cos(rot));
     const sin = Math.abs(Math.sin(rot));
 
     const labelSizes = this._getLabelSizes();
-    const padding = optionTicks.autoSkipPadding || 0;
     const w = labelSizes ? labelSizes.widest.width + padding : 0;
     const h = labelSizes ? labelSizes.highest.height + padding : 0;
 

@@ -124,6 +124,8 @@ The `ticks.source` property controls the ticks generation.
 * `'data'`: generates ticks from data (including labels from data `{x|y}` objects)
 * `'labels'`: generates ticks from user given `labels` ONLY
 
+When `ticks.autoSkip` is enabled and the source is `'data'` or `'labels'`, Chart.js checks the remaining labels for overlap after choosing the rotation. It may skip a label even if rotating it further would make it fit.
+
 #### Parser
 
 If this property is defined as a string, it is interpreted as a custom format to be used by the date adapter to parse the date.
