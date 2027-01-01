@@ -1468,6 +1468,286 @@ describe('Plugin.Tooltip', function() {
     });
   });
 
+  it.each([
+    ['animation: false', {animation: false}],
+    ['animations: false', {animations: false}],
+    ['animations.numbers: false', {animations: {numbers: false}}],
+    ['animations.x disabled', {animations: {x: {duration: 0}}}],
+    ['animations.y disabled', {animations: {y: {duration: 0}}}],
+  ])('should follow its point when %s and the chart animates', async function(_name, tooltipOptions) {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 10]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        plugins: {
+          tooltip: tooltipOptions
+        }
+      }
+    });
+
+    const bar = chart.getDatasetMeta(0).data[0];
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', bar.getCenterPoint());
+    Chart.animator._update(Date.now() + 500);
+    const initialCaretY = chart.tooltip.caretY;
+    const initialTooltipY = chart.tooltip.y;
+    expect(initialCaretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    expect(chart.tooltip.body[0].lines).toEqual(['1']);
+
+    chart.data.datasets[0].data = [10, 1];
+    chart.update();
+    expect(chart.tooltip.body[0].lines).toEqual(['10']);
+
+    const start = Date.now();
+    Chart.animator._update(start + 500);
+    expect(chart.tooltip.caretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    expect(chart.tooltip.caretY).not.toBeCloseToPixel(initialCaretY);
+
+    Chart.animator._update(start + 1500);
+    expect(chart.tooltip.caretY).toBeCloseToPixel(bar.tooltipPosition().y);
+    if (!tooltipOptions.animations || !tooltipOptions.animations.x) {
+      expect(chart.tooltip.y).not.toBeCloseToPixel(initialTooltipY);
+    }
+  });
+
+  it.each([
+    ['only external', {enabled: false}],
+    ['external and animation: false', {animation: false}]
+  ])('should call external once with the new position after its point has moved with %s', async function(_name, tooltipOptions) {
+    const external = vi.fn(({tooltip}) => tooltip.caretY);
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 10]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        plugins: {
+          tooltip: {external, ...tooltipOptions}
+        }
+      }
+    });
+    const bar = chart.getDatasetMeta(0).data[0];
+    Chart.animator._update(Date.now() + 1500);
+    const {x, y} = bar.getCenterPoint();
+    await triggerMouseEvent(chart, 'mousemove', {x, y});
+
+    chart.data.datasets[0].data = [10, 1];
+    chart.update();
+    const start = Date.now();
+    Chart.animator._update(start + 1500);
+    Chart.animator._update(start + 3000);
+    external.mockClear();
+    await triggerMouseEvent(chart, 'mousemove', {x: x + 1, y});
+    await triggerMouseEvent(chart, 'mousemove', {x: x + 2, y});
+    expect(external).toHaveBeenCalledTimes(1);
+    expect(external.mock.results[0].value).toBeCloseToPixel(bar.tooltipPosition().y);
+  });
+
+  it.each([
+    ['default animations', {}],
+    ['animation: false', {animation: false}],
+    ['animations.x disabled', {animations: {x: {duration: 0}}}]
+  ])('should stay where a plugin moves it with %s', async function(_name, tooltipOptions) {
+    const drawn = [];
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 10]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        plugins: {
+          tooltip: tooltipOptions
+        }
+      },
+      plugins: [{
+        id: 'move',
+        beforeTooltipDraw(_chart, {tooltip}) {
+          Object.assign(tooltip, {x: 5, y: 6, caretX: 7, caretY: 8});
+        },
+        afterTooltipDraw(_chart, {tooltip}) {
+          const {x, y, caretX, caretY} = tooltip;
+          drawn.push([x, y, caretX, caretY].join());
+        }
+      }]
+    });
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1].getCenterPoint());
+    Chart.animator._update(Date.now() + 1500);
+    chart.draw();
+    expect(new Set(drawn)).toEqual(new Set(['5,6,7,8']));
+
+    chart.data.datasets[0].data = [1, 5];
+    chart.update();
+    Chart.animator._update(Date.now() + 1500);
+    chart.draw();
+    expect(drawn.pop()).toBe('5,6,7,8');
+  });
+
+  it('should move the caret when the box stays at the edge', async function() {
+    const chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{data: [{x: 0, y: 5}]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        interaction: {mode: 'nearest', intersect: false},
+        scales: {
+          x: {display: false, min: 0, max: 100},
+          y: {display: false, min: 0, max: 10}
+        },
+        plugins: {
+          tooltip: {animation: false, xAlign: 'center', yAlign: 'top'}
+        }
+      }
+    });
+    const point = chart.getDatasetMeta(0).data[0];
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', point.getCenterPoint());
+    Chart.animator._update(Date.now() + 1500);
+
+    chart.data.datasets[0].data[0].x = 4;
+    chart.update();
+    const start = Date.now();
+    Chart.animator._update(start + 500);
+    Chart.animator._update(start + 1500);
+    chart.draw();
+
+    expect(chart.tooltip.x).toBe(0);
+    expect(chart.tooltip.caretX).toBeCloseToPixel(point.x);
+  });
+
+  it('should call external after its point has moved when only the box is animated and stays at the edge', async function() {
+    const external = vi.fn(({tooltip}) => tooltip.caretX);
+    const chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{data: [{x: 0, y: 5}]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        interaction: {mode: 'nearest', intersect: false},
+        scales: {
+          x: {display: false, min: 0, max: 100},
+          y: {display: false, min: 0, max: 10}
+        },
+        plugins: {
+          tooltip: {
+            external,
+            xAlign: 'center',
+            yAlign: 'top',
+            animations: {caretX: {duration: 0}, caretY: {duration: 0}}
+          }
+        }
+      }
+    });
+    const point = chart.getDatasetMeta(0).data[0];
+    const {x, y} = point.getCenterPoint();
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', {x, y});
+    Chart.animator._update(Date.now() + 1500);
+
+    chart.data.datasets[0].data[0].x = 4;
+    chart.update();
+    const start = Date.now();
+    Chart.animator._update(start + 1500);
+    Chart.animator._update(start + 3000);
+    external.mockClear();
+    await triggerMouseEvent(chart, 'mousemove', {x: x + 1, y});
+    expect(external).toHaveBeenCalledTimes(1);
+    expect(external.mock.results[0].value).toBeCloseToPixel(point.x);
+  });
+
+  it.each([
+    ['default animations', {}],
+    ['animation: false', {animation: false}]
+  ])('should be drawn where a plugin moves it on every frame with %s', async function(_name, tooltipOptions) {
+    const drawn = [];
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [1, 10]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        plugins: {
+          tooltip: tooltipOptions
+        }
+      },
+      plugins: [{
+        id: 'move',
+        beforeTooltipDraw(_chart, {tooltip}) {
+          Object.assign(tooltip, {x: 5, y: 6});
+        },
+        afterTooltipDraw(_chart, {tooltip}) {
+          drawn.push([tooltip.x, tooltip.y].join());
+        }
+      }]
+    });
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[0].getCenterPoint());
+
+    chart.data.datasets[0].data = [10, 1];
+    chart.update();
+    const start = Date.now();
+    drawn.length = 0;
+    for (const ms of [250, 500, 750, 1500]) {
+      Chart.animator._update(start + ms);
+    }
+    expect(drawn).toEqual(['5,6', '5,6', '5,6', '5,6']);
+  });
+
+  it.each([
+    ['to the other side', {x: 90, y: 5}, {xAlign: 'right', yAlign: 'center'}],
+    ['to the top', {x: 60, y: 10}, {xAlign: 'center', yAlign: 'top'}]
+  ])('should place the box as an update does when its point has moved %s', async function(_name, to, alignment) {
+    const chart = window.acquireChart({
+      type: 'scatter',
+      data: {
+        datasets: [{data: [{x: 10, y: 5}]}]
+      },
+      options: {
+        animation: {duration: 1000},
+        interaction: {mode: 'nearest', intersect: false},
+        scales: {
+          x: {display: false, min: 0, max: 100},
+          y: {display: false, min: 0, max: 10}
+        },
+        plugins: {
+          tooltip: {animation: false, padding: 30}
+        }
+      }
+    });
+    const {tooltip} = chart;
+    const placement = () => {
+      const {x, y, xAlign, yAlign} = tooltip;
+      return {x, y, xAlign, yAlign};
+    };
+    Chart.animator._update(Date.now() + 1500);
+    await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[0].getCenterPoint());
+    expect(placement()).toMatchObject({xAlign: 'left', yAlign: 'center'});
+
+    chart.data.datasets[0].data[0] = to;
+    chart.update();
+    const start = Date.now();
+    Chart.animator._update(start + 500);
+    Chart.animator._update(start + 1500);
+    const followed = placement();
+    expect(followed).toMatchObject(alignment);
+
+    tooltip.update();
+    expect(followed).toEqual(placement());
+  });
+
   it('Should avoid tooltip truncation in x axis if there is enough space to show tooltip without truncation', async function() {
     var chart = window.acquireChart({
       type: 'pie',

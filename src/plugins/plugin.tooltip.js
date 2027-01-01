@@ -512,6 +512,8 @@ export class Tooltip extends Element {
     this._activeSetByCode = false;
     this._eventPosition = undefined;
     this._size = undefined;
+    // Where the tooltip was last placed. A plugin can have moved it since.
+    this._target = {};
     this._cachedAnimations = undefined;
     this._tooltipItems = [];
     this.$animations = undefined;
@@ -738,6 +740,7 @@ export class Tooltip extends Element {
         caretX: position.x,
         caretY: position.y
       };
+      this._target = properties;
     }
 
     this._tooltipItems = tooltipItems;
@@ -1065,15 +1068,15 @@ export class Tooltip extends Element {
   }
 
   /**
-	 * Update x/y animation targets when _active elements are animating too
+	 * Update x/y target when _active elements are animating too
 	 * @private
 	 */
   _updateAnimationTarget(options) {
     const chart = this.chart;
-    const anims = this.$animations;
-    const animX = anims && anims.x;
-    const animY = anims && anims.y;
-    if (animX || animY) {
+    const anims = this.$animations || {};
+    // A pointer move on the same element calls `external` only when the point is no longer at the caret.
+    const moveCaret = !options.external;
+    if (anims.x || anims.y || (chart.options.animation && moveCaret)) {
       const position = positioners[options.position].call(this, this._active, this._eventPosition);
       if (!position) {
         return;
@@ -1082,7 +1085,17 @@ export class Tooltip extends Element {
       const positionAndSize = Object.assign({}, position, this._size);
       const alignment = determineAlignment(chart, options, positionAndSize);
       const point = getBackgroundPoint(options, positionAndSize, alignment, chart);
-      if (animX._to !== point.x || animY._to !== point.y) {
+      const last = this._target;
+      const targetX = anims.x ? anims.x._to : last.x;
+      const targetY = anims.y ? anims.y._to : last.y;
+      if (moveCaret && !anims.caretX && last.caretX !== position.x) {
+        this.caretX = position.x;
+      }
+      if (moveCaret && !anims.caretY && last.caretY !== position.y) {
+        this.caretY = position.y;
+      }
+      this._target = {x: point.x, y: point.y, caretX: position.x, caretY: position.y};
+      if (targetX !== point.x || targetY !== point.y) {
         this.xAlign = alignment.xAlign;
         this.yAlign = alignment.yAlign;
         this.width = size.width;
@@ -1092,6 +1105,11 @@ export class Tooltip extends Element {
         this._resolveAnimations().update(this, point);
       }
     }
+  }
+
+  _hasAnimatedPosition() {
+    const anims = this.$animations || {};
+    return !!(anims.x || anims.y);
   }
 
   /**
@@ -1110,7 +1128,9 @@ export class Tooltip extends Element {
       return;
     }
 
-    this._updateAnimationTarget(options);
+    if (this._hasAnimatedPosition()) {
+      this._updateAnimationTarget(options);
+    }
 
     const tooltipSize = {
       width: this.width,
@@ -1343,6 +1363,11 @@ export default {
       const args = {
         tooltip
       };
+
+      // Without animations it moves at once, so do that before a plugin can move it.
+      if (!tooltip._hasAnimatedPosition()) {
+        tooltip._updateAnimationTarget(tooltip.options.setContext(tooltip.getContext()));
+      }
 
       if (chart.notifyPlugins('beforeTooltipDraw', {...args, cancelable: true}) === false) {
         return;
