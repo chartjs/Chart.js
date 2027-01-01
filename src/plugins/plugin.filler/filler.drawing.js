@@ -1,6 +1,7 @@
 import {clipArea, unclipArea, getDatasetClipArea, isArray, _isRadialScale} from '../../helpers/index.js';
 import {_findSegmentEnd, _getBounds, _segments} from './filler.segment.js';
 import {_getTarget} from './filler.target.js';
+import {simpleArc} from './simpleArc.js';
 
 export function _drawfill(ctx, source, area) {
   const target = _getTarget(source);
@@ -57,11 +58,34 @@ function doFill(ctx, cfg) {
       ctx.save();
       clipHorizontal(ctx, target, area.right);
       fillColor = above;
+    } else if (property === 'angle' && isClosedTarget(target)) {
+      const reverse = scale.options.reverse;
+      clipRadial(ctx, target, area);
+      fill(ctx, {line, target, color: reverse ? below : above, scale, property, clip});
+      ctx.restore();
+      ctx.save();
+      clipRadial(ctx, target);
+      fillColor = reverse ? above : below;
     }
   }
   fill(ctx, {line, target, color: fillColor, scale, property, clip});
 
   ctx.restore();
+}
+
+function isClosedTarget(target) {
+  const segments = target.segments;
+  return target instanceof simpleArc || (segments && segments.length === 1 && segments[0].loop);
+}
+
+function clipRadial(ctx, target, area) {
+  ctx.beginPath();
+  target.pathSegment(ctx, target.segments && target.segments[0], {});
+  // Adding the chart rectangle inverts the clip to the outside of the target.
+  if (area) {
+    ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+  }
+  ctx.clip('evenodd');
 }
 
 function clipVertical(ctx, target, clipY) {
