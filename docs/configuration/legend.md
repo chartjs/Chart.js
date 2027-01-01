@@ -19,8 +19,8 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `onLeave` | `function` | | A callback that is called when a `'mousemove'` event is registered outside of a previously hovered label item, or when the pointer leaves the canvas (`'mouseout'`) while a label item is hovered. Arguments: `[event, legendItem, legend]`. [more...](#hover-and-scrolling)
 | `reverse` | `boolean` | `false` | Legend will show datasets in reverse order.
 | `labels` | `object` | | See the [Legend Label Configuration](#legend-label-configuration) section below.
-| `rtl` | `boolean` | | `true` for rendering the legends from right to left.
-| `textDirection` | `string` | canvas' default | This will force the text direction `'rtl'` or `'ltr'` on the canvas for rendering the legend, regardless of the css specified on the canvas
+| `rtl` | `boolean` | | `true` for rendering the legends from right to left. [more...](#right-to-left-text)
+| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the legend labels and title, regardless of the CSS `direction` of the canvas. It affects the order of mixed right-to-left and left-to-right text, and the place of punctuation and numbers; it does not move the items. [more...](#right-to-left-text)
 | `title` | `object` | | See the [Legend Title Configuration](#legend-title-configuration) section below.
 
 :::warning
@@ -65,6 +65,45 @@ With the default `fullSize: true`, the legend's box still takes the full width (
 
 On the other axis, `maxHeight` (top, bottom) or `maxWidth` (left, right) limits the size of the legend.
 
+## Right-to-left text
+
+`rtl` and `textDirection` do different things:
+
+* `rtl: true` lays the legend out from right to left: each box is drawn to the right of its label. In a legend at the top or bottom the items run from right to left; in any other position they run from top to bottom, and the columns run from right to left.
+* `textDirection` sets the base direction of the text itself. It changes the order of the parts in a label that mixes right-to-left and left-to-right text, such as Arabic or Hebrew with Latin words. It can also move punctuation, signs and numbers in a label of a single script: `'rtl'` draws `Hello, World!` as `!Hello, World`. Plain words in one script look the same in either direction.
+
+For a right-to-left language, set both:
+
+```javascript
+const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['يناير', 'فبراير', 'مارس'],
+        datasets: [{
+            label: 'دمج ملفات PDF',
+            data: [12, 19, 3]
+        }, {
+            label: 'للويب (96 DPI)',
+            data: [5, 2, 9]
+        }]
+    },
+    options: {
+        plugins: {
+            legend: {
+                rtl: true,
+                textDirection: 'rtl',
+                title: {
+                    display: true,
+                    text: 'تقرير الأداء 2026'
+                }
+            }
+        }
+    }
+});
+```
+
+Without `textDirection: 'rtl'`, a canvas with a left-to-right direction draws `(96 DPI)` to the right of `للويب`, so a reader who starts on the right meets the Latin part first.
+
 ## Hover and scrolling
 
 `onHover` and `onLeave` run only on pointer events, the chart's `'mousemove'` and `'mouseout'`. Scrolling the page does not move the pointer, and in Chromium and Firefox it sends no `'mousemove'` to the canvas. So when a hovered label scrolls away from a pointer that stays over the canvas, `onLeave` is called only when the pointer next moves. When the scroll takes the whole canvas out from under the pointer, Chromium and Firefox send `'mouseout'` and `onLeave` is called. If your page needs to react to the scroll itself, listen for the page's `'scroll'` event.
@@ -84,7 +123,7 @@ Namespace: `options.plugins.legend.labels`
 | `filter` | `function` | `null` | Filters legend items out of the legend. Receives 2 parameters, a [Legend Item](#legend-item-interface) and the chart data.
 | `sort` | `function` | `null` | Sorts legend items. Type is : `sort(a: LegendItem, b: LegendItem, data: ChartData): number;`. Receives 3 parameters, two [Legend Items](#legend-item-interface) and the chart data. The return value of the function is a number that indicates the order of the two legend item parameters. The ordering matches the [return value](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort#description) of `Array.prototype.sort()`
 | [`pointStyle`](elements.md#point-styles) | [`pointStyle`](elements.md#types) | `'circle'` | If specified, this style of point is used for the legend. Only used if `usePointStyle` is true.
-| `textAlign` | `string` | `'center'` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
+| `textAlign` | `string` | `undefined` | Horizontal alignment of the label text. Options are: `'left'`, `'right'` or `'center'`.
 | `usePointStyle` | `boolean` | `false` | Label style will match corresponding point style (size is based on pointStyleWidth or the minimum value between boxWidth and font.size).
 | `pointStyleWidth` | `number` | `null` | If `usePointStyle` is true, the width of the point style used for the legend.
 | `useBorderRadius` | `boolean` | `false` | Label borderRadius will match corresponding borderRadius.
@@ -100,7 +139,7 @@ Namespace: `options.plugins.legend.title`
 | `display` | `boolean` | `false` | Is the legend title displayed.
 | `font` | `Font` | `Chart.defaults.font` | See [Fonts](../general/fonts.md)
 | `padding` | [`Padding`](../general/padding.md) | `0` | Padding around the title.
-| `text` | `string` | | The string title.
+| `text` | `string` \| `string[]` | | The legend title. An array renders one line per element.
 
 ## Legend Item Interface
 
@@ -219,13 +258,10 @@ const newLegendClickHandler = function (e, legendItem, legend) {
         // Do the original logic
         defaultLegendClickHandler(e, legendItem, legend);
     } else {
-        let ci = legend.chart;
-        [
-            ci.getDatasetMeta(0),
-            ci.getDatasetMeta(1)
-        ].forEach(function(meta) {
-            meta.hidden = meta.hidden === null ? !ci.data.datasets[index].hidden : null;
-        });
+        const ci = legend.chart;
+        const visible = !ci.isDatasetVisible(index);
+        ci.setDatasetVisibility(0, visible);
+        ci.setDatasetVisibility(1, visible);
         ci.update();
     }
 };
@@ -243,7 +279,7 @@ const chart = new Chart(ctx, {
 });
 ```
 
-Now when you click the legend in this chart, the visibility of the first two datasets will be linked together.
+Clicking either of the first two legend items toggles that dataset and sets the other one to the same visibility, even if one starts hidden. The other legend items still toggle independently.
 
 In a doughnut, pie or polar area chart, a custom handler works on data items. This one keeps at least one slice of a pie chart visible, and otherwise does what the built-in handler does. `Chart.overrides.pie` holds the handler once the pie controller is registered.
 

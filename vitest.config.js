@@ -75,6 +75,9 @@ export default defineConfig({
       reportsDirectory: 'coverage/vitest'
     },
     globals: true,
+    // Print the values in `it.each` titles in full; by default they are cut at
+    // 40 characters.
+    taskTitleValueFormatTruncate: 0,
     // Spies never leak from one test into the next.
     restoreMocks: true,
     // Random order, so that specs cannot depend on each other; the seed is
@@ -104,6 +107,7 @@ export default defineConfig({
           fileParallelism: false,
           browser: {
             enabled: true,
+            headless: true,
             // Named, so that `--project chromium` selects one browser.
             instances: updating
               ? [{browser: 'chromium', name: 'chromium'}]

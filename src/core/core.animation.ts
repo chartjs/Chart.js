@@ -24,6 +24,8 @@ export default class Animation {
   /** @internal */
   declare _active: boolean;
   /** @internal */
+  declare _cancelled: boolean;
+  /** @internal */
   declare _fn: (from: unknown, to: unknown, factor: number) => unknown;
   /** @internal */
   declare _easing: (t: number) => number;
@@ -45,16 +47,17 @@ export default class Animation {
   /** @internal */
   declare _promises: {res: () => void, rej: () => void}[];
 
-  constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown) {
+  constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown, date = Date.now()) {
     const currentValue = target[prop];
 
     to = resolve([cfg.to, to, currentValue, cfg.from]);
     const from = resolve([cfg.from, currentValue, to]);
 
     this._active = true;
+    this._cancelled = false;
     this._fn = cfg.fn || interpolators[cfg.type || typeof from];
     this._easing = effects[cfg.easing] || effects.linear;
-    this._start = Math.floor(Date.now() + (cfg.delay || 0));
+    this._start = Math.floor(date + (cfg.delay || 0));
     this._duration = this._total = Math.floor(cfg.duration);
     this._loop = !!cfg.loop;
     this._target = target;
@@ -89,6 +92,7 @@ export default class Animation {
       // update current evaluated value, for smoother animations
       this.tick(Date.now());
       this._active = false;
+      this._cancelled = true;
       this._notify(false);
     }
   }
@@ -133,6 +137,7 @@ export default class Animation {
   _notify(resolved: boolean): void {
     const method = resolved ? 'res' : 'rej';
     const promises = this._promises || [];
+    this._promises = undefined;
     for (let i = 0; i < promises.length; i++) {
       promises[i][method]();
     }

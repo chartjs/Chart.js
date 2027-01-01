@@ -1,7 +1,7 @@
 import Element from './core.element.js';
 import {_alignPixel, _measureText, renderText, clipArea, unclipArea} from '../helpers/helpers.canvas.js';
 import {callback as call, each, finiteOrDefault, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault} from '../helpers/helpers.core.js';
-import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
+import {toDegrees, toRadians, _limitValue, HALF_PI} from '../helpers/helpers.math.js';
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
 import {autoSkip} from './core.scale.autoskip.js';
@@ -9,6 +9,11 @@ import {autoSkip} from './core.scale.autoskip.js';
 const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
 const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
 const getTicksLimit = (ticksLength, maxTicksLimit) => Math.min(maxTicksLimit || ticksLength, ticksLength);
+
+// Keep distant points outside the chart even when the axis reaches the 16-bit limit.
+export function getPixelLimit(endPixel) {
+  return endPixel >= 32767 ? endPixel + 32767 : 32767;
+}
 
 /**
  * @typedef { import('../types/index.js').Chart } Chart
@@ -33,26 +38,43 @@ function sample(arr, numItems) {
 }
 
 /**
+ * Finds the drawn ticks by value, because a callback may have copied them.
+ * @param {Tick[]} ticks
+ * @param {Tick[]} generatedTicks
+ * @return {number[]} The indices in generatedTicks; empty when a tick is not found in the same order
+ */
+function findTicks(ticks, generatedTicks) {
+  const indices = [];
+  generatedTicks.forEach((tick, index) => {
+    if (indices.length < ticks.length && tick.value === ticks[indices.length].value) {
+      indices.push(index);
+    }
+  });
+  return indices.length === ticks.length ? indices : [];
+}
+
+/**
  * @param {Scale} scale
  * @param {number} index
  * @param {boolean} offsetGridLines
+ * @param {number} length
+ * @param {(index: number) => number} getTickPixel
  */
-function getPixelForGridLine(scale, index, offsetGridLines) {
-  const length = scale.ticks.length;
+function getPixelForGridLine(scale, index, offsetGridLines, length, getTickPixel) {
   const validIndex = Math.min(index, length - 1);
   const start = scale._startPixel;
   const end = scale._endPixel;
   const epsilon = 1e-6; // 1e-6 is margin in pixels for accumulated error.
-  let lineValue = scale.getPixelForTick(validIndex);
+  let lineValue = getTickPixel(validIndex);
   let offset;
 
   if (offsetGridLines) {
     if (length === 1) {
       offset = Math.max(lineValue - start, end - lineValue);
     } else if (index === 0) {
-      offset = (scale.getPixelForTick(1) - lineValue) / 2;
+      offset = (getTickPixel(1) - lineValue) / 2;
     } else {
-      offset = (lineValue - scale.getPixelForTick(validIndex - 1)) / 2;
+      offset = (lineValue - getTickPixel(validIndex - 1)) / 2;
     }
     lineValue += validIndex < index ? offset : -offset;
 
@@ -80,6 +102,29 @@ function garbageCollect(caches, length) {
       gc.splice(0, gcLen);
     }
   });
+}
+
+function measureLabel(ctx, caches, label, font) {
+  const {string, lineHeight} = font;
+  ctx.font = string;
+  const cache = caches[string] = caches[string] || {data: {}, gc: []};
+  let width = 0;
+  let height = 0;
+
+  if (isArray(label)) {
+    for (const line of label) {
+      // Undefined labels and nested arrays should not be measured.
+      if (!isNullOrUndef(line) && !isArray(line)) {
+        width = _measureText(ctx, cache.data, cache.gc, width, /** @type {string} */ (line));
+        height += lineHeight;
+      }
+    }
+  } else if (!isNullOrUndef(label)) {
+    width = _measureText(ctx, cache.data, cache.gc, width, label);
+    height = lineHeight;
+  }
+
+  return {width, height};
 }
 
 /**
@@ -119,13 +164,9 @@ function createTickContext(parent, index, tick) {
   });
 }
 
-function titleAlign(align, position, reverse) {
-  /** @type {CanvasTextAlign} */
-  let ret = _toLeftRightCenter(align);
-  if ((reverse && position !== 'right') || (!reverse && position === 'right')) {
-    ret = reverseAlign(ret);
-  }
-  return ret;
+function titleAlign(align, rotation) {
+  const textAlign = _toLeftRightCenter(align);
+  return rotation > 0 ? reverseAlign(textAlign) : textAlign;
 }
 
 function titleArgs(scale, offset, position, align) {
@@ -224,6 +265,13 @@ export default class Scale extends Element {
     this._range = undefined;
     /** @type {Tick[]} */
     this.ticks = [];
+    /** @type {Tick[]|null} @private */
+    this._generatedTicks = null;
+    /**
+     * Every generated tick stands for a slot of the data, so offset grid lines stay between the slots.
+     * @type {boolean} @protected
+     */
+    this._ticksAreSlots = false;
     /** @type {object[]|null} */
     this._gridLineItems = null;
     /** @type {object[]|null} */
@@ -441,6 +489,7 @@ export default class Scale extends Element {
 
     // Allow modification of ticks in callback.
     this.afterBuildTicks();
+    this._generatedTicks = this._ticksAreSlots && this.options.grid.offset ? this.ticks.slice() : null;
 
     // Compute tick rotation and fit using a sampled subset of labels
     // We generally don't need to compute the size of every single label for determining scale size
@@ -696,9 +745,17 @@ export default class Scale extends Element {
     const isRotated = this.labelRotation !== 0;
     const labelsBelowTicks = position !== 'top' && this.axis === 'x';
 
+    let start = this.getPixelForTick(0);
+    let end = this.getPixelForTick(this.ticks.length - 1);
+
+    // The category scale keeps its ticks in the order of the labels, so the first one can be at either end
+    if (this.isHorizontal() ? start > end : start < end) {
+      [first, last, start, end] = [last, first, end, start];
+    }
+
     if (this.isHorizontal()) {
-      const offsetLeft = this.getPixelForTick(0) - this.left;
-      const offsetRight = this.right - this.getPixelForTick(this.ticks.length - 1);
+      const offsetLeft = start - this.left;
+      const offsetRight = this.right - end;
       let paddingLeft = 0;
       let paddingRight = 0;
 
@@ -799,7 +856,7 @@ export default class Scale extends Element {
   }
 
   /**
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _getLabelSizes() {
@@ -821,7 +878,7 @@ export default class Scale extends Element {
   /**
 	 * Returns {width, height, offset} objects for the first, last, widest, highest tick
 	 * labels where offset indicates the anchor point offset from the top in pixels.
-	 * @return {{ first: object, last: object, widest: object, highest: object, widths: Array, heights: array }}
+	 * @return {{ first: object, last: object, widest: object, highest: object }}
 	 * @private
 	 */
   _computeLabelSizes(ticks, length, maxTicksLimit) {
@@ -831,30 +888,11 @@ export default class Scale extends Element {
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
     let widestLabelSize = 0;
     let highestLabelSize = 0;
-    let i, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
 
-    for (i = 0; i < length; i += increment) {
-      label = ticks[i].label;
-      tickFont = this._resolveTickFontOptions(i);
-      ctx.font = fontString = tickFont.string;
-      cache = caches[fontString] = caches[fontString] || {data: {}, gc: []};
-      lineHeight = tickFont.lineHeight;
-      width = height = 0;
-      // Undefined labels and arrays should not be measured
-      if (!isNullOrUndef(label) && !isArray(label)) {
-        width = _measureText(ctx, cache.data, cache.gc, width, label);
-        height = lineHeight;
-      } else if (isArray(label)) {
-        // if it is an array let's measure each element
-        for (j = 0, jlen = label.length; j < jlen; ++j) {
-          nestedLabel = /** @type {string} */ (label[j]);
-          // Undefined labels and arrays should not be measured
-          if (!isNullOrUndef(nestedLabel) && !isArray(nestedLabel)) {
-            width = _measureText(ctx, cache.data, cache.gc, width, nestedLabel);
-            height += lineHeight;
-          }
-        }
-      }
+    for (let i = 0; i < length; i += increment) {
+      const label = ticks[i].label;
+      const tickFont = this._resolveTickFontOptions(i);
+      const {width, height} = measureLabel(ctx, caches, label, tickFont);
       widths.push(width);
       heights.push(height);
       widestLabelSize = Math.max(width, widestLabelSize);
@@ -872,8 +910,6 @@ export default class Scale extends Element {
       last: valueAt(length - 1),
       widest: valueAt(widest),
       highest: valueAt(highest),
-      widths,
-      heights,
     };
   }
 
@@ -931,7 +967,8 @@ export default class Scale extends Element {
     }
 
     const pixel = this._startPixel + decimal * this._length;
-    return _int16Range(this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel);
+    const aligned = this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel;
+    return _limitValue(aligned, -32768, getPixelLimit(this._endPixel));
   }
 
   /**
@@ -1018,7 +1055,7 @@ export default class Scale extends Element {
   /**
 	 * @private
 	 */
-  _computeGridLineItems(chartArea) {
+  _computeGridLineItems(chartArea, borderOnly = false) {
     const axis = this.axis;
     const chart = this.chart;
     const options = this.options;
@@ -1027,6 +1064,15 @@ export default class Scale extends Element {
     const isHorizontal = this.isHorizontal();
     const ticks = this.ticks;
     const ticksLength = ticks.length + (offset ? 1 : 0);
+    const generatedTicks = this._generatedTicks || ticks;
+    const generatedIndices = offset && ticks.length && generatedTicks.length > ticks.length
+      ? findTicks(ticks, generatedTicks)
+      : [];
+    const useGeneratedTicks = generatedIndices.length > 0;
+    const gridTickCount = useGeneratedTicks ? generatedTicks.length : ticks.length;
+    const getTickPixel = useGeneratedTicks
+      ? index => this.getPixelForValue(generatedTicks[index].value)
+      : index => this.getPixelForTick(index);
     const tl = getTickMarkLength(grid);
     const items = [];
 
@@ -1091,6 +1137,11 @@ export default class Scale extends Element {
       x2 = chartArea.right;
     }
 
+    this._borderValue = borderValue;
+    if (borderOnly) {
+      return items;
+    }
+
     const limit = valueOrDefault(options.ticks.maxTicksLimit, ticksLength);
     const step = Math.max(1, Math.ceil(ticksLength / limit));
     for (i = 0; i < ticksLength; i += step) {
@@ -1108,7 +1159,8 @@ export default class Scale extends Element {
       const tickBorderDash = optsAtIndex.tickBorderDash || [];
       const tickBorderDashOffset = optsAtIndex.tickBorderDashOffset;
 
-      lineValue = getPixelForGridLine(this, i, offset);
+      const gridIndex = useGeneratedTicks ? valueOrDefault(generatedIndices[i], gridTickCount) : i;
+      lineValue = getPixelForGridLine(this, gridIndex, offset, gridTickCount, getTickPixel);
 
       // Skip if the pixel is out of the range
       if (lineValue === undefined) {
@@ -1144,7 +1196,6 @@ export default class Scale extends Element {
     }
 
     this._ticksLength = ticksLength;
-    this._borderValue = borderValue;
 
     return items;
   }
@@ -1268,25 +1319,31 @@ export default class Scale extends Element {
         }
       } else {
         y = pixel;
-        textOffset = (1 - lineCount) * lineHeight / 2;
+        textOffset = (1 - lineCount) * lineHeight;
+        if (textBaseline === 'top') {
+          textOffset = 0;
+        } else if (textBaseline === 'middle') {
+          textOffset /= 2;
+        }
       }
 
       let backdrop;
 
       if (optsAtIndex.showLabelBackdrop) {
         const labelPadding = toPadding(optsAtIndex.backdropPadding);
-        const height = labelSizes.heights[i];
-        const width = labelSizes.widths[i];
+        // The layout can measure a sample of ticks, so measure the displayed label.
+        const {height, width} = measureLabel(this.ctx, this._longestTextCache, label, font);
 
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;
 
+        // `textOffset` is the baseline of the first line
         switch (textBaseline) {
         case 'middle':
-          top -= height / 2;
+          top -= lineHeight / 2;
           break;
         case 'bottom':
-          top -= height;
+          top -= lineHeight;
           break;
         default:
           break;
@@ -1532,6 +1589,10 @@ export default class Scale extends Element {
       return;
     }
     const lastLineWidth = grid.setContext(this.getContext(0)).lineWidth;
+    // A custom scale can pass a different area to drawGrid, so leave the grid lines for it to compute.
+    if (!this._gridLineItems) {
+      this._computeGridLineItems(chart.chartArea, true);
+    }
     const borderValue = this._borderValue;
     let x1, x2, y1, y2;
 
@@ -1591,7 +1652,7 @@ export default class Scale extends Element {
 	 * @protected
 	 */
   drawTitle() {
-    const {ctx, options: {position, title, reverse}} = this;
+    const {ctx, options: {position, title}} = this;
 
     if (!title.display) {
       return;
@@ -1617,7 +1678,7 @@ export default class Scale extends Element {
       color: title.color,
       maxWidth,
       rotation,
-      textAlign: titleAlign(align, position, reverse),
+      textAlign: titleAlign(align, rotation),
       textBaseline: 'middle',
       translation: [titleX, titleY],
       strokeColor: title.strokeColor,

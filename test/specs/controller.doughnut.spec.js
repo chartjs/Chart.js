@@ -60,6 +60,31 @@ describe('Chart.controllers.doughnut', function() {
     expect(meta.data[1].options.spacingMode).toBe('angular');
   });
 
+  it('should ignore the stack option', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        datasets: [{
+          data: [10, 15],
+          stack: 'a'
+        }],
+        labels: ['a', 'b']
+      }
+    });
+
+    chart.config.type = 'doughnut';
+    chart.update();
+
+    var meta = chart.getDatasetMeta(0);
+    expect(meta.type).toBe('doughnut');
+    expect(meta.data.length).toBe(2);
+
+    chart.data.datasets[0].stack = 'b';
+    chart.data.datasets[0].data.pop();
+    chart.update();
+    expect(meta.data.length).toBe(1);
+  });
+
   it ('should reset and update elements', function() {
     var chart = window.acquireChart({
       type: 'doughnut',
@@ -215,6 +240,77 @@ describe('Chart.controllers.doughnut', function() {
     });
   });
 
+  describe('cutout in pixels', function() {
+    function createArc(options) {
+      var chart = window.acquireChart({
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [1]
+          }],
+          labels: ['label0']
+        },
+        options: {
+          plugins: {
+            legend: false,
+            title: false
+          },
+          elements: {
+            arc: {
+              borderWidth: 0
+            }
+          },
+          ...options
+        }
+      });
+
+      return chart.getDatasetMeta(0).data[0];
+    }
+
+    it('should be the inner radius of a full circle', function() {
+      var arc = createArc({cutout: 100});
+
+      expect(arc.outerRadius).toBeCloseToPixel(256);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should be the inner radius when the circumference is limited', function() {
+      var arc = createArc({cutout: 100, rotation: 270, circumference: 90});
+
+      expect(arc.outerRadius).toBeCloseToPixel(512);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should be the inner radius when the radius is set', function() {
+      var arc = createArc({cutout: 100, radius: '60%'});
+
+      expect(arc.outerRadius).toBeCloseToPixel(154);
+      expect(arc.innerRadius).toBeCloseToPixel(100);
+    });
+
+    it('should not be larger than the outer radius', function() {
+      var arc = createArc({cutout: 200, radius: 150});
+
+      expect(arc.outerRadius).toBeCloseToPixel(150);
+      expect(arc.innerRadius).toBeCloseToPixel(150);
+    });
+
+    it('should fill the chart area with a narrow arc', function() {
+      var arc = createArc({cutout: 120, rotation: -10, circumference: 20});
+
+      expect(arc.innerRadius).toBeCloseToPixel(120);
+      expect(arc.y - arc.outerRadius).toBeCloseToPixel(0);
+      expect(arc.y - arc.innerRadius * Math.cos(Math.PI / 18)).toBeCloseToPixel(512);
+    });
+
+    it.each([2000, '200%'])('should limit a cutout of %s to the outer radius of a narrow arc', function(cutout) {
+      var arc = createArc({cutout, rotation: 30, circumference: 30});
+
+      expect(arc.outerRadius).toBeCloseToPixel(512 / (Math.cos(Math.PI / 6) - Math.cos(Math.PI / 3)));
+      expect(arc.innerRadius).toBeCloseToPixel(arc.outerRadius);
+    });
+  });
+
   it('should treat negative values as positive', function() {
     var chart = window.acquireChart({
       type: 'doughnut',
@@ -328,6 +424,65 @@ describe('Chart.controllers.doughnut', function() {
     expect(controller.innerRadius).toBe(126);
   });
 
+  it.each(['doughnut', 'pie'])('should draw a %s arc hidden by hide(datasetIndex, dataIndex) until its animation ends', function(type) {
+    const chart = window.acquireChart({
+      type,
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      },
+      options: {
+        animation: {duration: 1000, easing: 'linear'}
+      }
+    });
+    chart.stop();
+    chart.update('none');
+
+    const arc = chart.getDatasetMeta(0).data[1];
+    const circumference = arc.circumference;
+    const fill = vi.spyOn(chart.ctx, 'fill');
+    const drawAt = (position) => {
+      chart.getDatasetMeta(0).data.forEach((element) => {
+        Object.values(element.$animations).forEach((animation) => {
+          animation.tick(animation._start + animation._duration * position);
+        });
+      });
+      fill.mockClear();
+      chart.getDatasetMeta(0).controller.draw();
+      return fill.mock.calls.length;
+    };
+
+    chart.hide(0, 1);
+    expect(drawAt(0.5)).toBe(3);
+    expect(arc.circumference).toBeCloseTo(circumference / 2);
+
+    expect(drawAt(1)).toBe(2);
+    expect(arc.circumference).toBe(0);
+
+    chart.show(0, 1);
+    expect(drawAt(0.5)).toBe(3);
+    expect(arc.circumference).toBeCloseTo(circumference / 2);
+    chart.stop();
+  });
+
+  it('should not draw an arc hidden by hide(datasetIndex, dataIndex) when animations are disabled', function() {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      },
+      options: {animation: false}
+    });
+    const fill = vi.spyOn(chart.ctx, 'fill');
+
+    chart.hide(0, 1);
+    fill.mockClear();
+    chart.getDatasetMeta(0).controller.draw();
+
+    expect(fill).toHaveBeenCalledTimes(2);
+  });
+
   describe('Interactions', function() {
     let chart;
 
@@ -410,6 +565,32 @@ describe('Chart.controllers.doughnut', function() {
       expect(arc.options.borderColor).toBe('rgb(50, 100, 150)');
       expect(arc.options.borderWidth).toBe(2);
     });
+  });
+
+  it('should keep an arc hovered up to the edge that hoverOffset moves outward', async() => {
+    const chart = window.acquireChart({
+      type: 'doughnut',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [{data: [1, 1, 2], hoverOffset: 60}]
+      },
+      options: {animation: false, radius: 150}
+    });
+    const arc = chart.getDatasetMeta(0).data[2];
+    const pointAt = (radius) => ({x: arc.x - radius, y: arc.y});
+    const {innerRadius, outerRadius} = arc;
+
+    await triggerMouseEvent(chart, 'mousemove', pointAt(outerRadius + 10));
+    expect(chart.getActiveElements()).toEqual([]);
+
+    // The hovered arc is drawn from innerRadius + 30 to outerRadius + 30.
+    for (const radius of [outerRadius - 5, outerRadius + 10, outerRadius + 25, innerRadius + 5]) {
+      await triggerMouseEvent(chart, 'mousemove', pointAt(radius));
+      expect(chart.getActiveElements(), `${radius}`).toEqual([expect.objectContaining({index: 2})]);
+    }
+
+    await triggerMouseEvent(chart, 'mousemove', pointAt(outerRadius + 35));
+    expect(chart.getActiveElements()).toEqual([]);
   });
 
   it('should not override tooltip title and label callbacks', async() => {

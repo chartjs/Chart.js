@@ -464,12 +464,13 @@ export function renderText(
   ctx.font = font.string;
   setRenderOpts(ctx, opts);
 
+  // The backdrop covers all lines, so draw it before the first one
+  if (opts.backdrop) {
+    drawBackdrop(ctx, opts.backdrop);
+  }
+
   for (i = 0; i < lines.length; ++i) {
     line = lines[i];
-
-    if (opts.backdrop) {
-      drawBackdrop(ctx, opts.backdrop);
-    }
 
     if (stroke) {
       if (opts.strokeColor) {

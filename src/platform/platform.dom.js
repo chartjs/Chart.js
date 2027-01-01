@@ -4,7 +4,7 @@
 
 import BasePlatform from './platform.base.js';
 import {_getParentNode, getRelativePosition, supportsEventListenerOptions, readUsedSize, getMaximumSize} from '../helpers/helpers.dom.js';
-import {throttled} from '../helpers/helpers.extras.js';
+import {requestAnimFrame, throttled} from '../helpers/helpers.extras.js';
 import {isNullOrUndef} from '../helpers/helpers.core.js';
 
 /**
@@ -31,6 +31,15 @@ const EVENT_TYPES = {
 };
 
 const isNullOrEmpty = value => value === null || value === '';
+
+// Even writing the current dimension resets the canvas and can invalidate layout
+// just before the controller measures the container.
+function setRenderSize(canvas, dimension, size) {
+  if (size !== undefined && canvas[dimension] !== size) {
+    canvas[dimension] = size;
+  }
+}
+
 /**
  * Initializes the canvas style and render size without modifying the canvas display size,
  * since responsiveness is handled by the controller.resize() method. The config is used
@@ -52,6 +61,7 @@ function initCanvas(canvas, aspectRatio) {
       height: renderHeight,
       width: renderWidth,
       style: {
+        boxSizing: style.boxSizing,
         display: style.display,
         height: style.height,
         width: style.width
@@ -67,24 +77,15 @@ function initCanvas(canvas, aspectRatio) {
   style.boxSizing = style.boxSizing || 'border-box';
 
   if (isNullOrEmpty(renderWidth)) {
-    const displayWidth = readUsedSize(canvas, 'width');
-    if (displayWidth !== undefined) {
-      canvas.width = displayWidth;
-    }
+    setRenderSize(canvas, 'width', readUsedSize(canvas, 'width'));
   }
 
   if (isNullOrEmpty(renderHeight)) {
-    if (canvas.style.height === '') {
-      // If no explicit render height and style height, let's apply the aspect ratio,
-      // which one can be specified by the user but also by charts as default option
-      // (i.e. options.aspectRatio). If not specified, use canvas aspect ratio of 2.
-      canvas.height = canvas.width / (aspectRatio || 2);
-    } else {
-      const displayHeight = readUsedSize(canvas, 'height');
-      if (displayHeight !== undefined) {
-        canvas.height = displayHeight;
-      }
-    }
+    // With no explicit height, use the configured aspect ratio or the canvas default.
+    const height = style.height === ''
+      ? canvas.width / (aspectRatio || 2)
+      : readUsedSize(canvas, 'height');
+    setRenderSize(canvas, 'height', height);
   }
 
   return canvas;
@@ -176,6 +177,8 @@ function onWindowResize() {
 
 function listenDevicePixelRatioChanges(chart, resize) {
   if (!drpListeningCharts.size) {
+    // The ratio can have changed while there was no chart to listen for it
+    oldDevicePixelRatio = window.devicePixelRatio;
     window.addEventListener('resize', onWindowResize);
   }
   drpListeningCharts.set(chart, resize);
@@ -239,14 +242,18 @@ function releaseObserver(chart, type, observer) {
 
 function createProxyAndListen(chart, type, listener) {
   const canvas = chart.canvas;
-  const proxy = throttled((event) => {
-    // This case can occur if the chart is destroyed while waiting
-    // for the throttled function to occur. We prevent crashes by checking
-    // for a destroyed chart
-    if (chart.ctx !== null) {
-      listener(fromNativeEvent(event, chart));
-    }
-  }, chart);
+  let count = 0;
+  // Every event asks for a frame callback and only the latest of its type acts,
+  // so the types are dispatched in the order of their latest events.
+  const proxy = (event) => {
+    const id = ++count;
+    requestAnimFrame(() => {
+      // The chart may have been destroyed while waiting for the frame.
+      if (id === count && chart.ctx !== null) {
+        listener(fromNativeEvent(event, chart));
+      }
+    });
+  };
 
   addListener(canvas, type, proxy);
 
@@ -296,6 +303,10 @@ export default class DomPlatform extends BasePlatform {
       return false;
     }
 
+    // Reset the context before restoring the attributes: setting canvas.width
+    // afterwards would recreate a missing width attribute.
+    canvas.width = 0;
+
     const initial = canvas[EXPANDO_KEY].initial;
     ['height', 'width'].forEach((prop) => {
       const value = initial[prop];
@@ -310,13 +321,6 @@ export default class DomPlatform extends BasePlatform {
     Object.keys(style).forEach((key) => {
       canvas.style[key] = style[key];
     });
-
-    // The canvas render size might have been changed (and thus the state stack discarded),
-    // we can't use save() and restore() to restore the initial state. So make sure that at
-    // least the canvas context is reset to the default state by setting the canvas width.
-    // https://www.w3.org/TR/2011/WD-html5-20110525/the-canvas-element.html
-    // eslint-disable-next-line no-self-assign
-    canvas.width = canvas.width;
 
     delete canvas[EXPANDO_KEY];
     return true;

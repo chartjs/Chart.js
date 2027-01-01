@@ -43,7 +43,7 @@ type LegendCallback<R = void> = (this: Legend, ...args: unknown[]) => R;
  */
 interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onClick' | 'onHover' | 'onLeave' | 'textDirection'> {
   labels: WithResolvedFont<Omit<PublicLegendOptions['labels'], 'generateLabels'>> & {generateLabels: LegendCallback<LegendItem[]>};
-  title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {text: string | string[]};
+  title: WithResolvedFont<PublicLegendOptions['title']>;
   onClick: LegendCallback;
   onHover: LegendCallback;
   onLeave: LegendCallback;
@@ -159,11 +159,12 @@ interface ItemPlacement {
  * Store where an item's symbol and text are drawn.
  * @param placement - what every item shares
  * @param hitbox - the item's hit box, with its final top
+ * @param item - the label to place, if still present
  * @param textAlign - the alignment of the item's text
  * @param x - the left edge of the item, before right-to-left mirroring
  * @param right - the right end of the item's text area, before mirroring
  */
-function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, textAlign: TextAlign, x: number, right: number) {
+function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyle}, rtlHelper, rtl}: ItemPlacement, hitbox: LegendHitBox, item: LegendItem | undefined, textAlign: TextAlign, x: number, right: number) {
   const halfFontSize = font.size / 2;
   const y = hitbox.top;
   const realX = rtlHelper.x(x);
@@ -183,6 +184,11 @@ function placeItem({layout: {font, boxWidth, boxHeight, itemHeight, usePointStyl
   text.align = rtlHelper.textAlign(textAlign);
   text.x = rtlHelper.x(_textX(text.align, x + boxWidth + halfFontSize, right, rtl));
   text.y = y + itemHeight / 2;
+  // Keep the first line centered unless the last line would extend below the hit box.
+  if (itemHeight > font.size && item && isArray(item.text) && item.text.length > 1) {
+    const lineSpan = (item.text.length - 1) * font.lineHeight;
+    text.y = y + Math.max(halfFontSize, Math.min(itemHeight / 2, hitbox.height - lineSpan - halfFontSize));
+  }
 }
 
 /**
@@ -459,7 +465,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
           left = _alignStartEnd(align, this.left + padding, this.right - this.lineWidths[row]);
         }
         hitbox.top += this.top + titleHeight + padding;
-        placeItem(placement, hitbox, applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
+        placeItem(placement, hitbox, legendItems[i], applyItemTextAlign(legendItems[i], labelAlign), left, left + hitbox.width);
         hitbox.left = rtlHelper.leftForLtr(rtlHelper.x(left), hitbox.width);
         left += hitbox.width + padding;
       }
@@ -477,7 +483,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
         const x = hitbox.left + this.left + padding;
         const right = this._columnRight(x, col);
         const textAlign = applyItemTextAlign(legendItems[i], labelAlign);
-        placeItem(placement, hitbox, textAlign, x, right);
+        placeItem(placement, hitbox, legendItems[i], textAlign, x, right);
         coverAlignedText(placement, hitbox, textAlign, x, right);
         top += hitbox.height + padding;
       }
@@ -657,7 +663,9 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     ctx.fillStyle = titleOpts.color;
     ctx.font = titleFont.string;
 
+    overrideTextDirection(ctx, opts.textDirection);
     renderText(ctx, titleOpts.text, x, y, titleFont);
+    restoreTextDirection(ctx);
   }
 
   /**
@@ -667,7 +675,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     const titleOpts = this.options.title;
     const titleFont = toFont(titleOpts.font);
     const titlePadding = toPadding(titleOpts.padding);
-    return titleOpts.display ? titleFont.lineHeight + titlePadding.height : 0;
+    const lineCount = isArray(titleOpts.text) ? titleOpts.text.length : 1;
+    return titleOpts.display ? lineCount * titleFont.lineHeight + titlePadding.height : 0;
   }
 
   /**
@@ -704,8 +713,8 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
 
         if (_isBetween(x, hitBox.left, hitBox.left + hitBox.width)
           && _isBetween(y, hitBox.top, hitBox.top + hitBox.height)) {
-          // Touching an element
-          return this.legendItems[i];
+          // generateLabels can return fewer items after layout than fit() measured.
+          return this.legendItems[i] || null;
         }
       }
     }

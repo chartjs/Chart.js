@@ -79,7 +79,7 @@ The line chart allows a number of properties to be specified for each dataset. T
 | [`pointStyle`](#point-styling) | [`pointStyle`](../configuration/elements.md#types) | Yes | Yes | `'circle'`
 | [`segment`](#segment) | `object` | - | - | `undefined`
 | [`showLine`](#line-styling) | `boolean` | - | - | `true`
-| [`spanGaps`](#line-styling) | `boolean`\|`number` | - | - | `undefined`
+| [`spanGaps`](#line-styling) | `boolean`\|`number` | - | - | `false`
 | [`stack`](#general) | `string` | - | - | `'line'` |
 | [`stepped`](#stepped) | `boolean`\|`string` | - | - | `false`
 | [`tension`](#line-styling) | `number` | - | - | `0`
@@ -169,6 +169,8 @@ The following interpolation modes are supported.
 The `'default'` algorithm uses a custom weighted cubic interpolation, which produces pleasant curves for all types of datasets.
 
 The `'monotone'` algorithm is more suited to `y = f(x)` datasets: it preserves monotonicity (or piecewise monotonicity) of the dataset being interpolated, and ensures local extremums (if any) stay at input data points.
+
+A radar chart draws its line with the `'default'` algorithm in both modes.
 
 If left untouched (`undefined`), the global `options.elements.line.cubicInterpolationMode` property is used.
 

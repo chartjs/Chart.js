@@ -114,14 +114,12 @@
 - [ ] 17.2 Add `padding` to the legend options, the types and the docs; `labels.padding` stays the gap between items.
 - [ ] 17.3 Commit type `feat`. The pull request says `Closes #11740` and `Closes #11280`.
 
-## 18. P17: Hidden state follows replaced labels
+## 18. P17: Withdrawn
 
-- [ ] 18.1 Specs: hide `a` of `[a, b, c]`, replace labels and data with `[b, c]`: both visible (master: `b` hidden); replace with an equal new array: the same item stays hidden; duplicate labels match by occurrence; a splice of the data plus replaced labels before one update hides the right item; no labels: by index; the existing mutation specs pass.
-- [ ] 18.2 At update, when `data.labels` is a different array and something is hidden, move each hidden index to its label's index, or drop it, and discard the mutation shifts recorded since the last update. Copy the old labels only while something is hidden. The comparison lives in a helper, not in `update()`.
-- [ ] 18.3 api.md for `toggleDataVisibility` and `getDataVisibility`. Commit type `feat`, with a release-note line. The pull request says `Closes #10120`.
+Hidden state following replaced labels is not built (design.md, decision 27). The number is kept so that the other pieces keep theirs.
 
-## 19. P18: Hidden bars leave the value axis
+## 19. P18: Hidden bars leave the value axis and stack totals
 
-- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change.
-- [ ] 19.2 A protected controller hook (false in the base, `!getDataVisibility(i) || meta.data[i]?.hidden` in the bar controller), checked in `getMinMax()` for the value axis only.
+- [ ] 19.1 Specs: bar `[10, 100]`, hide item 1 with `toggleDataVisibility(1)` and, separately, with `hide(0, 1)`: y max below 100 (master 100); show it: 100 again; the category axis keeps both categories; a line chart's axes do not change. In a stack, the bars and lines stacked on a hidden bar move toward the base.
+- [ ] 19.2 A protected controller hook `_isDataVisibleForValueScale` (true in the base, `_isDataVisible(i)` in the bar controller), checked in `getMinMax()` for the value axis only and in `updateStacks`.
 - [ ] 19.3 api.md. Commit type `feat`, with a release-note line. The pull request says it is part of #11949.

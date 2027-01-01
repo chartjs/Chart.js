@@ -455,6 +455,24 @@ describe('Test the radial linear scale', function() {
       expect(items[2].visible).toBe(true);
       expect(items[3].visible).toBe(false);
     });
+
+    it('should not hide a label that only crosses an empty label', function() {
+      const labels = Array.from({length: 16}, (_, i) => i % 4 ? '' : 'Label ' + i);
+      const items = getItems(labels);
+
+      expect([0, 4, 8, 12].map(i => items[i].visible)).toEqual([true, true, true, true]);
+    });
+
+    it('should check the full height of a tall label', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      // Keep the labels overlapping even when the font has narrow digits.
+      labels[13] = ['a', 'b', 'c', 'd', 'e', 'f'];
+      labels[14] = 'short';
+      const items = getItems(labels);
+
+      expect(items[13].visible).toBe(true);
+      expect(items[14].visible).toBe(false);
+    });
   });
 
   it('should correctly set the center point', function() {
@@ -482,6 +500,47 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r.drawingArea).toBe(215);
     expect(chart.scales.r.xCenter).toBe(256);
     expect(chart.scales.r.yCenter).toBe(280);
+  });
+
+  it('should keep the chart inside the canvas when a point label is wider than it', function() {
+    const longLabel = 'x'.repeat(200);
+
+    for (let i = 0; i < 4; i++) {
+      const labels = ['a', 'b', 'c', 'd'];
+      labels[i] = longLabel;
+
+      const chart = window.acquireChart({
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [{data: [1, 2, 3, 4]}]
+        }
+      });
+      const {xCenter, yCenter, drawingArea} = chart.scales.r;
+
+      expect(drawingArea).toBeGreaterThan(0);
+      expect(xCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(xCenter + drawingArea).toBeLessThanOrEqual(chart.width);
+      expect(yCenter - drawingArea).toBeGreaterThanOrEqual(0);
+      expect(yCenter + drawingArea).toBeLessThanOrEqual(chart.height);
+
+      // The labels above and below the chart overflow both sides equally
+      if (i % 2 === 0) {
+        expect(xCenter).toBe(chart.width / 2);
+      }
+    }
+  });
+
+  it('should not cut a side label that fits', function() {
+    const chart = window.acquireChart({
+      type: 'radar',
+      data: {
+        labels: ['a', 'How satisfied are you with our customer service?', 'c'],
+        datasets: [{data: [1, 2, 3]}]
+      }
+    });
+
+    expect(chart.scales.r._pointLabelItems[1].right).toBeLessThanOrEqual(chart.width);
   });
 
   it('should correctly get the label for a given data index', function() {
@@ -667,6 +726,96 @@ describe('Test the radial linear scale', function() {
         return x.name === 'setTextAlign';
       }).forEach(function(x, i) {
         expect(x.args[0], 'startAngle: ' + expected.startAngle + ', tick: ' + i).toBe(expected.textAlign[i]);
+      });
+    });
+  });
+
+  describe('ring and label of the first tick', function() {
+    // The values of the ticks that have a ring, and the labels that are drawn.
+    function getDrawn(options) {
+      const chart = window.acquireChart({
+        type: 'polarArea',
+        data: {
+          datasets: [{
+            data: [10, 20, 30, 40]
+          }],
+          labels: ['label1', 'label2', 'label3', 'label4']
+        },
+        options: {
+          scales: {
+            r: {max: 40, ...options}
+          }
+        }
+      });
+      const scale = chart.scales.r;
+
+      scale.ctx = window.createMockContext();
+      chart.draw();
+
+      const calls = scale.ctx.getCalls();
+      return {
+        rings: calls.filter(x => x.name === 'arc').map(x => Math.round(scale.getValueForDistanceFromCenter(x.args[2]))),
+        labels: calls.filter(x => x.name === 'fillText').map(x => x.args[0])
+      };
+    }
+
+    it('should not be drawn in the center', function() {
+      expect(getDrawn({min: 0, ticks: {stepSize: 10}})).toEqual({
+        rings: [10, 20, 30, 40],
+        labels: ['10', '20', '30', '40']
+      });
+    });
+
+    it('should be drawn when the callback hides the tick in the center', function() {
+      const callback = (value) => value === 0 ? null : '' + value;
+
+      expect(getDrawn({min: 0, ticks: {stepSize: 10, callback}})).toEqual({
+        rings: [10, 20, 30, 40],
+        labels: ['10', '20', '30', '40']
+      });
+    });
+
+    it('should be drawn when min is not a tick', function() {
+      expect(getDrawn({min: 5, ticks: {stepSize: 10, includeBounds: false}})).toEqual({
+        rings: [10, 20, 30, 40],
+        labels: ['10', '20', '30', '40']
+      });
+    });
+
+    it('should be drawn on a reversed scale when the callback hides the tick in the center', function() {
+      const callback = (value) => value === 40 ? null : '' + value;
+
+      expect(getDrawn({min: 0, reverse: true, ticks: {stepSize: 10, callback}})).toEqual({
+        rings: [30, 20, 10, 0],
+        labels: ['30', '20', '10', '0']
+      });
+    });
+
+    it('should keep the label in the center when min is negative', function() {
+      expect(getDrawn({min: -10, ticks: {stepSize: 10}})).toEqual({
+        rings: [0, 10, 20, 30, 40],
+        labels: ['-10', '0', '10', '20', '30', '40']
+      });
+    });
+
+    it('should keep the label in the center of a reversed scale', function() {
+      expect(getDrawn({min: 0, reverse: true, ticks: {stepSize: 10}})).toEqual({
+        rings: [30, 20, 10, 0],
+        labels: ['40', '30', '20', '10', '0']
+      });
+    });
+
+    it('should not be drawn less than a pixel from the center', function() {
+      expect(getDrawn({min: 9.999, ticks: {stepSize: 10, includeBounds: false}})).toEqual({
+        rings: [20, 30, 40],
+        labels: ['20', '30', '40']
+      });
+    });
+
+    it('should be drawn a few pixels from the center', function() {
+      expect(getDrawn({min: 9.5, ticks: {stepSize: 10, includeBounds: false}})).toEqual({
+        rings: [10, 20, 30, 40],
+        labels: ['10', '20', '30', '40']
       });
     });
   });
