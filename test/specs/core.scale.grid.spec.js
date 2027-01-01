@@ -76,6 +76,12 @@ describe('Core.scale grid lines', function() {
     expectGridLines(scale, everyOther);
   });
 
+  it('should keep every offset grid line when maxTicksLimit equals the tick count', function() {
+    const scale = categoryScale({autoSkip: false, maxTicksLimit: categories.length});
+    expect(scale.ticks).toHaveLength(categories.length);
+    expectGridLines(scale, [...categories.map(value => value - 0.5), 11.5]);
+  });
+
   it('should keep the grid line limit when offset ticks are filtered', function() {
     const scale = categoryScale({autoSkip: false, callback: skipOddLabels, maxTicksLimit: 3});
     expectGridLines(scale, [-0.5, 5.5, 11.5]);

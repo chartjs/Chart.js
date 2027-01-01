@@ -1144,7 +1144,12 @@ export default class Scale extends Element {
     }
 
     const limit = valueOrDefault(options.ticks.maxTicksLimit, ticksLength);
-    const step = Math.max(1, Math.ceil(ticksLength / limit));
+    // The closing grid line added for offset ticks is not a tick, so it must not
+    // push the step up when every generated tick is drawn within the limit. When
+    // only a subset is drawn, the limit still caps the grid lines themselves.
+    const step = !useGeneratedTicks && ticks.length <= limit
+      ? 1
+      : Math.max(1, Math.ceil(ticksLength / limit));
     for (i = 0; i < ticksLength; i += step) {
       const context = this.getContext(i);
       const optsAtIndex = grid.setContext(context);
