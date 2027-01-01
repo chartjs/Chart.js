@@ -963,6 +963,26 @@ describe('Chart.controllers.line', function() {
     expect(isNaN(y)).toBe(false);
   });
 
+  it.each([2, 50])('should start a new segment after a null at x = %i followed by a long gap', function(x) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          spanGaps: 10,
+          data: [{x: 0, y: 4}, {x: 1, y: 6}, {x, y: null}, {x: 100, y: 2}, {x: 101, y: 5}]
+        }]
+      },
+      options: {
+        scales: {x: {type: 'linear'}}
+      }
+    });
+
+    expect(chart.getDatasetMeta(0).dataset.segments).toEqual([
+      {start: 0, end: 1, loop: false},
+      {start: 3, end: 4, loop: false}
+    ]);
+  });
+
   it('should honor spangap interval forwards', function() {
     var chart = window.acquireChart({
       type: 'line',
