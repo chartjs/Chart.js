@@ -269,8 +269,12 @@ function _resolveScriptable(
     throw new Error('Recursion detected: ' + [..._stack].join('->') + '->' + prop);
   }
   _stack.add(prop);
-  let value = getValue(_context, _subProxy || receiver);
-  _stack.delete(prop);
+  let value: unknown;
+  try {
+    value = getValue(_context, _subProxy || receiver);
+  } finally {
+    _stack.delete(prop);
+  }
   if (needsSubResolver(prop, value)) {
     // When scriptable option returns an object, create a resolver on that.
     value = createSubResolver(_proxy._scopes, _proxy, prop, value);

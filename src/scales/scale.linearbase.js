@@ -330,6 +330,10 @@ export default class LinearScaleBase extends Scale {
     // since we probably have expanded the range of the scale
     if (opts.bounds === 'ticks') {
       _setMinAndMaxByKey(ticks, this, 'value');
+    } else if (opts.bounds === 'data' && opts.grace) {
+      // Include the grace range but keep wider bounds set by beforeBuildTicks.
+      this.min = Math.min(this.min, dataRange.min);
+      this.max = Math.max(this.max, dataRange.max);
     }
 
     if (opts.reverse) {
