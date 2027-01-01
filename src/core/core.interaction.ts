@@ -89,6 +89,20 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
   return {lo: 0, hi: data.length - 1};
 }
 
+function evaluateRange(
+  meta: ChartMeta,
+  lo: number,
+  hi: number,
+  handler: (element: InteractionElement, datasetIndex: number, index: number) => void
+) {
+  for (let j = lo; j <= hi; ++j) {
+    const element = meta.data[j] as InteractionElement;
+    if (!element.skip) {
+      handler(element, meta.index, j);
+    }
+  }
+}
+
 /**
  * Helper function to select candidate elements for interaction
  * @param chart - the chart
@@ -107,14 +121,8 @@ function evaluateInteractionItems(
   const metasets = chart.getSortedVisibleDatasetMetas() as ChartMeta[];
   const value = position[axis];
   for (let i = 0, ilen = metasets.length; i < ilen; ++i) {
-    const {index, data} = metasets[i];
     const {lo, hi} = binarySearch(metasets[i], axis, value, intersect);
-    for (let j = lo; j <= hi; ++j) {
-      const element = data[j] as InteractionElement;
-      if (!element.skip) {
-        handler(element, index, j);
-      }
-    }
+    evaluateRange(metasets[i], lo, hi, handler);
   }
 }
 
@@ -217,6 +225,7 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
  * @param [intersect] - if true, only consider items that intersect the position
  * @param [useFinalPosition] - use the element's animation target instead of current position
  * @param [includeInvisible] - include invisible points that are outside of the chart area
+ * @param [allTies] - include every point tied on the index axis
  * @return the nearest items
  */
 function getNearestCartesianItems(
@@ -225,7 +234,8 @@ function getNearestCartesianItems(
   axis: string,
   intersect?: boolean,
   useFinalPosition?: boolean,
-  includeInvisible?: boolean
+  includeInvisible?: boolean,
+  allTies?: boolean
 ): InteractionItem[] {
   let items: InteractionItem[] = [];
   const distanceMetric = getDistanceMetricForAxis(axis);
@@ -267,7 +277,65 @@ function getNearestCartesianItems(
     }
   }
 
-  evaluateInteractionItems(chart, axis, position, evaluationFunc, intersect);
+  function hasExtraPoints(meta: ChartMeta, key: 'x' | 'y', lo: number, hi: number) {
+    const {type, data} = meta;
+    // Only point centres coincide with their coordinates, e.g. a clipped bar's may not.
+    if (type !== 'line' && type !== 'scatter' && type !== 'bubble') {
+      return false;
+    }
+    return (lo > 0 && data[lo - 1][key] === data[lo][key])
+      || (hi + 1 < data.length && data[hi + 1][key] === data[hi][key]);
+  }
+
+  function evaluateTies(meta: ChartMeta, key: 'x' | 'y') {
+    const {data} = meta;
+    const value = position[key];
+    const {lo, hi} = binarySearch(meta, key, value);
+    if (!hasExtraPoints(meta, key, lo, hi)) {
+      evaluateRange(meta, lo, hi, evaluationFunc);
+      return;
+    }
+
+    // Try the closer side first. The other side can still win if those points
+    // are skipped or invisible. Current pixels cannot rule out animation targets.
+    const left = data[lo][key];
+    const right = data[hi][key];
+    const leftDistance = useFinalPosition ? 0 : Math.abs(left - value);
+    const rightDistance = useFinalPosition ? 0 : Math.abs(right - value);
+    const rightFirst = rightDistance < leftDistance;
+    if (rightFirst) {
+      evaluateRight();
+    }
+    if (leftDistance <= minDistance) {
+      let start = lo;
+      while (start > 0 && data[start - 1][key] === left) {
+        start--;
+      }
+      evaluateRange(meta, start, hi - 1, evaluationFunc);
+    }
+    if (!rightFirst) {
+      evaluateRight();
+    }
+
+    function evaluateRight() {
+      if (rightDistance > minDistance) {
+        return;
+      }
+      let end = hi;
+      while (end + 1 < data.length && data[end + 1][key] === right) {
+        end++;
+      }
+      evaluateRange(meta, hi, end, evaluationFunc);
+    }
+  }
+
+  if (allTies && !intersect && (axis === 'x' || axis === 'y')) {
+    for (const meta of chart.getSortedVisibleDatasetMetas() as ChartMeta[]) {
+      evaluateTies(meta, axis);
+    }
+  } else {
+    evaluateInteractionItems(chart, axis, position, evaluationFunc, intersect);
+  }
   return items;
 }
 
@@ -279,6 +347,7 @@ function getNearestCartesianItems(
  * @param [intersect] - if true, only consider items that intersect the position
  * @param [useFinalPosition] - use the element's animation target instead of current position
  * @param [includeInvisible] - include invisible points that are outside of the chart area
+ * @param [allTies] - include every point tied on the index axis
  * @return the nearest items
  */
 function getNearestItems(
@@ -287,7 +356,8 @@ function getNearestItems(
   axis: string,
   intersect?: boolean,
   useFinalPosition?: boolean,
-  includeInvisible?: boolean
+  includeInvisible?: boolean,
+  allTies?: boolean
 ): InteractionItem[] {
   if (!includeInvisible && !chart.isPointInArea(position)) {
     return [];
@@ -295,7 +365,7 @@ function getNearestItems(
 
   return axis === 'r' && !intersect
     ? getNearestRadialItems(chart, position, axis, useFinalPosition)
-    : getNearestCartesianItems(chart, position, axis, intersect, useFinalPosition, includeInvisible);
+    : getNearestCartesianItems(chart, position, axis, intersect, useFinalPosition, includeInvisible, allTies);
 }
 
 /**
@@ -436,7 +506,7 @@ export default {
       const position = getRelativePosition(e, chart);
       const axis = options.axis || 'xy';
       const includeInvisible = options.includeInvisible || false;
-      return getNearestItems(chart, position, axis, options.intersect, useFinalPosition, includeInvisible);
+      return getNearestItems(chart, position, axis, options.intersect, useFinalPosition, includeInvisible, true);
     },
 
     /**
