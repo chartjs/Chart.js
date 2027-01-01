@@ -648,7 +648,8 @@ export default class BarController extends DatasetController {
 	 */
   _getStackIndex(datasetIndex?: number, name?: string, dataIndex?: number): number {
     const stacks = this._getStacks(datasetIndex, dataIndex);
-    const index = (name !== undefined)
+    // An unstacked index scale gives each dataset its own slot, even if stack IDs match.
+    const index = (name !== undefined && this._cachedMeta.iScale.options.stacked !== false)
       ? stacks.indexOf(name)
       : -1; // indexOf returns -1 if element is not present
 

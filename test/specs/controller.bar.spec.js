@@ -1081,6 +1081,32 @@ describe('Chart.controllers.bar', function() {
     expect(meta.controller._getStackIndex(3)).toBe(3);
   });
 
+  it('should place bars with the same stack side by side when stacking is disabled', function() {
+    var chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a'],
+        datasets: [
+          {data: [2], stack: 'group'},
+          {data: [3], stack: 'group'}
+        ]
+      },
+      options: {
+        scales: {
+          x: {stacked: false},
+          y: {stacked: false}
+        }
+      }
+    });
+
+    var center = chart.scales.x.getPixelForValue(0);
+    var first = chart.getDatasetMeta(0).data[0];
+    var second = chart.getDatasetMeta(1).data[0];
+    expect(first.x).toBeLessThan(center);
+    expect(second.x).toBeGreaterThan(center);
+    expect((first.x + second.x) / 2).toBeCloseToPixel(center);
+  });
+
   it('should create bar elements for each data item during initialization', function() {
     var chart = window.acquireChart({
       type: 'bar',
