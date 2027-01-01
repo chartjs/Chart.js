@@ -111,7 +111,11 @@ const hasOwnType = (obj) => isObject(obj) && _hasOwn(obj, 'type');
  */
 function splitScaleConfig(config, options, records) {
   const chartDefaults = overrides[config.type] || {scales: {}};
-  const configScales = options.scales || {};
+  // Reapplying chart.options can pass the whole scales resolver back in.
+  // Read its raw entries so explicit writes survive and defaults are resolved again.
+  const scales = options.scales || {};
+  const scopes = scales._proxy && scales._proxy._scopes;
+  const configScales = scopes && scopes[0] || scales;
   const chartIndexAxis = getIndexAxis(config.type, options);
   const stored = Object.create(null);
   const sources = Object.create(null);
@@ -129,7 +133,7 @@ function splitScaleConfig(config, options, records) {
     const defaultId = getDefaultScaleIDFromAxis(axis, chartIndexAxis);
     const defaultScaleOptions = chartDefaults.scales || {};
     const record = records.get(scaleConf) || {implied: false};
-    stored[id] = mergeIf(Object.create(null), [{axis}, scaleConf]);
+    stored[id] = records.has(scaleConf) ? scaleConf : mergeIf(Object.create(null), [{axis}, scaleConf]);
     sources[id] = {
       chart: [defaultScaleOptions[axis], defaultScaleOptions[defaultId]],
       datasets: [],
@@ -160,8 +164,10 @@ function splitScaleConfig(config, options, records) {
 
   // Then the defaults of the scale's type, read as the merge reads `type`
   Object.keys(stored).forEach(id => {
-    const {chart, datasets} = sources[id];
-    const typed = hasOwnType(stored[id]) ? stored[id] : chart.find(hasOwnType) || datasets.find(hasOwnType);
+    const {chart, datasets, implied} = sources[id];
+    const typed = hasOwnType(stored[id])
+      ? stored[id]
+      : (!implied && chart.find(hasOwnType)) || datasets.find(hasOwnType);
     sources[id].scaleType = defaults.scales[typed && typed.type];
   });
 
@@ -189,29 +195,13 @@ function deriveScaleOptions(sources) {
   return {scales};
 }
 
-/**
- * Builds `options.scales`: each stored entry with its sources and
- * `defaults.scale` merged in, in that order. Unlike the derived object, an
- * entry takes the chart type's defaults whenever `options.scales` has its id,
- * which after the first merge is every id. Returns the sources.
- */
-function mergeScaleConfig(config, options, records) {
-  const {stored, sources} = splitScaleConfig(config, options, records);
-  Object.keys(stored).forEach(id => {
-    const {chart, datasets, scaleType} = sources[id];
-    mergeIf(stored[id], chart);
-    mergeIf(stored[id], datasets);
-    mergeIf(stored[id], [scaleType, defaults.scale]);
-  });
-  options.scales = stored;
-  return sources;
-}
-
 function initOptions(config, records) {
   const options = config.options || (config.options = {});
 
   options.plugins = valueOrDefault(options.plugins, {});
-  return mergeScaleConfig(config, options, records);
+  const {stored, sources} = splitScaleConfig(config, options, records);
+  options.scales = stored;
+  return sources;
 }
 
 function initData(data) {
@@ -450,6 +440,7 @@ export default class Config {
 
     return [
       options,
+      this._derivedOptions,
       overrides[type] || {},
       defaults.datasets[type] || {}, // https://github.com/chartjs/Chart.js/issues/8531
       {type},

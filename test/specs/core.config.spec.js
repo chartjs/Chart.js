@@ -5,6 +5,46 @@ function pointsAreFinite(chart, datasetIndex, prop) {
 }
 
 describe('Chart.Config', function() {
+  it('should refresh scale colors from defaults while preserving explicit colors', function() {
+    const {color, borderColor} = Chart.defaults;
+    try {
+      const chart = acquireChart({
+        type: 'line',
+        data: {datasets: [{data: [1, 2]}]},
+        options: {scales: {x: {grid: {color: 'red'}, ticks: {color: 'green'}}}}
+      });
+      Chart.defaults.color = 'orange';
+      Chart.defaults.borderColor = 'blue';
+      chart.update();
+
+      expect(chart.scales.y.options.grid.color).toBe('blue');
+      expect(chart.scales.y.options.ticks.color).toBe('orange');
+      expect(chart.scales.x.options.grid.color).toBe('red');
+      expect(chart.scales.x.options.ticks.color).toBe('green');
+    } finally {
+      Chart.defaults.color = color;
+      Chart.defaults.borderColor = borderColor;
+    }
+  });
+
+  it('should keep explicit scale options when a saved scales block is reapplied', function() {
+    const chart = acquireChart({
+      type: 'line',
+      data: {datasets: []},
+      options: {scales: {x: {type: 'time'}}}
+    });
+    const saved = chart.options.scales;
+    saved.x.ticks.maxTicksLimit = 4;
+    chart.update();
+
+    chart.options.scales = saved;
+    chart.update();
+
+    expect(chart.scales.x.type).toBe('time');
+    expect(chart.scales.x.options.ticks.maxTicksLimit).toBe(4);
+    expect(chart.config.options.scales.x.ticks.color).toBeUndefined();
+  });
+
   describe('axis of a scale', function() {
     // https://github.com/chartjs/Chart.js/issues/11640
     it('should take the axis of the dataset that binds an id starting with r', function() {
@@ -772,7 +812,7 @@ describe('Chart.Config', function() {
       expect(derived.y.beginAtZero).toBe(true);
       expect(derived.y1.type).toBe('linear');
       expect(derived.y1.ticks.callback).toBe(Chart.defaults.scales.linear.ticks.callback);
-      expect(chart.config.options.scales.y1.beginAtZero).toBe(false);
+      expect(chart.options.scales.y1.beginAtZero).toBe(false);
     });
 
     it('should derive for a given scale the chart type, dataset type and scale type defaults, not defaults.scale', function() {
@@ -792,10 +832,25 @@ describe('Chart.Config', function() {
         expect(derived.ticks.callback).toBe(Chart.defaults.scales.linear.ticks.callback);
         expect(derived.grid).toBeUndefined();
         expect(derived.display).toBeUndefined();
-        expect(chart.config.options.scales.y.display).toBe(true);
-        expect(chart.config.options.scales.y.grid.color).toBe(Chart.defaults.scale.grid.color);
+        expect(chart.options.scales.y.display).toBe(true);
+        expect(chart.options.scales.y.grid.color).toBe(Chart.defaults.scale.grid.color);
         chart.update();
       }
+    });
+
+    it('should keep radial defaults for a scale implied by a radar dataset in a line chart', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [10, 20]}, {type: 'radar', data: [1, 2]}]
+        }
+      });
+
+      chart.update();
+      const radial = chart.options.scales.r;
+      expect(radial.type).toBe('radialLinear');
+      expect(radial.pointLabels.callback).toBe(Chart.defaults.scales.radialLinear.pointLabels.callback);
     });
 
     it('should derive for an implied scale the dataset type defaults only, also after updates', function() {
@@ -806,7 +861,7 @@ describe('Chart.Config', function() {
         const derived = chart.config._derivedOptions.scales.y1;
         expect(Object.keys(derived).sort()).toEqual(keysOf(line.scales._value_, Chart.defaults.scales.linear));
         expect(derived.beginAtZero).toBeUndefined();
-        expect(chart.config.options.scales.y1.beginAtZero).toBe(false);
+        expect(chart.options.scales.y1.beginAtZero).toBe(false);
         chart.update();
       }
     });
