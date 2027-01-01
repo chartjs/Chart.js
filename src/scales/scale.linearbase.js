@@ -70,9 +70,14 @@ function generateTicks(generationOptions, dataRange) {
   }
 
   if (!isNullOrUndef(precision)) {
-    // If the user specified a precision, round to that number of decimal places
+    // If the user specified a precision, round up to that number of decimal places.
+    // A whole number of them can be just above it in floating point, such as
+    // 1.1 * 100 = 110.00000000000001, and must not become 111.
     factor = Math.pow(10, precision);
-    spacing = Math.ceil(spacing * factor) / factor;
+    const units = spacing * factor;
+    const wholeUnits = Math.round(units);
+    const isWhole = almostEquals(units, wholeUnits, wholeUnits * 4 * Number.EPSILON);
+    spacing = (isWhole ? wholeUnits : Math.ceil(units)) / factor;
   }
 
   if (bounds === 'ticks') {
