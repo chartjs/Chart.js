@@ -57,6 +57,12 @@ describe('helpers.segments', function() {
       expect(_boundSegment({start: 0, end: 3, loop: false}, points2, bounds)).toEqual([{start: 1, end: 3, loop: false, style: undefined}]);
     });
 
+    it('should exclude the preceding point when the start bound is two turns ahead', function() {
+      const angles = [{angle: 0}, {angle: 0.5}, {angle: 1}];
+      const bounds = {property: 'angle', start: 0.5 + 4 * Math.PI, end: 1 + 4 * Math.PI};
+      expect(_boundSegment(segment, angles, bounds)).toEqual([{start: 1, end: 2, loop: false, style: undefined}]);
+    });
+
     it('should find multiple segments', function() {
       const points2 = [{x: 0, y: 100}, {x: 1, y: 50}, {x: 2, y: 70}, {x: 4, y: 80}, {x: 5, y: -100}];
       expect(_boundSegment({start: 0, end: 4, loop: false}, points2, {property: 'y', start: 60, end: 60})).toEqual([
