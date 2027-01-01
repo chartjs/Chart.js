@@ -184,10 +184,10 @@ Namespace: `options.transitions[mode]`
 | -----| ------ | ----- | -----
 | `'active'` | animation.duration | 400 | Override default duration to 400ms for hover animations
 | `'resize'` | animation.duration | 0 | Override default duration to 0ms (= no animation) for resize
-| `'show'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], from: 'transparent' }` | Colors are faded in from transparent when dataset is shown using legend / [api](../developers/api.md#show-datasetindex-dataindex).
+| `'show'` | animations.colors | `{ type: 'color', properties: ['color', 'borderColor', 'backgroundColor'], from: 'transparent' }` | Colors are faded in from transparent when dataset is shown using legend / [api](../developers/api.md#show-datasetindex-dataindex).
 | `'show'` | animations.visible | `{ type: 'boolean', duration: 0 }` | Dataset visibility is immediately changed to true so the color transition from transparent is visible.
-| `'hide'` | animations.colors | `{ type: 'color', properties: ['borderColor', 'backgroundColor'], to: 'transparent' }` | Colors are faded to transparent when dataset is hidden using legend / [api](../developers/api.md#hide-datasetindex-dataindex).
-| `'hide'` | animations.visible | `{ type: 'boolean', easing: 'easeInExpo' }` | Visibility is changed to false at a very late phase of animation
+| `'hide'` | animations.colors | `{ type: 'color', properties: ['color', 'borderColor', 'backgroundColor'], to: 'transparent' }` | Colors are faded to transparent when dataset is hidden using legend / [api](../developers/api.md#hide-datasetindex-dataindex).
+| `'hide'` | animations.visible | `{ type: 'boolean', easing: 'linear', fn: (v) => v \| 0 }` | Visibility is changed to false when the animation ends, so the color transition to transparent is visible.
 
 ## Disabling animation
 
