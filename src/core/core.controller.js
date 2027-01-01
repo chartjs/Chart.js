@@ -328,6 +328,9 @@ class Chart {
   }
 
   stop() {
+    if (this._resizeBeforeDraw) {
+      this.draw();
+    }
     animator.stop(this);
     return this;
   }
@@ -1104,6 +1107,7 @@ class Chart {
 
   _stop() {
     let i, ilen;
+    this._resizeBeforeDraw = null;
     this.stop();
     animator.remove(this);
 
