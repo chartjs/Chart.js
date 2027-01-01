@@ -67,6 +67,11 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** a chart did not set `grid`, and `const g = y.grid; y.grid.color = 'red'; y.grid = g` is followed by an update
 - **THEN** the grid of `y` is red
 
+#### Scenario: Written inside a nested object and assigned back
+
+- **WHEN** a chart did not set `plugins.title`, and `const t = chart.options.plugins.title; t.font.size = 30; chart.options.plugins.title = t` is followed by an update
+- **THEN** the font size of the title is 30
+
 #### Scenario: First written after an update, where nothing was set
 
 - **WHEN** a chart did not set `grid`, `const g = y.grid` is read, the chart is updated, `chart.options.scales.y.grid.color = 'red'` is run, the chart is updated, and `chart.options.scales.y.grid = g` is followed by an update
@@ -77,10 +82,25 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, the chart is updated, `chart.options.scales.y.grid.color = 'red'` is run, the chart is updated, and `chart.options.scales.y.grid = g` is followed by an update
 - **THEN** the grid of `y` is red with line width 3
 
+#### Scenario: Overwritten or deleted after an update, where the chart had set the option
+
+- **WHEN** the chart set `y.grid.lineWidth` to 7, `const g = y.grid` is read, the chart is updated, the line width is set to 11 or deleted through `chart.options`, the chart is updated, and `chart.options.scales.y.grid = g` is followed by an update
+- **THEN** the line width is 11, or the default when it was deleted
+
 #### Scenario: Switched off and put back
 
 - **WHEN** the chart set `animation.duration` to 123, `const a = chart.options.animation` is read, `chart.options.animation = false` and an update are run, and `chart.options.animation = a` is followed by an update
 - **THEN** the duration is 123
+
+#### Scenario: Switched off and put back where nothing was set
+
+- **WHEN** a chart did not set `interaction`, `const i = chart.options.interaction` is read, `chart.options.interaction = false` and an update are run, and `chart.options.interaction = i` is followed by an update
+- **THEN** the interaction mode is the default, and the stored config has no `interaction`
+
+#### Scenario: Switched off with undefined and put back
+
+- **WHEN** `const t = chart.options.plugins.title; chart.options.plugins.title = undefined; chart.options.plugins.title = t` is run
+- **THEN** the title options read as before, at once and after an update
 
 #### Scenario: Deleted and put back
 
