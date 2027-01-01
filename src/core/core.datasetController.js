@@ -68,10 +68,17 @@ function getSortedDatasetIndices(chart, filterVisible) {
   return keys;
 }
 
+function addStackValue(value, otherValue, singleMode) {
+  if (isFinite(otherValue) && (singleMode || value === 0 || sign(value) === sign(otherValue))) {
+    return value + otherValue;
+  }
+  return value;
+}
+
 function applyStack(stack, value, dsIndex, options = {}) {
-  const keys = stack.keys;
+  const {keys, values} = stack;
   const singleMode = options.mode === 'single';
-  let i, ilen, datasetIndex, otherValue;
+  let i, ilen, datasetIndex;
 
   if (value === null) {
     return;
@@ -87,9 +94,9 @@ function applyStack(stack, value, dsIndex, options = {}) {
       }
       break;
     }
-    otherValue = stack.values[datasetIndex];
-    if (isFinite(otherValue) && (singleMode || (value === 0 || sign(value) === sign(otherValue)))) {
-      value += otherValue;
+    value = addStackValue(value, values[datasetIndex], singleMode);
+    if (values._opposite) {
+      value = addStackValue(value, values._opposite[datasetIndex], singleMode);
     }
   }
 
@@ -166,16 +173,37 @@ function getOrCreateStack(stacks, stackKey, indexValue) {
   return subStack[indexValue] || (subStack[indexValue] = {});
 }
 
+function hasSign(values, datasetIndex, positive) {
+  const value = values && values[datasetIndex];
+  return positive ? value > 0 : value < 0;
+}
+
 function getLastIndexInStack(stack, metas, positive) {
   for (let i = metas.length - 1; i >= 0; --i) {
     const meta = metas[i];
-    const value = stack[meta.index];
-    if ((positive && value > 0) || (!positive && value < 0)) {
+    if (hasSign(stack, meta.index, positive) || hasSign(stack._opposite, meta.index, positive)) {
       return meta.index;
     }
   }
 
   return null;
+}
+
+/**
+ * A dataset can have a positive and a negative value at one index value. The last one is
+ * in `values[datasetIndex]`, the last one of the other sign in `values._opposite`.
+ * A zero does not replace them, and a missing value replaces nothing.
+ */
+function setStackValue(values, datasetIndex, value) {
+  const previous = values[datasetIndex];
+  if (previous !== undefined && !value && (previous || !isFinite(value))) {
+    return;
+  }
+  if (previous * value < 0) {
+    const opposite = values._opposite || (values._opposite = {});
+    opposite[datasetIndex] = previous;
+  }
+  values[datasetIndex] = value;
 }
 
 function updateStacks(controller, parsed) {
@@ -199,13 +227,13 @@ function updateStacks(controller, parsed) {
     const {[iAxis]: index, [vAxis]: value} = item;
     const itemStacks = item._stacks || (item._stacks = {});
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
-    stack[datasetIndex] = value;
+    setStackValue(stack, datasetIndex, value);
 
     stack._top = getLastIndexInStack(stack, visibleMetas, true);
     stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
 
     const visualValues = stack._visualValues || (stack._visualValues = {});
-    visualValues[datasetIndex] = value;
+    setStackValue(visualValues, datasetIndex, value);
   }
 }
 

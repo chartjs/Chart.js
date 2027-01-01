@@ -577,6 +577,9 @@ class Chart {
 
     this.notifyPlugins('beforeElementsUpdate');
 
+    // All datasets are parsed again below, so nothing can be left from the previous update
+    delete this._stacks;
+
     // Make sure all dataset controllers have correct meta data counts
     let minPadding = 0;
     for (let i = 0, ilen = this.data.datasets.length; i < ilen; i++) {

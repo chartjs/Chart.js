@@ -772,12 +772,13 @@ describe('Chart.DatasetController', function() {
         controller.parse(0, 2);
 
         expect(lookup).toHaveBeenCalledTimes(1);
-        const stacks = chart._stacks['x.y.' + type];
+        let stacks = chart._stacks['x.y.' + type];
         expect(stacks[0]).toMatchObject({_top: 1, _bottom: null});
         expect(stacks[1]).toMatchObject({_top: 1, _bottom: 0});
 
         chart.setDatasetVisibility(1, false);
         chart.update();
+        stacks = chart._stacks['x.y.' + type];
         expect(stacks[0]).toMatchObject({_top: 0, _bottom: null});
         expect(stacks[1]).toMatchObject({_top: null, _bottom: 0});
       });
@@ -1091,8 +1092,8 @@ describe('Chart.DatasetController', function() {
 
     expect(chart._stacks).toEqual({
       'x.y.1': {
-        0: {0: 1, _top: 2, _bottom: null, _visualValues: {0: 1}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        0: {0: 1, _top: 0, _bottom: null, _visualValues: {0: 1}},
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, 2: 3, _top: 2, _bottom: null, _visualValues: {1: 2, 2: 3}},
@@ -1136,7 +1137,7 @@ describe('Chart.DatasetController', function() {
     expect(chart._stacks).toEqual({
       'x.y.1': {
         0: {0: 1, 2: 4, _top: 2, _bottom: null, _visualValues: {0: 1, 2: 4}},
-        1: {0: 10, _top: 2, _bottom: null, _visualValues: {0: 10}}
+        1: {0: 10, _top: 0, _bottom: null, _visualValues: {0: 10}}
       },
       'x.y.2': {
         0: {1: 2, _top: 1, _bottom: null, _visualValues: {1: 2}},

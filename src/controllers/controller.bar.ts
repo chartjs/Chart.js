@@ -35,7 +35,8 @@ export interface BarStack {
   [datasetIndex: number]: number;
   _top: number | null;
   _bottom: number | null;
-  _visualValues: {[datasetIndex: number]: number};
+  _opposite?: {[datasetIndex: number]: number};
+  _visualValues: {[datasetIndex: number]: number; _opposite?: {[datasetIndex: number]: number}};
 }
 
 export type BarParsed = {[axis in BarAxis]?: number} & {
@@ -527,7 +528,7 @@ export default class BarController extends DatasetController {
       const properties: BarProperties = {
         horizontal,
         base: vpixels.base,
-        enableBorderRadius: !stack || isFloatBar(parsed._custom) || (index === stack._top || index === stack._bottom),
+        enableBorderRadius: !stack || isFloatBar(parsed._custom) || index === (parsed[vScale.axis] < 0 ? stack._bottom : stack._top),
         x: horizontal ? vpixels.head : ipixels.center,
         y: horizontal ? ipixels.center : vpixels.head,
         height: horizontal ? ipixels.size : Math.abs(vpixels.size),
@@ -764,7 +765,14 @@ export default class BarController extends DatasetController {
 
       if (_stacked && !floating) {
         // visual data coordinates after applying minBarLength
-        parsed._stacks[vScale.axis]._visualValues[datasetIndex] = vScale.getValueForPixel(head) - vScale.getValueForPixel(base);
+        const visualValue = vScale.getValueForPixel(head) - vScale.getValueForPixel(base);
+        const {[datasetIndex]: stackValue, _opposite: opposite, _visualValues: visualValues} = parsed._stacks[vScale.axis];
+        // Only the bars whose value is in the stack move the next datasets
+        if (value === stackValue) {
+          visualValues[datasetIndex] = visualValue;
+        } else if (opposite && value === opposite[datasetIndex]) {
+          visualValues._opposite[datasetIndex] = visualValue;
+        }
       }
     }
 

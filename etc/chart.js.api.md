@@ -582,10 +582,17 @@ interface BarStack {
     // (undocumented)
     _bottom: number | null;
     // (undocumented)
+    _opposite?: {
+        [datasetIndex: number]: number;
+    };
+    // (undocumented)
     _top: number | null;
     // (undocumented)
     _visualValues: {
         [datasetIndex: number]: number;
+        _opposite?: {
+            [datasetIndex: number]: number;
+        };
     };
 }
 

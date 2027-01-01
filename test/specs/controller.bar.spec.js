@@ -704,6 +704,72 @@ describe('Chart.controllers.bar', function() {
     expect(meta.controller._getStackIndex(3)).toBe(1);
   });
 
+  describe('positive and negative values of one dataset at one index value', function() {
+    function createChart(datasets, options) {
+      return window.acquireChart({
+        type: 'bar',
+        data: {datasets: datasets.map((values) => ({data: values.map(([x, y]) => ({x, y}))}))},
+        options: {
+          ...options,
+          scales: {
+            x: {type: 'linear', stacked: true},
+            y: {stacked: true}
+          }
+        }
+      });
+    }
+
+    function getEnds(chart) {
+      const {y} = chart.scales;
+      return chart.data.datasets.map((dataset, i) => chart.getDatasetMeta(i).data.map((bar) => Math.round(y.getValueForPixel(bar.y))));
+    }
+
+    it('should stack the next dataset on the value of the same sign', function() {
+      const chart = createChart([[[0, 7], [0, -8], [1, 4], [1, -3]], [[0, 4], [0, -2], [1, 6], [1, -7]]]);
+
+      expect(getEnds(chart)).toEqual([[7, -8, 4, -3], [11, -10, 10, -10]]);
+      expect(chart.scales.y.max).toBeGreaterThanOrEqual(11);
+    });
+
+    it.each([undefined, false])('should not keep a value of the other sign after an update with parsing: %s', function(parsing) {
+      const chart = createChart([[[0, 7]], [[0, 2]]], parsing === false ? {parsing} : {});
+
+      chart.data.datasets[0].data[0] = {x: 0, y: -7};
+      chart.update();
+
+      expect(getEnds(chart)).toEqual([[-7], [2]]);
+    });
+
+    it.each([null, 0])('should keep both values with %s at the same index value', function(value) {
+      const chart = createChart([[[0, 5], [0, value], [0, -3], [0, value]], [[0, 2], [0, -1]]]);
+
+      expect(getEnds(chart)[1]).toEqual([7, -4]);
+    });
+
+    it('should round only the ends of the stack', function() {
+      const chart = createChart([[[0, 7], [0, -8]], [[0, -5]]], {borderRadius: 5});
+      const rounded = [0, 1].map((i) => chart.getDatasetMeta(i).data.map((bar) => bar.enableBorderRadius));
+
+      expect(rounded).toEqual([[true, false], [true]]);
+    });
+
+    it('should stack on the drawn length of a bar with minBarLength', function() {
+      const chart = createChart([[[0, 0.1], [0, -50]], [[0, 20], [0, -20]]], {minBarLength: 40});
+      const [first, second] = [0, 1].map((i) => chart.getDatasetMeta(i).data);
+
+      expect(second[0].base).toBeCloseToPixel(first[0].y);
+      expect(second[1].base).toBeCloseToPixel(first[1].y);
+    });
+
+    it('should stack on the drawn length of a zero with minBarLength and a missing value', function() {
+      const chart = createChart([[[0, 0], [0, null]], [[0, 20]]], {minBarLength: 40});
+      const [first, second] = [0, 1].map((i) => chart.getDatasetMeta(i).data);
+
+      // A zero bar is centered on its value
+      expect(first[0].base - second[0].base).toBeCloseToPixel(40);
+    });
+  });
+
   describe('stack order with hidden datasets', function() {
     it('should keep the stack order when the first dataset of a stack is hidden', function() {
       var chart = window.acquireChart({
