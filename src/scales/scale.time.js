@@ -529,6 +529,9 @@ export default class TimeScale extends Scale {
 	 * @return {string}
 	 */
   getLabelForValue(value) {
+    if (value === null) {
+      return '';
+    }
     const adapter = this._adapter;
     const timeOpts = this.options.time;
 

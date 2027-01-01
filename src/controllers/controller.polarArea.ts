@@ -99,7 +99,8 @@ export default class PolarAreaController extends DatasetController {
     const meta = this._cachedMeta;
     const chart = this.chart;
     const label = (chart.data.labels || [])[index];
-    const value = formatNumber(meta._parsed[index].r, chart.options.locale);
+    const parsed = meta._parsed[index].r;
+    const value = parsed === null ? '' : formatNumber(parsed, chart.options.locale);
 
     return {
       label: label === 0 ? '0' : label || '',

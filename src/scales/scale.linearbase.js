@@ -370,6 +370,6 @@ export default class LinearScaleBase extends Scale {
   }
 
   getLabelForValue(value) {
-    return formatNumber(value, this.chart.options.locale, this.options.ticks.format);
+    return value === null ? '' : formatNumber(value, this.chart.options.locale, this.options.ticks.format);
   }
 }

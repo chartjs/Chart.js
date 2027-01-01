@@ -37,6 +37,160 @@ describe('Plugin.Tooltip', function() {
       expect(chart.tooltip.body[1].lines).toEqual(['15']);
     });
 
+    it.each([
+      {type: 'bar'},
+      {type: 'bar', scales: {y: {type: 'logarithmic'}}},
+      {type: 'doughnut'},
+      {type: 'pie'},
+      {type: 'polarArea'}
+    ])('should keep null items distinct from zeros in $type tooltips with scales $scales', async function({type, scales}) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['A', 'B'],
+          datasets: [
+            {label: 'First', data: [4, 5]},
+            {label: 'Missing', data: [null, 2]},
+            {label: 'Zero', data: [0, 3]}
+          ]
+        },
+        options: {interaction: {mode: 'index'}, scales}
+      });
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[0]);
+      expect(chart.tooltip.body.map(item => item.lines)).toEqual([['First: 4'], ['Missing: '], ['Zero: 0']]);
+      expect(chart.tooltip.dataPoints.map(item => item.formattedValue)).toEqual(['4', '', '0']);
+    });
+
+    it.each(['category', 'time', 'timeseries'])('should format a missing bar value on a %s scale', function(type) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A', 'B'], datasets: [{data: [null, 1]}]},
+        options: {scales: {y: {type}}}
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller.getLabelAndValue(0).value).toBe('');
+      expect(controller.getLabelAndValue(1).value).toBe(chart.scales.y.getLabelForValue(controller.getParsed(1).y));
+      expect(controller.getLabelAndValue(1).value).not.toBe('');
+    });
+
+    it.each(['linear', 'logarithmic', 'category'])('should honor a custom %s value scale for missing bars', function(type) {
+      class CustomScale extends Chart.registry.getScale(type) {
+        static id = 'missingValue';
+
+        getLabelForValue(value) {
+          return value === null ? 'N/A' : super.getLabelForValue(value);
+        }
+      }
+      Chart.register(CustomScale);
+      try {
+        const chart = window.acquireChart({
+          type: 'bar',
+          data: {labels: ['A', 'B', 'C'], datasets: [{label: 'L', data: [null, 0, 2]}]},
+          options: {scales: {y: {type: CustomScale.id}}}
+        });
+        chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+        expect(chart.tooltip.body[0].lines).toEqual(['L: N/A']);
+      } finally {
+        Chart.unregister(CustomScale);
+      }
+    });
+
+    it.each(['doughnut', 'pie', 'polarArea'])('should distinguish null object values from zero in a %s tooltip', function(type) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['A', 'B', 'C'],
+          datasets: [{parsing: {key: 'amount.value'}, data: [{amount: {value: null}}, {amount: {value: 0}}, {amount: {value: 1}}]}]
+        },
+        options: {plugins: {tooltip: {mode: 'dataset'}}}
+      });
+
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+      expect(chart.tooltip.body.map(item => item.lines)).toEqual([['A: '], ['B: 0']]);
+    });
+
+    it.each([1, -2, NaN])('should honor a doughnut subclass replacing a null with %s', function(replacement) {
+      class CustomDoughnut extends Chart.DoughnutController {
+        static id = 'customDoughnut';
+
+        parse(start, count) {
+          super.parse(start, count);
+          this._cachedMeta._parsed[0] = replacement;
+        }
+      }
+      Chart.register(CustomDoughnut);
+      try {
+        const read = vi.fn(() => null);
+        const chart = window.acquireChart({
+          type: CustomDoughnut.id,
+          data: {labels: ['A', 'B'], datasets: [{data: [{get value() {
+            return read();
+          }}, {value: 2}]}]}
+        });
+        read.mockClear();
+        chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+        expect(chart.tooltip.dataPoints[0].formattedValue).toBe(String(replacement));
+        expect(read).not.toHaveBeenCalled();
+      } finally {
+        Chart.unregister(CustomDoughnut);
+      }
+    });
+
+    it.each([
+      {type: 'bar', data: [{x: 0, y: null}, {x: 1, y: 0}]},
+      {type: 'doughnut', data: [null, 0]},
+      {type: 'polarArea', data: [{r: null}, {r: 0}]}
+    ])('should distinguish parsed nulls from zero with parsing disabled in $type', function({type, data}) {
+      const chart = window.acquireChart({
+        type,
+        data: {labels: ['A', 'B'], datasets: [{parsing: false, data}]}
+      });
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}, {datasetIndex: 0, index: 1}], {x: 0, y: 0});
+      expect(chart.tooltip.dataPoints.map(item => item.formattedValue)).toEqual(['', '0']);
+    });
+
+    it('should use the current doughnut data after parsing is disabled', function() {
+      const chart = window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [null, 1]}]}
+      });
+      const dataset = chart.data.datasets[0];
+      const controller = chart.getDatasetMeta(0).controller;
+      expect(controller.getLabelAndValue(0).value).toBe('');
+      dataset.parsing = false;
+      dataset.data = [0, null];
+      chart.update();
+      expect(controller.getLabelAndValue(0).value).toBe('0');
+      expect(controller.getLabelAndValue(1).value).toBe('');
+      chart.update();
+      expect(controller.getLabelAndValue(0).value).toBe('0');
+      expect(controller.getLabelAndValue(1).value).toBe('');
+    });
+
+    it('should preserve other zero-like and invalid doughnut values', function() {
+      const coerce = vi.fn(() => 0);
+      const data = [0, '0', '', false, undefined, NaN, {value: null, valueOf: coerce}];
+      const chart = window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], datasets: [{data}]}
+      });
+      const controller = chart.getDatasetMeta(0).controller;
+      coerce.mockClear();
+      expect(data.map((_, index) => controller.getLabelAndValue(index).value)).toEqual(['0', '0', '0', '0', 'NaN', 'NaN', '0']);
+      expect(coerce).not.toHaveBeenCalled();
+    });
+
+    it('should honor a custom tooltip label for a missing value', function() {
+      const chart = window.acquireChart({
+        type: 'doughnut',
+        data: {labels: ['A', 'B'], datasets: [{data: [null, 2]}]},
+        options: {plugins: {tooltip: {callbacks: {label: item => item.raw === null ? 'N/A' : item.formattedValue}}}}
+      });
+      chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      expect(chart.tooltip.body[0].lines).toEqual(['N/A']);
+    });
+
     it('should only add a separator for labeled points in dataset mode', async function() {
       const chart = window.acquireChart({
         type: 'scatter',

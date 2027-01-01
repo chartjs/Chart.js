@@ -144,7 +144,7 @@ export default class CategoryScale extends Scale {
   }
 
   getLabelForValue(value) {
-    return _getLabelForValue.call(this, value);
+    return value === null ? '' : _getLabelForValue.call(this, value);
   }
 
   /**
