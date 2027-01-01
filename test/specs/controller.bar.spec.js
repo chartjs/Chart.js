@@ -1222,6 +1222,28 @@ describe('Chart.controllers.bar', function() {
     expect(bar2.y).toBeCloseToPixel(4);
   });
 
+  it('should not lengthen a bar hidden with chart.hide', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [{data: [0, 30], minBarLength: 10}, {data: [20, 5]}]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: {stacked: true},
+          y: {stacked: true, min: 0, max: 100, grid: {lineWidth: 0}}
+        }
+      }
+    });
+
+    chart.hide(0, 0);
+
+    const {vScale, data} = chart.getDatasetMeta(1);
+    expect(data[0].base).toBeCloseTo(vScale.getPixelForValue(0));
+  });
+
   it('should get the bar points for hidden dataset', function() {
     var chart = window.acquireChart({
       type: 'bar',
@@ -2208,6 +2230,132 @@ describe('Chart.controllers.bar', function() {
 
     expect(bar.base).toBeCloseTo(zero);
     expect(bar.y).toBeCloseTo(zero + 10);
+  });
+
+  describe.each(['x', 'y'])('with indexAxis %s', function(indexAxis) {
+    it('should apply the grid offset consistently to short bars', function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [1, 2, 3], barThickness: 20}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10}}}
+        }
+      });
+
+      const {vScale, data} = chart.getDatasetMeta(0);
+      const base = vScale.getPixelForValue(0);
+      const direction = indexAxis === 'x' ? -1 : 1;
+      const dataset = chart.data.datasets[0];
+      dataset.data = [4.9, 5.1, 11].map(px => vScale.getValueForPixel(base + direction * px));
+      chart.update();
+
+      expect(Math.abs(data[0][valueAxis] - data[0].base)).toBeCloseTo(0.1);
+      expect(Math.abs(data[1][valueAxis] - data[1].base)).toBeCloseTo(0.1);
+
+      dataset.minBarLength = 5;
+      chart.update();
+      [5, 5, 6].forEach((length, i) => {
+        expect(data[i][valueAxis] - data[i].base).toBeCloseTo(direction * length);
+      });
+    });
+
+    it.each([10, 12])('should preserve minBarLength with a %i px grid line', (lineWidth) => {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [0, 5], barThickness: 10, minBarLength: 5}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth, color: 'transparent'}}}
+        }
+      });
+
+      const meta = chart.getDatasetMeta(0);
+      const bar = meta.data[0];
+      expect(bar.base).toBe(meta.vScale.getPixelForValue(0));
+      expect(bar[valueAxis] - bar.base).toBe(indexAxis === 'x' ? -5 : 5);
+    });
+
+    it('should keep hidden bars collapsed with minBarLength', function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [2, 5], barThickness: 10, minBarLength: 5, inflateAmount: 0}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10, color: 'transparent'}}}
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[0];
+      const head = bar[valueAxis];
+      expect(head).not.toBe(bar.base);
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      expect(bar[valueAxis]).toBe(bar.base);
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      expect(bar[valueAxis]).toBe(head);
+    });
+    it('should not shorten a bar when minBarLength grows', function() {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a'],
+          datasets: [{data: [0], minBarLength: 5}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          scales: {[valueAxis]: {min: 0, max: 10, grid: {lineWidth: 10}}}
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[0];
+      expect(Math.abs(bar[valueAxis] - bar.base)).toBeCloseTo(5);
+
+      chart.data.datasets[0].minBarLength = 5.5;
+      chart.update();
+      expect(Math.abs(bar[valueAxis] - bar.base)).toBeCloseTo(5);
+    });
+
+    it('should collapse a non-zero bar hidden with chart.hide', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [{data: [2, 5]}]
+        },
+        options: {
+          animation: false,
+          indexAxis
+        }
+      });
+
+      const bar = chart.getDatasetMeta(0).data[1];
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      expect(bar[valueAxis]).not.toBe(bar.base);
+
+      chart.hide(0, 1);
+      expect(bar[valueAxis]).toBe(bar.base);
+    });
   });
 
   it('should respect the data visibility settings', function() {

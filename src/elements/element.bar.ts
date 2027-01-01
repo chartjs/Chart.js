@@ -188,6 +188,11 @@ export default class BarElement extends Element<BarProps, BarOptions> {
   }
 
   draw(ctx: CanvasRenderingContext2D) {
+    // Inflation would turn a zero-length bar into a visible line.
+    if (this.base === (this.horizontal ? this.x : this.y)) {
+      return;
+    }
+
     const {inflateAmount, options: {borderColor, backgroundColor}} = this;
     const {inner, outer} = boundingRects(this);
     const addRectPath = hasRadius(outer.radius) ? addRoundedRectPath : addNormalRectPath;
