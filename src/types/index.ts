@@ -3213,7 +3213,7 @@ export type CartesianTickOptions = TickOptions & {
    */
   align: Align | 'inner';
   /**
-   *   If true, automatically calculates how many labels can be shown and hides labels accordingly. Labels will be rotated up to maxRotation before skipping any. Turn autoSkip off to show all labels no matter what.
+   *   If true, automatically calculates how many labels can be shown and hides labels accordingly. Labels will be rotated up to maxRotation before skipping any. Turn autoSkip off to show all labels no matter what. A time axis with `ticks.source: 'auto'`, its default, skips labels also when autoSkip is off.
    * @default true
    */
   autoSkip: boolean;
@@ -3222,6 +3222,14 @@ export type CartesianTickOptions = TickOptions & {
    * @default 3
    */
   autoSkipPadding: number;
+  /**
+   * If true, skipping keeps the last tick. The kept tick before it is dropped when the two labels are
+   * closer than the room of one label, or when keeping both would exceed `maxTicksLimit` or the number
+   * of labels that fit. With room for one label only, the last tick is not kept.
+   * @default false
+   * @since 4.7.0
+   */
+  autoSkipKeepEnds: boolean;
 
   /**
    * How is the label positioned perpendicular to the axis direction.

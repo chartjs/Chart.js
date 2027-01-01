@@ -291,6 +291,8 @@ export default class Scale extends Element {
     this._suggestedMax = undefined;
     this._suggestedMin = undefined;
     this._ticksLength = 0;
+    /** The value of the last tick when `ticks.autoSkipKeepEnds` added it */
+    this._autoSkipAddedLast = undefined;
     this._borderValue = 0;
     this._cache = {};
     this._dataLimitsCached = false;
@@ -508,6 +510,7 @@ export default class Scale extends Element {
     this.afterCalculateLabelRotation();
 
     // Auto-skip
+    this._autoSkipAddedLast = undefined;
     if (tickOpts.display && (tickOpts.autoSkip || tickOpts.source === 'auto')) {
       this.ticks = autoSkip(this, this.ticks);
       this._labelSizes = null;

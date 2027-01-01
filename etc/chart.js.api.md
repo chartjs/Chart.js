@@ -796,6 +796,7 @@ export type CartesianTickOptions = TickOptions & {
     align: Align | 'inner';
     autoSkip: boolean;
     autoSkipPadding: number;
+    autoSkipKeepEnds: boolean;
     crossAlign: 'near' | 'center' | 'far';
     includeBounds: boolean;
     labelOffset: number;
@@ -4088,6 +4089,7 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     afterUpdate(): void;
     // (undocumented)
     _alignToPixels: any;
+    _autoSkipAddedLast: any;
     axis: string | undefined;
     // (undocumented)
     beforeBuildTicks(): void;

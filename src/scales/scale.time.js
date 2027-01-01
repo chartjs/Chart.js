@@ -2,6 +2,7 @@ import adapters from '../core/core.adapters.js';
 import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
 import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
+import {countTicksOnStep} from '../core/core.scale.autoskip.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
 
 /**
@@ -437,7 +438,8 @@ export default class TimeScale extends Scale {
     // ticks. Once ticks have been skipped, we re-compute the offsets.
     if (this.options.offsetAfterAutoskip) {
       // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
-      const timestamps = this.ticks.map(tick => +tick.value).sort(sorter);
+      // The gap before a last tick that `ticks.autoSkipKeepEnds` added is not one of them.
+      const timestamps = this.ticks.slice(0, countTicksOnStep(this)).map(tick => +tick.value).sort(sorter);
       this.initOffsets(timestamps);
     }
   }

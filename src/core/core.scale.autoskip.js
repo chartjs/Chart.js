@@ -17,6 +17,60 @@ export function autoSkip(scale, ticks) {
   const tickOpts = scale.options.ticks;
   const determinedMaxTicks = determineMaxTicks(scale, ticks);
   const ticksLimit = Math.min(tickOpts.maxTicksLimit || determinedMaxTicks, determinedMaxTicks);
+  const kept = skipTicks(ticks, tickOpts, ticksLimit);
+  if (tickOpts.autoSkipKeepEnds) {
+    keepLast(scale, ticks, kept, ticksLimit);
+  }
+  return kept;
+}
+
+/**
+ * Adds the last tick to the kept ones, and drops the kept tick before it when
+ * the two are closer than one label, or when keeping both would exceed the
+ * limit. The first kept tick is never dropped: with room for one tick only,
+ * the last one is not added. Nor is it on a scale without pixels for its
+ * values (radial), where the room cannot be measured.
+ * @param {*} scale - the scale, for its pixels and its label size
+ * @param {Tick[]} ticks
+ * @param {Tick[]} kept - ticks of `ticks`, in order; the last tick is appended in place
+ * @param {number} ticksLimit
+ */
+function keepLast(scale, ticks, kept, ticksLimit) {
+  const last = ticks[ticks.length - 1];
+  const previous = kept[kept.length - 1];
+  if (!previous || previous === last || ticksLimit < 2) {
+    return;
+  }
+  const room = Math.abs(scale.getPixelForValue(last.value) - scale.getPixelForValue(previous.value));
+  if (isNaN(room)) {
+    return;
+  }
+  if (kept.length > 1 && (kept.length + 1 > ticksLimit || room < scale._tickSize())) {
+    kept.pop();
+  }
+  kept.push(last);
+  scale._autoSkipAddedLast = last.value;
+}
+
+/**
+ * The number of kept ticks without a last one that `ticks.autoSkipKeepEnds`
+ * added. The gap before that one can differ from the step, so it sizes neither
+ * the bars nor the offsets, unless it is the only gap.
+ * @param {{ticks: {value: *}[], _autoSkipAddedLast?: *}} scale
+ * @return {number}
+ */
+export function countTicksOnStep(scale) {
+  const count = scale.ticks.length;
+  return count > 2 && scale._autoSkipAddedLast === scale.ticks[count - 1].value ? count - 1 : count;
+}
+
+/**
+ * @param {Tick[]} ticks
+ * @param {object} tickOpts
+ * @param {number} ticksLimit
+ * @return {Tick[]}
+ */
+function skipTicks(ticks, tickOpts, ticksLimit) {
   const majorIndices = tickOpts.major.enabled ? getMajorIndices(ticks) : [];
   const numMajorIndices = majorIndices.length;
   const newTicks = [];

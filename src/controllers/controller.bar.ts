@@ -1,5 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {getPixelLimit} from '../core/core.scale.js';
+import {countTicksOnStep} from '../core/core.scale.autoskip.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -171,7 +172,7 @@ function computeMinSampleSize(meta: BarMeta): number {
   }
 
   prev = undefined;
-  for (i = 0, ilen = scale.ticks.length; i < ilen; ++i) {
+  for (i = 0, ilen = countTicksOnStep(scale); i < ilen; ++i) {
     curr = scale.getPixelForTick(i);
     updateMinAndPrev();
   }
