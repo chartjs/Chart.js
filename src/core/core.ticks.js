@@ -101,9 +101,18 @@ const formatters = {
       // The numeric formatter takes the number of decimals from the spacing of the first ticks. On
       // this axis they are the closest ones, unless it is reversed and starts with its largest ticks
       const reversed = ticks[0].value > ticks[ticks.length - 1].value;
-      return reversed
-        ? formatters.numeric.call(this, tickValue, ticks.length - 1 - index, ticks.slice().reverse())
-        : formatters.numeric.call(this, tickValue, index, ticks);
+      if (!reversed) {
+        return formatters.numeric.call(this, tickValue, index, ticks);
+      }
+      // The numeric formatter only reads the first three ticks (for the
+      // spacing) and the two ends (for scientific notation), so hand it
+      // those positions from the reversed end instead of copying and
+      // reversing the whole array for every label.
+      const last = ticks.length - 1;
+      const reversedTicks = ticks.length > 3
+        ? [ticks[last], ticks[last - 1], ticks[last - 2], ticks[0]]
+        : ticks.slice().reverse();
+      return formatters.numeric.call(this, tickValue, last - index, reversedTicks);
     }
     return '';
   }
