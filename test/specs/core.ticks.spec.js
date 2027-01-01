@@ -300,5 +300,24 @@ describe('Test tick generators', function() {
       expect(labels[0]).toEqual(['0.0001', '0.0010', '0.0100', '0.1000', '1.0000']);
       expect(labels[1]).toEqual(['1.0000', '0.1000', '0.0100', '0.0010', '0.0001']);
     });
+
+    it('should not copy the tick array for every label when the axis is reversed', function() {
+      const scale = {chart: {options: {locale: 'en-US'}}, options: {ticks: {}}};
+      const ticks = [];
+      for (let exponent = 16; exponent >= -4; exponent--) {
+        ticks.push({value: Math.pow(10, exponent)});
+      }
+      let copies = 0;
+      const slice = ticks.slice;
+      ticks.slice = function(...args) {
+        copies++;
+        return slice.apply(this, args);
+      };
+      const labels = ticks.map(({value}, index) => Chart.Ticks.formatters.logarithmic.apply(scale, [value, index, ticks]));
+      expect(copies).toBe(0);
+      // Scientific notation still sees the largest tick at the other end
+      expect(labels[0]).toBe('1.000E16');
+      expect(labels[labels.length - 1]).toBe('1.000E-4');
+    });
   });
 });
