@@ -11,7 +11,7 @@ Deleting an option through `chart.options` SHALL remove only what the chart set.
 #### Scenario: The chart did not set the option
 
 - **WHEN** `delete chart.options.scales.y.grid.lineWidth` or `delete chart.options.plugins.legend.labels.boxWidth` is run and the chart did not set the option
-- **THEN** nothing changes, in this chart, in another chart or in `Chart.defaults`
+- **THEN** nothing changes, in this chart, in another chart or in `Chart.defaults`, and the stored config gets no new object
 
 #### Scenario: The chart set the option
 
@@ -30,7 +30,22 @@ Options read from a chart SHALL be usable as values in the options of that chart
 #### Scenario: Assigned to the same place
 
 - **WHEN** `y.grid = y.grid` is run on the scales of a chart that did not set `grid`
-- **THEN** nothing changes, the grid options can be read and written at once, and they follow the defaults at the next update
+- **THEN** nothing changes, the stored config gets no new object, the grid options can be read and written at once, and they follow the defaults at the next update
+
+#### Scenario: Read before an update, assigned back after it
+
+- **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, the chart is updated, `x.grid = g` is run, the chart type is changed to line, and the chart is updated
+- **THEN** the grid of `x` has the line chart's `offset: false`
+
+#### Scenario: All scales read before an update
+
+- **WHEN** `const s = chart.options.scales` is read, the chart is updated, `chart.options.scales = s` and `s.y.min = -5` are run, and the chart is updated
+- **THEN** the y scale begins at -5
+
+#### Scenario: All scales of another chart
+
+- **WHEN** the options of all scales of a bar chart are assigned to a line chart and the line chart is updated
+- **THEN** it has what the bar chart set for its scales, and keeps the types and defaults of a line chart
 
 #### Scenario: A copy with one change
 
@@ -46,6 +61,26 @@ Options read from a chart SHALL be usable as values in the options of that chart
 
 - **WHEN** the chart set `scales.x.title`, and `y.title = x.title` is followed by an update
 - **THEN** the y scale has the title options of the x scale, and a later write to one does not change the other
+
+#### Scenario: Outside the scales
+
+- **WHEN** the chart set `elements.point.radius` to 5, and `chart.options.plugins.foo = chart.options.elements.point` is followed by `chart.options.elements.point.radius = 9`
+- **THEN** `chart.options.plugins.foo.radius` is 5
+
+#### Scenario: Written and then assigned
+
+- **WHEN** a chart did not set `grid`, and `const g = y.grid; g.color = 'red'; x.grid = g` is followed by an update
+- **THEN** the grid of `x` is red
+
+#### Scenario: Inside a plain object
+
+- **WHEN** `const o = {title: x.title}; chart.options.scales.y = o` is followed by an update
+- **THEN** the y scale has the title of the x scale, and `o` is not modified
+
+#### Scenario: Written past chart.options
+
+- **WHEN** `chart.config.options.scales.y.title = chart.options.scales.x.title` is followed by an update
+- **THEN** the y scale has the title of the x scale
 
 #### Scenario: Inherited options come along
 
