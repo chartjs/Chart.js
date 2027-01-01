@@ -78,6 +78,25 @@ describe('Chart.Animation', function() {
     expect(target.testColor).toEqual('blue');
   });
 
+  it('should use the current value if the destination changes before the first tick', function() {
+    const target = {value: 10};
+    const anim = new Chart.Animation({duration: 100, from: 0}, target, 'value', 10, 0);
+
+    anim.update({duration: 100}, 20, 0);
+    anim.tick(50);
+    expect(target.value).toBe(15);
+  });
+
+  it('should continue from the displayed value once the animation has started', function() {
+    const target = {value: 10};
+    const anim = new Chart.Animation({duration: 100, from: 0}, target, 'value', 10, 0);
+
+    anim.tick(50);
+    anim.update({duration: 100}, 10, 50);
+    anim.tick(100);
+    expect(target.value).toBe(7.5);
+  });
+
   it('should release waiters after update and settle new waiters on completion', async function() {
     const target = {value: 0};
     const cfg = {duration: 100};

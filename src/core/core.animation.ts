@@ -43,6 +43,8 @@ export default class Animation {
   declare _prop: string;
   /** @internal */
   declare _from: unknown;
+  /** @internal */
+  declare _pendingFrom?: unknown;
   declare _to: unknown;
   /** @internal */
   declare _promises: {res: () => void, rej: () => void}[];
@@ -63,6 +65,7 @@ export default class Animation {
     this._target = target;
     this._prop = prop;
     this._from = from;
+    this._pendingFrom = cfg.from;
     this._to = to;
     this._promises = undefined;
   }
@@ -82,8 +85,14 @@ export default class Animation {
       this._duration = Math.floor(Math.max(remain, cfg.duration));
       this._total += elapsed;
       this._loop = !!cfg.loop;
-      this._to = resolve([cfg.to, to, currentValue, cfg.from]);
-      this._from = resolve([cfg.from, currentValue, to]);
+      const next = resolve([cfg.to, to, currentValue, cfg.from]);
+      // Before the first tick, the target still holds its old value. Keep an
+      // explicit start when another update repeats the same destination.
+      if (next !== this._to || cfg.from !== undefined) {
+        this._pendingFrom = cfg.from;
+      }
+      this._to = next;
+      this._from = resolve([this._pendingFrom, currentValue, to]);
     }
   }
 
@@ -98,6 +107,7 @@ export default class Animation {
   }
 
   tick(date: number): void {
+    this._pendingFrom = undefined;
     const elapsed = date - this._start;
     const duration = this._duration;
     const prop = this._prop;

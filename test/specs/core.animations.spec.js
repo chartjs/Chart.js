@@ -313,6 +313,30 @@ describe('Chart.animations', function() {
     expect(moved).toBeGreaterThan(0.2);
   });
 
+  it('should fade in all datasets shown before the first frame', function() {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        datasets: [
+          {data: [1, 2], borderColor: 'red', hidden: true},
+          {data: [2, 1], borderColor: 'blue', hidden: true}
+        ]
+      },
+      options: {animation: {duration: 1000, easing: 'linear'}}
+    });
+    chart.stop();
+
+    chart.show(0);
+    chart.show(1);
+    Chart.animator._update(now + 500);
+
+    expect(chart.getDatasetMeta(0).dataset.options.borderColor).toBe('#FF000080');
+    expect(chart.getDatasetMeta(1).dataset.options.borderColor).toBe('#0000FF80');
+  });
+
   it('should finish the fade before hiding the dataset after a slow update', function() {
     let now = Date.now();
     let cost = 0;
