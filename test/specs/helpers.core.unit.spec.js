@@ -500,6 +500,13 @@ describe('Chart.helpers.core', function() {
       expect(helpers._splitKey('a.b\\.c')).toEqual(['a', 'b.c']);
       expect(helpers._splitKey('a.\\.c')).toEqual(['a', '.c']);
     });
+
+    it('should preserve a trailing backslash', function() {
+      expect(helpers._splitKey('test\\')).toEqual(['test\\']);
+      expect(helpers._splitKey('a.b\\')).toEqual(['a', 'b\\']);
+      expect(helpers._splitKey('a\\.b\\')).toEqual(['a.b\\']);
+      expect(helpers.resolveObjectKey({'test\\': 10}, 'test\\')).toEqual(10);
+    });
   });
 
   describe('setsEqual', function() {

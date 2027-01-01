@@ -1,4 +1,133 @@
 describe('Plugin.decimation', function() {
+  function decimatePoints(data, algorithm) {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {datasets: [{data}]},
+      options: {
+        parsing: false,
+        animation: false,
+        scales: {x: {type: 'linear'}},
+        plugins: {decimation: {enabled: true, algorithm}}
+      }
+    }, {canvas: {width: 200, height: 100}, wrapper: {width: 200, height: 100}});
+    return chart.data.datasets[0].data;
+  }
+
+  describe('min-max', function() {
+    function points(data) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {enabled: true, algorithm: 'min-max', threshold: 2}
+          }
+        }
+      }, {
+        canvas: {height: 100, width: 20},
+        wrapper: {height: 100, width: 20}
+      });
+      return chart.data.datasets[0].data;
+    }
+
+    function values(data) {
+      return points(data).map(point => point.y);
+    }
+
+    it('preserves final bucket extrema and endpoint', function() {
+      const data = [
+        {x: 0, y: 0}, {x: 10, y: 2}, {x: 10, y: 100},
+        {x: 10, y: -20}, {x: 10, y: 3}
+      ];
+      expect(values(data)).toEqual([0, 2, 100, -20, 3]);
+    });
+
+    it('preserves extrema when x values are identical', function() {
+      const data = [
+        {x: 10, y: 0}, {x: 10, y: 3}, {x: 10, y: 40},
+        {x: 10, y: -10}, {x: 10, y: 4}
+      ];
+      expect(values(data)).toEqual([0, 40, -10, 4]);
+    });
+
+    it('keeps the first tied extrema in source order', function() {
+      const data = [
+        {x: 10, y: 0, id: 'start'},
+        {x: 10, y: -30, id: 'first-min'},
+        {x: 10, y: -30, id: 'second-min'},
+        {x: 10, y: 50, id: 'first-max'},
+        {x: 10, y: 50, id: 'second-max'},
+        {x: 10, y: 5, id: 'end'}
+      ];
+      const decimated = points(data);
+
+      expect(decimated.map(point => point.id)).toEqual(['start', 'first-min', 'first-max', 'end']);
+      expect(decimated[3]).toBe(data[5]);
+    });
+
+    it('keeps the last point when the chart width is fractional', function() {
+      const data = Array.from({length: 1001}, (_, x) => ({x, y: 0}));
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {enabled: true, algorithm: 'min-max', threshold: 2}
+          }
+        }
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 100.5px; height: 100px; position: relative'}
+      });
+
+      expect(chart.width).toBe(100.5);
+      expect(chart.data.datasets[0].data.at(-1)).toBe(data[1000]);
+    });
+
+    it.each([
+      ['a single point', [0, 5, 10], [1, 2, 3], [1, 2, 3]],
+      ['two points', [0, 10, 10], [1, 2, 3], [1, 2, 3]],
+      ['flat points', [0, 10, 10, 10], [0, 1, 1, 1], [0, 1, 1]],
+      ['its extrema first and last', [0, 10, 10, 10], [0, -5, 0, 9], [0, -5, 9]],
+      ['one value between missing ones', [0, 10, 10, 10], [0, null, 5, null], [0, null, 5, null]],
+      ['one value after a missing one', [0, 10, 10], [0, null, 5], [0, null, 5]]
+    ])('does not repeat a point when the final bucket has %s', function(_, x, y, expected) {
+      expect(values(x.map((value, i) => ({x: value, y: y[i]})))).toEqual(expected);
+    });
+
+    it('places the final bucket extrema at the same x as in the other buckets', function() {
+      const data = Array.from({length: 1001}, (_, x) => ({x, y: 0}));
+      data[998].y = -5;
+      data[999].y = 9;
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {datasets: [{data}]},
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          parsing: false,
+          scales: {x: {type: 'linear'}},
+          plugins: {
+            decimation: {enabled: true, algorithm: 'min-max', threshold: 2}
+          }
+        }
+      }, {
+        canvas: {style: ''},
+        wrapper: {style: 'width: 100.5px; height: 100px; position: relative'}
+      });
+
+      // The average of the x values after the starting point of the bucket
+      expect(chart.data.datasets[0].data.slice(-4)).toEqual([
+        data[996], {x: 998.5, y: -5}, {x: 998.5, y: 9}, data[1000]
+      ]);
+    });
+  });
 
   describe('lttb', function() {
     const originalData = [
@@ -304,6 +433,18 @@ describe('Plugin.decimation', function() {
       };
     }
 
+    it.each([
+      {indexAxis: 'x', lineIndexAxis: 'y', expectedCount: 10},
+      {indexAxis: 'y', lineIndexAxis: 'x', expectedCount: 5},
+    ])('should use the line index axis $lineIndexAxis instead of the chart index axis $indexAxis', function({indexAxis, lineIndexAxis, expectedCount}) {
+      const config = decimatedConfig({data: originalData});
+      config.options.indexAxis = indexAxis;
+      config.options.datasets = {line: {indexAxis: lineIndexAxis}};
+      const chart = window.acquireChart(config);
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(expectedCount);
+    });
+
     it('should leave a frozen dataset undecimated', function() {
       const dataset = Object.freeze({data: originalData, label: 'dataset1'});
       let chart;
@@ -361,6 +502,111 @@ describe('Plugin.decimation', function() {
       expect(dataset.data).toBe(originalData);
       expect(dataset._data).toBeUndefined();
       expect(dataset._decimated).toBeUndefined();
+    });
+
+    it.each([
+      [null, 2012], [undefined, 2012], [NaN, 2012],
+      [null, 2030], [undefined, 2030], [NaN, 2030],
+    ])('should ignore %s at index %i and keep the real low point', function(missing, index) {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: 100 + x % 7}));
+      data[2010].y = 40;
+      data[index].y = missing;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[2010]);
+      expect(points).not.toContain(data[index]);
+    });
+
+    it.each([
+      [null, 0], [undefined, 0], [NaN, 0],
+      [null, 1990], [undefined, 1990], [NaN, 1990],
+    ])('should keep a low point after a gap of %s from index %i', function(missing, start) {
+      const isGap = x => x >= start && x < start + 60;
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? missing : 100 + x % 7}));
+      data[start + 67].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[start + 67]);
+    });
+
+    it('should keep a low point between two gaps', function() {
+      const isGap = x => (x >= 1990 && x < 2050) || (x >= 2070 && x < 2130);
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: isGap(x) ? null : 100 + x % 7}));
+      data[2052].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2052]);
+    });
+
+    it.each([2510, 4998])('should keep a wide gap with a single null at index %i', function(index) {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i <= index ? i : i + 5000, y: 100 + i % 7}));
+      data[index].y = null;
+      const points = decimatePoints(data, 'lttb');
+      expect(points).toContain(data[index]);
+      expect(points.length).toBe(200);
+    });
+
+    it('should keep a low point next to a wide distance without missing values', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2510 ? i : i + 5000, y: 100 + i % 7}));
+      data[2505].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[2505]);
+    });
+
+    it('should keep the values of sparse data', function() {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: x % 40 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(120);
+    });
+
+    it('should keep the values of descending data', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: 5000 - i, y: i % 25 === 3 ? null : 100}));
+      const points = decimatePoints(data, 'lttb');
+      expect(points.filter(point => point.y !== null).length).toBeGreaterThan(190);
+    });
+
+    it('should not replace a point after missing values at the start', function() {
+      const data = Array.from({length: 5000}, (_, i) => ({x: i < 2 ? i : i + 10000, y: i < 2 ? null : 100 + i % 7}));
+      data[10].y = 40;
+      expect(decimatePoints(data, 'lttb')).toContain(data[10]);
+    });
+
+    it('should handle missing start points and all-null buckets', function() {
+      const data = Array.from({length: 100}, (_, x) => ({x, y: x >= 20 && x <= 40 ? null : 100}));
+      data[0].y = null;
+      data[55].y = 40;
+      const points = getSamples(data, 13);
+      expect(points.length).toBe(13);
+      expect(points.every(point => point !== undefined)).toBe(true);
+      expect(points).toContain(data[55]);
+
+      const beforeNull = Array.from({length: 100}, (_, x) => ({x, y: x >= 30 && x <= 45 ? null : 100}));
+      beforeNull[25].y = 40;
+      expect(getSamples(beforeNull, 13)).toContain(beforeNull[25]);
+    });
+  });
+
+  describe('min-max', function() {
+    it.each([
+      [null, 100, 40, 2012], [undefined, 100, 40, 2012], [NaN, 100, 40, 2012],
+      [null, -100, -40, 2012],
+      [null, 100, 40, 2000], [undefined, 100, 40, 2000], [NaN, 100, 40, 2000],
+    ])('should ignore %s with base %i and keep peak %i at index %i', function(missing, base, peak, index) {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: base + x % 7}));
+      const otherPeak = base < 0 ? base - 40 : base + 40;
+      data[2010].y = peak;
+      data[2015].y = otherPeak;
+      data[index].y = missing;
+      const points = decimatePoints(data, 'min-max');
+      expect(points.some(point => point.y === peak)).toBe(true);
+      expect(points.some(point => point.y === otherPeak)).toBe(true);
+      if (index !== 2000) {
+        expect(points.some(point => Object.is(point.y, missing))).toBe(false);
+      }
+    });
+
+    it('should not duplicate a single finite point or add intermediate nulls', function() {
+      const data = Array.from({length: 5000}, (_, x) => ({x, y: x >= 2000 && x <= 2024 ? null : 100 + x % 7}));
+      const allNullPoints = decimatePoints(data, 'min-max').filter(point => point.x >= 2000 && point.x <= 2024);
+      expect(allNullPoints.length).toBe(2);
+      expect(allNullPoints.every(point => point.y === null)).toBe(true);
+
+      data[2010].y = 40;
+      expect(decimatePoints(data, 'min-max').filter(point => point.y === 40).length).toBe(1);
     });
   });
 });

@@ -253,7 +253,7 @@ Interaction.modes.myCustomMode = function(chart, e, options, useFinalPosition) {
     if (element.inXRange(position.x, useFinalPosition) && myCustomLogic(element)) {
       items.push({element, datasetIndex, index});
     }
-  });
+  }, true); // true: every item whose range can cover the position, not only the nearest ones
   return items;
 };
 
