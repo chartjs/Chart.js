@@ -438,7 +438,8 @@ export default class TimeScale extends Scale {
     if (this.options.offsetAfterAutoskip) {
       // afterBuildTicks can supply ticks in any order. Offsets need chronological gaps.
       const timestamps = this.ticks.map(tick => +tick.value).sort(sorter);
-      this.initOffsets(timestamps);
+      // Keep the time series lookup table based on all data points.
+      this._setOffsets(timestamps);
     }
   }
 
@@ -451,6 +452,14 @@ export default class TimeScale extends Scale {
 	 * @protected
 	 */
   initOffsets(timestamps = []) {
+    this._setOffsets(timestamps);
+  }
+
+  /**
+   * @param {number[]} timestamps
+   * @private
+   */
+  _setOffsets(timestamps) {
     let start = 0;
     let end = 0;
     let first, last;
