@@ -144,7 +144,9 @@ describe('Default Configs', function() {
         strokeStyle: '#000',
         textAlign: undefined,
         lineWidth: 2,
-        pointStyle: undefined
+        pointStyle: undefined,
+        lineDash: [],
+        lineDashOffset: 0
       }, {
         text: 'label2',
         fillStyle: 'green',
@@ -154,7 +156,9 @@ describe('Default Configs', function() {
         strokeStyle: '#000',
         textAlign: undefined,
         lineWidth: 2,
-        pointStyle: undefined
+        pointStyle: undefined,
+        lineDash: [],
+        lineDashOffset: 0
       }, {
         text: 'label3',
         fillStyle: 'blue',
@@ -164,9 +168,58 @@ describe('Default Configs', function() {
         strokeStyle: '#000',
         textAlign: undefined,
         lineWidth: 2,
-        pointStyle: undefined
+        pointStyle: undefined,
+        lineDash: [],
+        lineDashOffset: 0
       }];
       expect(chart.legend.legendItems).toEqual(expected);
+    });
+
+    it.each([
+      [{useBorderRadius: true, borderRadius: 5}, 5],
+      [{useBorderRadius: true}, 3],
+      [{borderRadius: 5}, undefined]
+    ])('should use the border styles of the arcs in the legend with %j', function(labels, borderRadius) {
+      var chart = window.acquireChart({
+        type: 'polarArea',
+        data: {
+          labels: ['label1'],
+          datasets: [{
+            data: [10],
+            borderDash: [1, 2, 3],
+            borderDashOffset: 1,
+            borderJoinStyle: 'round',
+            borderRadius: 3
+          }]
+        },
+        options: {
+          plugins: {
+            legend: {labels}
+          }
+        }
+      });
+
+      expect(chart.legend.legendItems[0]).toEqual(expect.objectContaining({
+        lineDash: [1, 2, 3],
+        lineDashOffset: 1,
+        lineJoin: 'round',
+        borderRadius
+      }));
+    });
+
+    it.each(['doughnut', 'polarArea'])('should draw the legend of a %s chart when borderDash is null', function(type) {
+      var chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['label1'],
+          datasets: [{
+            data: [10],
+            borderDash: null
+          }]
+        }
+      });
+
+      expect(() => chart.draw()).not.toThrow();
     });
 
     it('should hide the correct arc when a legend item is clicked', function() {
