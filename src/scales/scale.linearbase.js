@@ -313,8 +313,8 @@ export default class LinearScaleBase extends Scale {
     const numericGeneratorOptions = {
       maxTicks,
       bounds: opts.bounds,
-      min: opts.min,
-      max: opts.max,
+      min: this._userMin,
+      max: this._userMax,
       precision: tickOpts.precision,
       step: tickOpts.stepSize,
       count: tickOpts.count,
