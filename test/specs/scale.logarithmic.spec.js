@@ -704,6 +704,10 @@ describe('Logarithmic Scale tests', function() {
   it.each([
     {description: 'an explicit minimum of 0.3', scale: {min: 0.3}, data: [0.3, 10], firstTicks: [0.3, 0.4, 0.5]},
     {description: 'an explicit minimum of 7', scale: {min: 7}, data: [7, 10], firstTicks: [7, 7.1, 7.2]},
+    {description: 'an explicit minimum of 0.17', scale: {min: 0.17}, data: [0.2, 4], firstTicks: [0.17, 0.2, 0.3]},
+    {description: 'an explicit minimum of 1.5', scale: {min: 1.5}, data: [2, 30], firstTicks: [1.5, 2, 3]},
+    {description: 'an explicit minimum of 1.2', scale: {min: 1.2}, data: [2, 30], firstTicks: [1.2, 2, 3]},
+    {description: 'an explicit minimum of 47.6', scale: {min: 47.6}, data: [60, 90], firstTicks: [47.6, 48, 49]},
     {description: 'a data minimum of 7', data: [7, 10], firstTicks: [7, 7.1, 7.2]},
     {description: 'a data minimum of 8', data: [8, 9], firstTicks: [8, 8.1, 8.2]}
   ])('should generate unique tick marks with $description', function(setup) {

@@ -51,7 +51,15 @@ function generateTicks(generationOptions, {min, max}) {
   const offset = Math.floor((min - base) / stepSize / 10) * stepSize * 10;
   // Use scaled integers to avoid flooring a value just below its true integer.
   let significand = Math.floor((start - Math.round(offset * precision)) / Math.round(stepSize * precision));
-  let value = finiteOrDefault(generationOptions.min, Math.round((base + offset + significand * Math.pow(10, exp)) * precision) / precision);
+  let value = Math.round((base + offset + significand * Math.pow(10, exp)) * precision) / precision;
+  if (isFinite(generationOptions.min)) {
+    if (value > min) {
+      // The significand is rounded up, so this is the tick after the user min
+      ticks.push({value: min, major: isMajor(min), significand});
+    } else {
+      value = min;
+    }
+  }
   while (value < max) {
     ticks.push({value, major: isMajor(value), significand});
     if (significand >= 10) {
