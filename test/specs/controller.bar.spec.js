@@ -1697,6 +1697,49 @@ describe('Chart.controllers.bar', function() {
     expect(meta.data[3].draw.mock.calls.length).toBe(1);
   });
 
+  it.each(['x', 'y'])('should exclude bars beyond the time bounds on the %s axis even inside its offset', function(indexAxis) {
+    const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    const min = Date.UTC(2024, 0, 2, 2);
+    const max = Date.UTC(2024, 0, 6, 22);
+    const hour = 60 * 60 * 1000;
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        datasets: [{
+          data: [
+            {[indexAxis]: min - hour, [valueAxis]: 100},
+            {[indexAxis]: min + 24 * hour, [valueAxis]: 50},
+            {[indexAxis]: max + hour, [valueAxis]: 100}
+          ]
+        }]
+      },
+      options: {
+        animation: false,
+        indexAxis,
+        scales: {[indexAxis]: {type: 'time', time: {unit: 'day'}, min, max}}
+      }
+    });
+    const [first, middle, last] = chart.getDatasetMeta(0).data;
+    const draws = [first, middle, last].map(bar => vi.spyOn(bar, 'draw'));
+    chart.draw();
+
+    expect(chart.scales[valueAxis].max).toBe(50);
+    expect(draws[0]).not.toHaveBeenCalled();
+    expect(draws[1]).toHaveBeenCalledOnce();
+    expect(draws[2]).not.toHaveBeenCalled();
+
+    // The offset leaves the last bar's centre inside the chart area.
+    const event = {native: true, ...last.getCenterPoint()};
+    expect(chart.isPointInArea(event)).toBe(true);
+    expect(Chart.Interaction.modes.point(chart, event, {})).toEqual([]);
+
+    chart.options.scales[indexAxis].min = min - hour;
+    chart.options.scales[indexAxis].max = max + hour;
+    chart.update();
+    expect(draws[0]).toHaveBeenCalledOnce();
+    expect(draws[2]).toHaveBeenCalledOnce();
+  });
+
   it('should set hover styles on bars', function() {
     var chart = window.acquireChart({
       type: 'bar',

@@ -69,6 +69,7 @@ interface BarTraitOptions {
 
 interface BarProperties {
   horizontal: boolean;
+  skip: boolean;
   base: number;
   enableBorderRadius: boolean;
   x: number;
@@ -511,7 +512,8 @@ export default class BarController extends DatasetController {
 
   override updateElements(bars: BarElement[], start: number, count: number, mode: UpdateMode): void {
     const reset = mode === 'reset';
-    const {index, _cachedMeta: {vScale, _stacked}} = this;
+    const {index, _cachedMeta: {iScale, vScale, _stacked}} = this;
+    const {min, max, minDefined, maxDefined} = iScale.getUserBounds();
     const base = vScale.getBasePixel();
     const horizontal = vScale.isHorizontal();
     const ruler = this._getRuler();
@@ -524,8 +526,12 @@ export default class BarController extends DatasetController {
       // The parsed items can keep their stacks after the dataset is no longer stacked
       const stack = _stacked && parsed._stacks ? parsed._stacks[vScale.axis] : undefined;
 
+      // The axis offset can put a bar inside the chart even though getMinMax
+      // excluded its index from the value scale's range.
+      const value = parsed[iScale.axis];
       const properties: BarProperties = {
         horizontal,
+        skip: (minDefined && value < min) || (maxDefined && value > max),
         base: vpixels.base,
         enableBorderRadius: !stack || isFloatBar(parsed._custom) || (index === stack._top || index === stack._bottom),
         x: horizontal ? vpixels.head : ipixels.center,
@@ -825,12 +831,12 @@ export default class BarController extends DatasetController {
     const meta: BarMeta = this._cachedMeta;
     const vScale = meta.vScale;
     // `hidden` is set on a data element by `chart.toggleDataVisibility` (core.controller.js).
-    const rects: (BarElement & {hidden?: boolean})[] = meta.data;
+    const rects: (BarElement & {hidden?: boolean; skip?: boolean})[] = meta.data;
     const ilen = rects.length;
     let i = 0;
 
     for (; i < ilen; ++i) {
-      if (this.getParsed(i)[vScale.axis] !== null && !rects[i].hidden) {
+      if (!rects[i].skip && this.getParsed(i)[vScale.axis] !== null && !rects[i].hidden) {
         rects[i].draw(this._ctx);
       }
     }
