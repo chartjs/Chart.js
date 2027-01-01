@@ -1093,16 +1093,16 @@ describe('Core.scale', function() {
 
     it('should fit the labels of a reversed horizontal axis', () => {
       const scale = getScale('x', {reverse: true, ticks: {maxRotation: 0}}, labels);
-      const {widths} = scale._getLabelSizes();
+      const {first} = scale._getLabelSizes();
 
-      expect(scale.getPixelForTick(0) + widths[0] / 2).toBeLessThanOrEqual(scale.chart.width);
+      expect(scale.getPixelForTick(0) + first.width / 2).toBeLessThanOrEqual(scale.chart.width);
     });
 
     it('should fit the lines of the top label of a vertical axis', () => {
       const scale = getScale('y', {}, lines);
-      const {heights} = scale._getLabelSizes();
+      const {first} = scale._getLabelSizes();
 
-      expect(scale.getPixelForTick(0) - heights[0] / 2).toBeGreaterThanOrEqual(0);
+      expect(scale.getPixelForTick(0) - first.height / 2).toBeGreaterThanOrEqual(0);
     });
 
     it.each([
