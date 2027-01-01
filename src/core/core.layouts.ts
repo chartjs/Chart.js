@@ -396,19 +396,20 @@ export default {
     // Our canvas looks like the following.
     // The areas L1 and L2 are the left axes. R1 is the right axis, T1 is the top axis and
     // B1 is the bottom axis
+    // There are also 4 quadrant-like locations (left to right instead of clockwise) reserved for chart overlays
     //
     // |----------------------------------------------------|
     // |                  T1 (Full Width)                   |
     // |----------------------------------------------------|
     // |    |    |                 T2                  |    |
     // |    |----|-------------------------------------|----|
-    // |    |    |                                     |    |
-    // |    |    |                                     |    |
+    // |    |    | C1 |                           | C2 |    |
+    // |    |    |----|                           |----|    |
     // |    |    |                                     |    |
     // | L1 | L2 |           ChartArea (C0)            | R1 |
     // |    |    |                                     |    |
-    // |    |    |                                     |    |
-    // |    |    |                                     |    |
+    // |    |    |----|                           |----|    |
+    // |    |    | C3 |                           | C4 |    |
     // |    |----|-------------------------------------|----|
     // |    |    |                 B1                  |    |
     // |----------------------------------------------------|
