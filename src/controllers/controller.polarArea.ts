@@ -133,7 +133,7 @@ export default class PolarAreaController extends DatasetController {
     meta.data.forEach((_element, index) => {
       const parsed = this.getParsed(index).r;
 
-      if (!isNaN(parsed) && this.chart.getDataVisibility(index)) {
+      if (Number.isFinite(parsed) && this.chart.getDataVisibility(index)) {
         if (parsed < range.min) {
           range.min = parsed;
         }
