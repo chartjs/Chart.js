@@ -62,10 +62,30 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** a chart did not set `grid`, and `const g = y.grid; g.color = 'red'; y.grid = {color: 'blue'}; y.grid = g` is followed by an update
 - **THEN** the grid of `y` is red
 
-#### Scenario: Written since it was read
+#### Scenario: Written and assigned back without an update
 
-- **WHEN** a chart did not set `grid`, `const g = y.grid` is read, the chart is updated, and `chart.options.scales.y.grid.color = 'red'; chart.options.scales.y.grid = g` is followed by an update
+- **WHEN** a chart did not set `grid`, and `const g = y.grid; y.grid.color = 'red'; y.grid = g` is followed by an update
 - **THEN** the grid of `y` is red
+
+#### Scenario: First written after an update, where nothing was set
+
+- **WHEN** a chart did not set `grid`, `const g = y.grid` is read, the chart is updated, `chart.options.scales.y.grid.color = 'red'` is run, the chart is updated, and `chart.options.scales.y.grid = g` is followed by an update
+- **THEN** the grid of `y` has the default colour
+
+#### Scenario: Written after an update, where the chart had set options
+
+- **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, the chart is updated, `chart.options.scales.y.grid.color = 'red'` is run, the chart is updated, and `chart.options.scales.y.grid = g` is followed by an update
+- **THEN** the grid of `y` is red with line width 3
+
+#### Scenario: Switched off and put back
+
+- **WHEN** the chart set `animation.duration` to 123, `const a = chart.options.animation` is read, `chart.options.animation = false` and an update are run, and `chart.options.animation = a` is followed by an update
+- **THEN** the duration is 123
+
+#### Scenario: Deleted and put back
+
+- **WHEN** the chart set `y.grid.lineWidth` to 3, and `const g = y.grid; delete y.grid; y.grid = g` is followed by an update
+- **THEN** the grid of `y` has line width 3
 
 #### Scenario: Assigned back after the chart options were replaced
 
@@ -106,6 +126,11 @@ Options read from a chart SHALL be usable as values in the options of that chart
 
 - **WHEN** `chart.options.scales.x.ticks.maxTicksLimit = 4` and an update are followed by `chart.options.scales = {...chart.options.scales}` and an update
 - **THEN** the limit is 4 and the types of the scales are as before
+
+#### Scenario: Scales copied after the chart type changed
+
+- **WHEN** a radar chart with a dataset and no scale options is changed to line and updated, and `chart.options.scales = {...chart.options.scales}` is followed by an update
+- **THEN** the scale `r` is still a radial linear scale
 
 #### Scenario: Assigned to another place
 
