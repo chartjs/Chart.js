@@ -811,4 +811,49 @@ describe('Test the radial linear scale', function() {
     }
 
   });
+
+  describe.each(['radar', 'polarArea'])('tick label backdrop of a %s chart', function(type) {
+    // The mock context measures 10px per character
+    it.each([
+      {label: 'one', width: 30, height: 10},
+      {label: ['one'], width: 30, height: 10},
+      {label: ['one', 'longest', 'two'], width: 70, height: 50},
+      {label: [], width: 0, height: 10}
+    ])('should cover all lines of $label', function({label, width, height}) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          datasets: [{data: [1, 2, 3]}],
+          labels: ['A', 'B', 'C']
+        },
+        options: {
+          scales: {
+            r: {
+              min: 0,
+              max: 1,
+              ticks: {
+                stepSize: 1,
+                font: {size: 10, lineHeight: 2},
+                backdropPadding: {left: 1, top: 2, right: 3, bottom: 4},
+                callback: () => label
+              }
+            }
+          }
+        }
+      });
+      const scale = chart.scales.r;
+      const y = -scale.getDistanceFromCenterForValue(1);
+
+      scale.ctx = window.createMockContext();
+      scale.drawLabels();
+
+      const calls = scale.ctx.getCalls();
+      expect(calls.filter(({name}) => name === 'fillRect')).toEqual([{
+        name: 'fillRect',
+        args: [-width / 2 - 1, y - 5 - 2, width + 4, height + 6]
+      }]);
+      expect(calls.filter(({name}) => name === 'fillText').map(({args}) => args[2]))
+        .toEqual([label].flat().map((_, i) => y + i * 20));
+    });
+  });
 });

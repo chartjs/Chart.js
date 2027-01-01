@@ -646,7 +646,7 @@ export default class RadialLinearScale extends LinearScaleBase {
     }
 
     const startAngle = this.getIndexAngle(0);
-    let offset, width;
+    let offset;
 
     ctx.save();
     ctx.translate(this.xCenter, this.yCenter);
@@ -664,8 +664,9 @@ export default class RadialLinearScale extends LinearScaleBase {
       const tickFont = toFont(optsAtIndex.font);
 
       if (optsAtIndex.showLabelBackdrop) {
-        ctx.font = tickFont.string;
-        width = ctx.measureText(tick.label).width;
+        const {w: width, h} = measureLabelSize(ctx, tickFont, tick.label);
+        // The first line is centered on the tick, the other lines are drawn below it
+        const height = Math.max(h - tickFont.lineHeight, 0) + tickFont.size;
         ctx.fillStyle = optsAtIndex.backdropColor;
 
         const padding = toPadding(optsAtIndex.backdropPadding);
@@ -673,7 +674,7 @@ export default class RadialLinearScale extends LinearScaleBase {
           -width / 2 - padding.left,
           -offset - tickFont.size / 2 - padding.top,
           width + padding.width,
-          tickFont.size + padding.height
+          height + padding.height
         );
       }
 
