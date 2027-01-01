@@ -412,6 +412,69 @@ describe('Test the radial linear scale', function() {
     expect(chart.scales.r._pointLabels).toEqual(['a', 'b', 'c', 'e', 'f']);
   });
 
+  describe('automatic point labels', function() {
+    function getItems(labels, centerPointLabels = false) {
+      const chart = window.acquireChart({
+        type: 'polarArea',
+        data: {labels, datasets: [{data: labels.map(() => 1)}]},
+        options: {
+          plugins: {legend: false},
+          scales: {
+            r: {
+              ticks: {display: false},
+              pointLabels: {display: 'auto', centerPointLabels, font: {family: 'monospace'}}
+            }
+          }
+        }
+      }, {canvas: {width: 160, height: 160}});
+
+      return chart.scales.r._pointLabelItems;
+    }
+
+    it('should hide overlapping labels at the bottom and across the start angle', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      labels[0] = labels[8] = 'A very long label';
+      const items = getItems(labels);
+
+      // The bottom label spans both sides of its narrower neighbour.
+      expect(items[7].visible).toBe(true);
+      expect(items[8].visible).toBe(false);
+      expect(items[9].visible).toBe(true);
+      expect(items[0].visible).toBe(true);
+      expect(items[15].visible).toBe(false);
+    });
+
+    it('should check earlier labels even when the previous label fits', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      labels[1] = 'January';
+      labels[3] = ['a', 'b', 'c', 'd'];
+      const items = getItems(labels, true);
+
+      // The tall label crosses January but misses the short label between them.
+      expect(items[1].visible).toBe(true);
+      expect(items[2].visible).toBe(true);
+      expect(items[3].visible).toBe(false);
+    });
+
+    it('should not hide a label that only crosses an empty label', function() {
+      const labels = Array.from({length: 16}, (_, i) => i % 4 ? '' : 'Label ' + i);
+      const items = getItems(labels);
+
+      expect([0, 4, 8, 12].map(i => items[i].visible)).toEqual([true, true, true, true]);
+    });
+
+    it('should check the full height of a tall label', function() {
+      const labels = Array.from({length: 16}, (_, i) => String(i));
+      // Keep the labels overlapping even when the font has narrow digits.
+      labels[13] = ['a', 'b', 'c', 'd', 'e', 'f'];
+      labels[14] = 'short';
+      const items = getItems(labels);
+
+      expect(items[13].visible).toBe(true);
+      expect(items[14].visible).toBe(false);
+    });
+  });
+
   it('should correctly set the center point', function() {
     var chart = window.acquireChart({
       type: 'radar',
