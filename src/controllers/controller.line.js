@@ -35,6 +35,8 @@ export default class LineController extends DatasetController {
   initialize() {
     this.enableOptionSharing = true;
     this.supportsDecimation = true;
+    // The line is drawn to the points beyond the value axis too
+    this._keepIndexRange = true;
     super.initialize();
   }
 

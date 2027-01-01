@@ -190,6 +190,30 @@ describe('Time scale tests', function() {
     expect(ticks).toEqual(['Dec 31, 2014', 'Jan 7, 2015']);
   });
 
+  it('should include the points beyond the limits of the y axis', function() {
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: [
+            {x: '2024-01-06T07:00:00', y: 0},
+            {x: '2024-01-06T08:00:00', y: 2},
+            {x: '2024-01-06T09:00:00', y: 4}
+          ]
+        }]
+      },
+      options: {
+        scales: {
+          x: {type: 'time'},
+          y: {min: 0, max: 3}
+        }
+      }
+    });
+
+    expect(chart.scales.x.min).toEqual(moment('2024-01-06T07:00:00').valueOf());
+    expect(chart.scales.x.max).toEqual(moment('2024-01-06T09:00:00').valueOf());
+  });
+
   describe('when rendering several days', function() {
     let chart, scale;
 

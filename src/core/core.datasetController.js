@@ -328,6 +328,7 @@ export default class DatasetController {
     this._drawHidden = false;
     this.enableOptionSharing = false;
     this.supportsDecimation = false;
+    this._keepIndexRange = false;
     this.$context = undefined;
     this._syncList = [];
     this.datasetElementType = new.target.datasetElementType;
@@ -696,6 +697,17 @@ export default class DatasetController {
   }
 
   /**
+   * The range of the other axis that a point has to be in to count for the limits of `scale`.
+   * @private
+   */
+  _getOtherBounds(scale) {
+    if (this._keepIndexRange && scale === this._cachedMeta.iScale) {
+      return {min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY};
+    }
+    return getUserBounds(this._getOtherScale(scale));
+  }
+
+  /**
 	 * @protected
 	 */
   getMinMax(scale, canStack) {
@@ -706,7 +718,7 @@ export default class DatasetController {
     const otherScale = this._getOtherScale(scale);
     const stack = createStack(canStack, meta, this.chart);
     const range = {min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY};
-    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+    const {min: otherMin, max: otherMax} = this._getOtherBounds(scale);
     let i, parsed;
 
     function _skip() {
@@ -749,7 +761,7 @@ export default class DatasetController {
     const {_parsed} = this._cachedMeta;
     const axis = scale.axis;
     const otherScale = this._getOtherScale(scale);
-    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+    const {min: otherMin, max: otherMax} = this._getOtherBounds(scale);
 
     for (let i = 0, ilen = _parsed.length; i < ilen; ++i) {
       const parsed = _parsed[i];
