@@ -56,10 +56,10 @@ Triggers a redraw of all chart elements. Note, this does not update elements for
 
 ## .stop()
 
-Use this to stop any current animation. This will pause the chart during any current animation frame. Call `.render()` to re-animate.
+Use this to cancel the chart’s current animations. Calling `.render()` redraws the chart and does not resume the canceled animations.
 
 ```javascript
-// Stops the charts animation loop at its current frame
+// Cancels the chart’s current animations
 myLineChart.stop();
 // => returns 'this' for chainability
 ```
@@ -73,7 +73,6 @@ You can call `.resize()` with no parameters to have the chart take the size of i
 ```javascript
 // Resizes & redraws to fill its container element
 myLineChart.resize();
-// => returns 'this' for chainability
 
 // With an explicit size:
 myLineChart.resize(width, height);

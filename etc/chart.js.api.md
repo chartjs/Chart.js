@@ -50,13 +50,15 @@ type Animation_3 = Animation_4;
 
 // @public (undocumented)
 class Animation_4 {
-    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown);
+    constructor(cfg: AnyObject, target: AnyObject, prop: string, to?: unknown, date?: number);
     // (undocumented)
     active(): boolean;
     // @internal (undocumented)
     _active: boolean;
     // (undocumented)
     cancel(): void;
+    // @internal (undocumented)
+    _cancelled: boolean;
     // @internal (undocumented)
     _duration: number;
     // @internal (undocumented)
@@ -76,8 +78,6 @@ class Animation_4 {
     }[];
     // @internal (undocumented)
     _prop: string;
-    // @internal
-    retarget(target: AnyObject): void;
     // @internal (undocumented)
     _start: number;
     // @internal (undocumented)
@@ -547,6 +547,10 @@ interface BarProps_2 extends Point {
 // @public (undocumented)
 interface BarRuler {
     // (undocumented)
+    axisCount: number;
+    // (undocumented)
+    axisIndex: number;
+    // (undocumented)
     end: number;
     // (undocumented)
     grouped: boolean;
@@ -560,6 +564,8 @@ interface BarRuler {
     scale: BarScale;
     // (undocumented)
     stackCount: number;
+    // (undocumented)
+    stackIndex: number;
     // (undocumented)
     start: number;
 }
@@ -1389,7 +1395,7 @@ export interface ChartTypeRegistry {
     bubble: {
         chartOptions: unknown;
         datasetOptions: BubbleControllerDatasetOptions;
-        defaultDataPoint: BubbleDataPoint;
+        defaultDataPoint: BubbleDataPoint | null;
         metaExtensions: {};
         parsedDataType: BubbleParsedData;
         scales: keyof CartesianScaleTypeRegistry;
@@ -1773,6 +1779,8 @@ class DatasetController_2 {
     draw(): void;
     // (undocumented)
     _drawCount: any;
+    // (undocumented)
+    _drawHidden: boolean;
     // (undocumented)
     _drawStart: any;
     // (undocumented)
@@ -2484,6 +2492,8 @@ class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
     // (undocumented)
+    $context?: AnyObject;
+    // (undocumented)
     active: boolean;
     // (undocumented)
     static defaultRoutes: any;
@@ -2596,10 +2606,10 @@ export interface GridLineOptions {
     // (undocumented)
     tickBorderDashOffset: Scriptable<number, ScriptableScaleContext>;
     tickColor: ScriptableAndArray<Color, ScriptableScaleContext>;
+    // (undocumented)
     tickLength: number;
     // (undocumented)
     tickWidth: ScriptableAndArray<number, ScriptableScaleContext>;
-    // (undocumented)
     z: number;
 }
 
@@ -2743,9 +2753,9 @@ class Legend_2 extends Element_2<AnyObject, LegendOpts> implements LayoutItem {
     // (undocumented)
     fit(): void;
     // (undocumented)
-    _fitCols(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitCols(titleHeight: number, layout: LegendLabelLayout, maxHeight: number): number;
     // (undocumented)
-    _fitRows(titleHeight: number, layout: LegendLabelLayout): number;
+    _fitRows(titleHeight: number, layout: LegendLabelLayout, maxWidth: number): number;
     // (undocumented)
     fullSize: boolean;
     // (undocumented)
@@ -2916,7 +2926,7 @@ export interface LegendOptions<TType extends ChartType> {
         font: ScriptableAndScriptableOptions<Partial<FontSpec>, ScriptableChartContext>;
         position: 'center' | 'start' | 'end';
         padding?: number | ChartArea;
-        text: string;
+        text: string | string[];
     };
 }
 
@@ -2937,9 +2947,7 @@ interface LegendOpts extends Omit<PublicLegendOptions, 'labels' | 'title' | 'onC
     // (undocumented)
     textDirection: 'ltr' | 'rtl';
     // (undocumented)
-    title: WithResolvedFont<Omit<PublicLegendOptions['title'], 'text'>> & {
-        text: string | string[];
-    };
+    title: WithResolvedFont<PublicLegendOptions['title']>;
 }
 
 // @public (undocumented)
@@ -3048,7 +3056,7 @@ export interface LineElement<T extends LineProps = LineProps, O extends LineOpti
     // (undocumented)
     readonly segments: Segment[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3083,7 +3091,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     _fullLoop: boolean;
     // (undocumented)
     static id: string;
-    interpolate(point: PointElement_2, property: string): PointElement_2 | undefined;
+    interpolate(point: PointElement_2, property: string): PointElement_2 | PointElement_2[] | undefined;
     last(): PointElement_2 | undefined;
     // @internal (undocumented)
     _loop: boolean;
@@ -3109,7 +3117,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     // @internal (undocumented)
     _segments: Segment_2[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3183,8 +3191,6 @@ class LogarithmicScale_2 extends Scale_2 {
     _startValue: number;
     // (undocumented)
     _valueRange: number;
-    // (undocumented)
-    _zero: boolean;
 }
 
 // @public (undocumented)
@@ -3634,6 +3640,8 @@ class RadarController_2 extends DatasetController_2 {
     // (undocumented)
     static defaults: any;
     // (undocumented)
+    draw(): void;
+    // (undocumented)
     protected getLabelAndValue(index: number): {
         label: string;
         value: string;
@@ -4066,7 +4074,7 @@ export class Scale {
 // @public (undocumented)
 class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;
@@ -4230,6 +4238,7 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    protected _ticksAreSlots: boolean;
     // (undocumented)
     _ticksLength: number;
     top: number;
@@ -4562,6 +4571,7 @@ class TimeScale_2 extends Scale_2 {
     _normalized: boolean;
     // (undocumented)
     _offsets: {};
+    _paddedValue: number | undefined;
     // (undocumented)
     parse(raw: any, index?: number | null): number;
     // (undocumented)
@@ -4944,9 +4954,9 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 type Unit = TimeUnit;
 
 // @public (undocumented)
-export type UpdateMode = keyof typeof UpdateModeEnum;
+export type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export enum UpdateModeEnum {
     // (undocumented)
     active = "active",
@@ -4962,6 +4972,24 @@ export enum UpdateModeEnum {
     resize = "resize",
     // (undocumented)
     show = "show"
+}
+
+// @public (undocumented)
+export interface UpdateModeRegistry {
+    // (undocumented)
+    active: unknown;
+    // (undocumented)
+    default: unknown;
+    // (undocumented)
+    hide: unknown;
+    // (undocumented)
+    none: unknown;
+    // (undocumented)
+    reset: unknown;
+    // (undocumented)
+    resize: unknown;
+    // (undocumented)
+    show: unknown;
 }
 
 // @public (undocumented)

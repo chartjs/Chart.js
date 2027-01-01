@@ -29,7 +29,7 @@ export function _getParentNode(domNode: HTMLCanvasElement): HTMLCanvasElement {
 function parseMaxStyle(styleValue: string | number, node: HTMLElement, parentProperty: string) {
   let valueInPixels: number;
   if (typeof styleValue === 'string') {
-    valueInPixels = parseInt(styleValue, 10);
+    valueInPixels = parseFloat(styleValue);
 
     if (styleValue.indexOf('%') !== -1) {
       // percentage * size in dimension
@@ -90,12 +90,17 @@ function getCanvasPosition(
   let box = false;
   let x, y;
   if (useOffsetPos(offsetX, offsetY, e.target)) {
-    x = offsetX;
-    y = offsetY;
+    // offsetX/Y include CSS zoom, the chart size does not.
+    const zoom = (canvas as HTMLCanvasElement & {currentCSSZoom?: number}).currentCSSZoom || 1;
+    x = offsetX / zoom;
+    y = offsetY / zoom;
   } else {
     const rect = canvas.getBoundingClientRect();
-    x = source.clientX - rect.left;
-    y = source.clientY - rect.top;
+    // clientX/Y and the rect include CSS transforms, the chart size does not.
+    const scaleX = rect.width / canvas.offsetWidth || 1;
+    const scaleY = rect.height / canvas.offsetHeight || 1;
+    x = (source.clientX - rect.left) / scaleX;
+    y = (source.clientY - rect.top) / scaleY;
     box = true;
   }
   return {x, y, box};

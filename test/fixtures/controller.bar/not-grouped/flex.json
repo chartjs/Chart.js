@@ -1,0 +1,46 @@
+{
+    "config": {
+        "type": "bar",
+        "data": {
+            "labels": ["2017", "2018", "2020", "2024", "2038"],
+            "datasets": [{
+                "backgroundColor": "#36A2EB",
+                "barPercentage": 0.5,
+                "barThickness": "flex",
+                "grouped": false,
+                "data": [2, null, 2, 3, 4]
+            }, {
+                "backgroundColor": "#FF6384",
+                "barThickness": "flex",
+                "grouped": false,
+                "data": [3, null, 4, 5, 6]
+            }]
+        },
+        "options": {
+            "responsive": false,
+            "scales": {
+                "x": {
+                    "type": "time",
+                    "offset": true,
+                    "display": false,
+                    "time": {
+                        "parser": "YYYY"
+                    },
+                    "ticks": {
+                        "source": "labels"
+                    }
+                },
+                "y": {
+                    "display": false,
+                    "beginAtZero": true
+                }
+            }
+        }
+    },
+    "options": {
+        "canvas": {
+            "height": 256,
+            "width": 512
+        }
+    }
+}

@@ -328,7 +328,7 @@ export default class LineElement<
     }
   }
 
-  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void {
+  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void {
     const options = this.options;
     if ((options.tension || options.cubicInterpolationMode === 'monotone') && !options.stepped && !this._pointsUpdated) {
       const loop = options.spanGaps ? this._loop : this._fullLoop;
@@ -377,7 +377,7 @@ export default class LineElement<
 	 * @param point - the reference point
 	 * @param property - the property to match on
 	 */
-  interpolate(point: PointElement, property: string): PointElement | undefined {
+  interpolate(point: PointElement, property: string): PointElement | PointElement[] | undefined {
     const options = this.options;
     const value = point[property];
     const points = this.points;

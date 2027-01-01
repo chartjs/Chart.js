@@ -14,7 +14,7 @@
 
 ## 4. P4: The bar controller in TypeScript
 
-- [ ] 4.1 Wait until P1, P2, #12334, #12331 and #12566 have merged. If rework-legend P18 has merged, convert its hook too. Close #12222 and #12335 with credit as superseded by P6 and P10 (design D9). (closing #12222 and #12335 is the orchestrator's)
+- [ ] 4.1 Wait until P1, P2, #12334, #12331 and #12566 have merged. Close #12222 and #12335 with credit as superseded by P6 and P10 (design D9). (closing #12222 and #12335 is the orchestrator's)
 - [x] 4.2 `git mv src/controllers/controller.bar.js src/controllers/controller.bar.ts`. Export `BarMeta`, `BarParsed` and `BarRuler` for sibling modules. Drop the unused `center` from `_calculateBarValuePixels`. Make no other change.
 - [x] 4.3 `tsc`, `pnpm lint-types`, every bar spec and fixture pass unchanged.
 
@@ -78,8 +78,8 @@ Built after P5 and before P6; the number was added after the design's pull reque
 ## 14. P14: minBarLength is the visible length
 
 - [ ] 14.1 Wait for rework-legend P18 (the hidden-item hook).
-- [ ] 14.2 Value specs: the three inputs in the pieces table. They fail on master. The 10 `minBarLength/*` fixtures are unchanged.
-- [ ] 14.3 Implement the rule; hidden items are those the rework-legend P18 hook leaves out of bounds.
+- [ ] 14.2 Value specs: the two inputs in the pieces table. They fail on master. The 10 `minBarLength/*` fixtures are unchanged.
+- [ ] 14.3 Implement the rule; hidden items are those for which `_isDataVisibleForValueScale` is false.
 - [ ] 14.4 Update `minBarLength` in `docs/charts/bar.md`: lines and the axis use data values. Release-note line. The pull request says `Closes #10487` and `Closes #7174`, and `Part of #11667`.
 
 ## 15. P15: Zero-length bars centre on their value
@@ -94,8 +94,8 @@ Built after P5 and before P6; the number was added after the design's pull reque
 
 ## 17. P17: index mode follows indexAxis
 
-- [x] 17.1 Interaction specs: the input in the pieces table (fails on master), and a radar chart in `index` mode (unchanged).
-- [x] 17.2 `index` mode without `axis` uses `chart.options.indexAxis` when it is `'x'` or `'y'`, else `'x'`. Update the `axis` comment in `src/types/index.ts` and `docs/configuration/interactions.md`, with a line for `nearest` on horizontal bars. Release-note line. The pull request says `Closes #10312`.
+- [ ] 17.1 Interaction specs: the input in the pieces table (fails on master), and a radar chart in `index` mode (unchanged).
+- [ ] 17.2 `index` mode without `axis` uses `chart.options.indexAxis` when it is `'x'` or `'y'`, else `'x'`. Update the `axis` comment in `src/types/index.d.ts` and `docs/configuration/interactions.md`, with a line for `nearest` on horizontal bars. Release-note line. The pull request says `Closes #10312`.
 
 ## 18. P18: The bar drawn on top wins
 

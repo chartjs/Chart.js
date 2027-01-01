@@ -1,7 +1,7 @@
 import {_lookupByKey, _rlookupByKey} from '../helpers/helpers.collection.js';
 import {getRelativePosition} from '../helpers/helpers.dom.js';
-import {_angleBetween, getAngleFromPoint} from '../helpers/helpers.math.js';
-import {_isPointInArea, isNullOrUndef} from '../helpers/index.js';
+import {_angleBetween, getAngleFromPoint, TAU} from '../helpers/helpers.math.js';
+import {_isPointInArea, isNullOrUndef, valueOrDefault} from '../helpers/index.js';
 import type PrivateChart from './core.controller.js';
 import type Element from './core.element.js';
 import type {
@@ -34,6 +34,16 @@ function getAreaCenter(element: InteractionElement, area: ChartArea, useFinalPos
 /** The data elements, read by the lookup helpers through their axis keys. */
 type LookupTable = Record<string, number>[];
 
+/** Steps from `start` to the closest defined value in the direction of `step`, 0 when there is none. */
+function distanceToDefined(parsed: Record<string, unknown>[], axis: string, start: number, step: 1 | -1): number {
+  for (let i = start; i >= 0 && i < parsed.length; i += step) {
+    if (!isNullOrUndef(parsed[i][axis])) {
+      return Math.abs(i - start);
+    }
+  }
+  return 0;
+}
+
 /**
  * Helper function to do binary search when possible
  * @param metaset - the dataset meta
@@ -55,18 +65,9 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
         const {vScale} = controller._cachedMeta;
         const {_parsed} = metaset as {_parsed: Record<string, unknown>[]};
 
-        const distanceToDefinedLo = (_parsed
-          .slice(0, result.lo + 1)
-          .reverse()
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.lo -= Math.max(0, distanceToDefinedLo);
-
-        const distanceToDefinedHi = (_parsed
-          .slice(result.hi)
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.hi += Math.max(0, distanceToDefinedHi);
+        // With `parsing: false`, `_parsed` is the user's array and can be shorter than `data` until the next update
+        result.lo -= distanceToDefined(_parsed, vScale.axis, Math.min(result.lo, _parsed.length - 1), -1);
+        result.hi += distanceToDefined(_parsed, vScale.axis, result.hi, 1);
       }
       return result;
     } else if ((controller as {_sharedOptions?: unknown})._sharedOptions) {
@@ -76,8 +77,10 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
       const el = data[0] as InteractionElement;
       const range = typeof el.getRange === 'function' && el.getRange(axis as 'x' | 'y');
       if (range) {
-        const start = lookupMethod(data as unknown as LookupTable, axis, value - range);
-        const end = lookupMethod(data as unknown as LookupTable, axis, value + range);
+        // Where the pixels descend (e.g. a reversed x scale, or a linear y scale without reverse), the low index is at the high pixel
+        const delta = iScale._reversePixels ? -range : range;
+        const start = lookupMethod(data as unknown as LookupTable, axis, value - delta);
+        const end = lookupMethod(data as unknown as LookupTable, axis, value + delta);
         return {lo: start.lo, hi: end.hi};
       }
     }
@@ -159,7 +162,11 @@ function getIntersectItems(
     }
     if (!includeInvisible) {
       const areaCenter = getAreaCenter(element, chart.chartArea, useFinalPosition);
-      const visible = areaCenter === undefined ? _isPointInArea(element, chart.chartArea, 0) : areaCenter !== null;
+      // The x/y of an arc is the centre of the whole circle. On a doughnut with a small circumference
+      // that is outside the chart area while the arc is inside, so its own centre point counts too.
+      const visible = areaCenter === undefined
+        ? _isPointInArea(element, chart.chartArea, 0) || _isPointInArea(element.getCenterPoint(useFinalPosition), chart.chartArea, 0)
+        : areaCenter !== null;
       if (!visible) {
         return;
       }
@@ -183,13 +190,18 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
   let items: InteractionItem[] = [];
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
-    const {startAngle, endAngle} = element.getProps(['startAngle', 'endAngle'], useFinalPosition) as {
+    const arc = element.getProps(['x', 'y', 'startAngle', 'endAngle', 'circumference'], useFinalPosition) as Point & {
       startAngle: number;
       endAngle: number;
+      circumference?: number;
     };
-    const {angle} = getAngleFromPoint(element, {x: position.x, y: position.y});
+    const {startAngle, endAngle, circumference} = arc;
+    const {angle} = getAngleFromPoint(arc, position);
+    // A full circle starts and ends at the same angle, which _angleBetween would only match at that angle
+    const fullCircle = valueOrDefault(circumference, endAngle - startAngle) >= TAU;
 
-    if (_angleBetween(angle, startAngle, endAngle)) {
+    // _angleBetween includes the endpoints, even for an arc with no angular span.
+    if (fullCircle || (startAngle !== endAngle && _angleBetween(angle, startAngle, endAngle))) {
       items.push({element, datasetIndex, index});
     }
   }
@@ -256,7 +268,7 @@ function getNearestCartesianItems(
     }
   }
 
-  evaluateInteractionItems(chart, axis, position, evaluationFunc);
+  evaluateInteractionItems(chart, axis, position, evaluationFunc, intersect);
   return items;
 }
 
@@ -312,7 +324,7 @@ function getAxisItems(
       items.push({element, datasetIndex, index});
       intersectsItem = intersectsItem || element.inRange(position.x, position.y, useFinalPosition);
     }
-  });
+  }, true); // every element whose range covers the position, not only the nearest ones
 
   // If we want to trigger on an intersect and we don't have any items
   // that intersect the position, return nothing
@@ -320,14 +332,6 @@ function getAxisItems(
     return [];
   }
   return items;
-}
-
-/**
- * The axis `index` mode measures along when `axis` is not set: the chart's `indexAxis` when it is
- * 'x' or 'y' (vertical or horizontal bars), else 'x' (a radial chart's 'r').
- */
-function getIndexModeAxis(chart: Chart): 'x' | 'y' {
-  return chart.options.indexAxis === 'y' ? 'y' : 'x';
 }
 
 /**
@@ -351,7 +355,8 @@ export default {
 		 */
     index(chart: Chart, e: Event, options: InteractionOptions, useFinalPosition?: boolean): InteractionItem[] {
       const position = getRelativePosition(e, chart);
-      const axis = options.axis || getIndexModeAxis(chart);
+      // Default axis for index mode is 'x' to match old behaviour
+      const axis = options.axis || 'x';
       const includeInvisible = options.includeInvisible || false;
       const items = options.intersect
         ? getIntersectItems(chart, position, axis, useFinalPosition, includeInvisible)

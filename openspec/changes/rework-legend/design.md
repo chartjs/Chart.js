@@ -63,7 +63,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
   - `chart._hiddenIndices`, set by `toggleDataVisibility`, keyed by data index and shared by all datasets;
   - `meta.data[i].hidden`, set by `hide(datasetIndex, dataIndex)`.
 
-  `_updateHiddenIndices()` shifts the first for push, splice and shift. Replacing the labels array keeps the old indices (#10120; probe: after hiding `a` and replacing with `[b, c]`, `b` is hidden).
+  `_updateHiddenIndices()` shifts the first for push, splice and shift. Replacing the labels array keeps the old indices (#10120; probe: after hiding `a` and replacing with `[b, c]`, `b` is hidden). This change leaves that as it is (decisions 8 and 27).
 - `getMinMax()` in `core.datasetController.js` never asks whether a data item is hidden. A hidden bar collapses to its base on purpose (#7870) but still counts towards the value axis (#11949; probe: y max stays 100). polarArea already leaves hidden data out of its own `getMinMax`.
 
 ### Types
@@ -147,21 +147,14 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
    - At the start of `update()`, the dropped items only get `active = false` (and in mode `'dataset'` the dataset element too, when none of its items is kept), with no un-hover animation: the update animates them in its own mode, so the hide transition keeps its colours. The controller's private `_clearHoverStyle(element, index)` does it, and gives an element of a controller that shares its options (line points, bars) the shared options back, because the update animates those and leaves an element's own hover options alone. `_updateHoverStyles` stays as it was. Hidden items reach its deactivated set only when visibility changed without an update, and there the un-hover animation is the right one for an element that is still drawn.
    - The replay at the end of `update()` moves into a helper, and so does the filter at its start, so `update()` does not grow. It is at the max-statements limit.
    - The tooltip calls the same private method for its code-set elements in P13, as a built-in plugin may.
-8. **Hidden state is re-keyed by label only when the labels array is replaced.** At update, when `data.labels` is a different array and something is hidden:
-   - each hidden index is moved to its label's index in the new array;
-   - equal labels match by occurrence, and arrays are compared by content;
-   - a hidden label that is gone is dropped.
-
-   The re-key runs first, and the array-mutation shifts recorded since the last update are discarded, because the labels describe the new order. The old labels are copied only while something is hidden. The comparison lives in a helper, not in `update()`. Wrappers that pass a new but equal array on every render keep their state, because the move is the identity.
-
-   Rejected:
-   - resetting on a new array, because wrappers would lose state on every render;
-   - keying everything by label, because it breaks charts without labels or with duplicate labels.
+8. **Hidden state stays by index when the labels array is replaced.** Array methods on the data (`push`, `splice`, `shift`) move it, as before. An application that replaces the data and wants its items to stay hidden by label sets that itself with `toggleDataVisibility`. The first version of this design moved the state by label in P17; decision 27 withdrew it.
 9. **The legend callbacks use a no-infer alias** (`[T][T extends any ? 0 : never]`) for `TType` in `this` and `legend`. The built-in `NoInfer` needs TypeScript 5.4, and the repository supports `^4.7.4`.
-10. **Hidden bars leave the value axis.**
-    - A protected controller hook says whether a data item is left out of bounds. It is false in the base class. In the bar controller it is `!getDataVisibility(i) || meta.data[i]?.hidden`, so both kinds of hidden item count.
+10. **Hidden bars leave the value axis and the stack totals.**
+    - A protected controller hook, `_isDataVisibleForValueScale`, says whether a data item counts. It is true in the base class. The bar controller answers with `_isDataVisible(i)`, so both kinds of hidden item are left out.
     - `getMinMax()` checks it only for the value axis. The index axis' sorted fast path would trim only the first and last categories.
-    - This matches polarArea. Line and scatter do not hide such points, so they are unchanged.
+    - `updateStacks` stores `null` for such an item. Without that, a hidden bar under a visible one would still stretch the value axis. Bars stacked on it move toward the base, and so does a line on the same stack.
+    - A hidden bar collapses inside the scale's pixel range, also when its own value is now outside it.
+    - This matches polarArea for `toggleDataVisibility`; polarArea still counts items hidden with `hide()`. Line and scatter do not hide their own points this way.
 11. **The legend symbol offset is `labels.boxYOffset`.** #12242 calls it `pointStyleYOffset`, and its types declare `datasetRadiusBuffer`, but it moves box symbols too. The name sits next to `boxWidth` and `boxHeight`. #11884 is answered by the option, not by moving the text: measured, the ink sits 0.4–0.8 px above the symbol's centre at 12–24 px, and moving it would change every legend image.
 12. **Text decoration is a legend item property.** `LegendItem.textDecoration` (`'line-through' | 'underline' | 'none'`), with the hidden default kept, plus `labels.decorationWidth` (default 2).
     - `renderText` already supports `underline` and `decorationWidth`, and the types already declare them. Only the legend changes.
@@ -181,13 +174,13 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
     - It goes after P1 to P6, because those PRs and pieces edit `plugin.legend.js`, and converting first would make every open PR conflict.
     - It goes before P9, so that the refactor and every later legend piece are written and type-checked in TypeScript, and the private hit-box fields get an interface from the start.
     - It is a refactor with no behaviour change, done like the earlier conversions of the config helpers (#11121) and the canvas helpers (#11100): the file is renamed in the same commit as its annotations, so git still sees a rename.
-    - The public types stay in `src/types/index.d.ts` (`LegendElement`, `LegendItem`, `LegendOptions`), which is copied to `dist/types`. The `.ts` file imports them as types and adds an interface only for its own internal shapes.
+    - The public types stay in `src/types/index.ts` (`LegendElement`, `LegendItem`, `LegendOptions`), which is copied to `dist/types`. The `.ts` file imports them as types and adds an interface only for its own internal shapes.
     - Renaming the file on master gives 124 errors, all in that file: 121 are TS2339 (fields assigned in the constructor and not declared) and 3 are TS2345.
     - #11825 and #12242 rebase onto it; #12242 is ported by its author when it becomes P14.
 
 
 17. **P13 ships as a fix in a patch release, with a release-note line.** The tooltip and hover style the pointer started end outside the chart area. For the pointer this restores the behaviour before 3.7.
-18. **P17 and P18 ship in 4.7.0, each with a release-note line.**
+18. **P18 ships in 4.7.0, with a release-note line.**
 19. **P14's option is `labels.boxYOffset`.**
 20. **P15 adds `labels.decorationWidth`** (default 2), not a width that scales with the font.
 21. **#11825 rebases onto P19 and P9, and drops its copies of the #11280 and #11824 fixes.** Overflow (#10893, #11397, #12129) is designed next, for 4.8.
@@ -202,6 +195,37 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 26. **P12 lands before #12547 (the radar/polarArea TypeScript conversion); #12547 rebases over `_isDataVisible` in controller.polarArea.**
 
+### Decided by the user (2026-12-31)
+
+27. **P17, "hidden state follows replaced labels", is withdrawn.** It was built in #12858, which was closed without merging ([the reasons given there](https://github.com/chartjs/Chart.js/pull/12858#issuecomment-8236980507)), and #10120 was closed as not planned. The number P17 is not used again.
+
+    P17 moved each hidden index to its label's index at the update after `data.labels` was replaced by another array. Equal labels matched by occurrence, and a hidden label that was gone was dropped.
+
+    Why it was withdrawn:
+    - Applications can do this themselves on master. Setting the hidden items with `toggleDataVisibility` gave the right result in each of the three call orders tested: before setting the new data, between setting it and `update()`, and after an `update()` (0 of 1536 cases wrong in each). The cases: labels `[a, b, c]` with every set of them hidden, every ordered choice of one to four of `a` to `d` as the new labels, and three sets the application then wants hidden (the same items, those and `d`, or those of `a` to `c` that were visible). For unique string or number labels, about ten lines keep the items hidden by label; dates and multi-line labels must be compared by their content instead:
+
+      ```js
+      function replaceData(chart, next) {
+        const hidden = chart.data.labels.filter((_, i) => !chart.getDataVisibility(i));
+        chart.data = next;
+        next.labels.forEach((label, i) => {
+          if (chart.getDataVisibility(i) === hidden.includes(label)) {
+            chart.toggleDataVisibility(i);
+          }
+        });
+        chart.update();
+      }
+      ```
+    - It broke applications that already do. With #12858, setting the new data, toggling the items that differ and then calling `update()` was wrong in 752 of the same 1536 cases. The example a maintainer gave in #10120, a React application that keeps the hidden state itself, broke too. Moving the hidden state as soon as `toggleDataVisibility` or `getDataVisibility` is called repairs the first, but not the example.
+    - The chart cannot tell every case apart. In that example the application toggles the new indices and updates while the chart still has the old labels. Those are the same calls as when a user shows one item and hides another, so no version gets both right. The application knows how its new data relates to the old.
+    - There was little demand: #10120 had 2 comments and no reactions since 2022.
+
+    Also rejected, when P17 was designed:
+    - resetting the hidden state on a new array, because wrappers that pass a new array on every render would lose it each time;
+    - keying everything by label, because it breaks charts without labels or with duplicate labels.
+
+    No other piece used P17's code. P18 is unchanged and no longer waits for it.
+
 ### What the review changed
 
 - The separate `_layout` became private fields on the hit boxes. The title layout piece was dropped, because its test passed on master (complexity review).
@@ -212,7 +236,6 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 - P12's spec moved from the box size to the extent of the items, because a `fullSize` box takes the full height (root-cause review).
 - #11280 moved from P3 to P16. P3 also covers the default `'center'` title position (root-cause review).
 - P15 no longer changes `renderText` (architecture review).
-- P17 re-keys before the mutation shifts and discards them (rule-readers review).
 - P18 also counts items hidden with `hide(datasetIndex, dataIndex)` (rule-readers review).
 - `index.d.ts`'s `onClick` doc line joined P6 (rule-readers review).
 - #11978, #11806, #11937, #9773, #11319, #12179, #11609, #10280, #3787, #12030, #11425 and #11429 are accounted for. #11571, #11658, #11885 and #4438 are no longer claimed as built (scope review).
@@ -221,7 +244,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 - **Counts that change between fit and draw** (a `generateLabels` that reads the scales, which is the workaround for #11194) draw only the items with a hit box. Today they draw at guessed positions. P1 and P9 have a spec for it.
 - **The pointer rule (P13) changes visible behaviour.** With `intersect: false`, the tooltip now hides when the pointer moves over the axes or the legend. It ships as a fix with a release-note line (Decision 17).
-- **Data visibility (P17, P18) changes defaults** for charts that replace labels or hide bars. That is why they are minor releases with a release-note line.
+- **Data visibility (P18) changes defaults** for charts that hide bars. That is why it is a minor release with a release-note line.
 - **#11825 must rebase onto P19 and P9.** It changes 666 lines of `plugin.legend.js` and re-implements two fixes this change makes. Its author is asked to build pages as ranges of hit-box lines.
 
 ## Pieces
@@ -239,20 +262,20 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 | P19 | refactor: `plugin.legend.js` becomes `plugin.legend.ts`; class fields, method signatures and an internal hit-box interface are typed; public types stay in `src/types/index.d.ts` | `src/plugins/plugin.legend.js` → `src/plugins/plugin.legend.ts`; `src/core/core.layouts.js` (JSDoc only) | none (no behaviour change): `tsc` reports no errors in the file (124 on a plain rename), `pnpm lint-types` passes, every legend spec and fixture is unchanged | ~250 | P6 (same file); P8 only for order | | |
 | P9 | refactor: the hit boxes carry what drawing needs; drawing reads them | `src/plugins/plugin.legend.ts`, `test/specs/plugin.legend.spec.js` | `measureText` count during `draw()` is 0 for a legend without hidden or decorated items (master > 0); every legend fixture unchanged | ~220 | P19 (same file) | #9342 | |
 | P10 | Rows as tall as their tallest item; an item at least as tall as its symbol; an array label as wide as its widest line in a top or bottom legend | same | three-line label in a top legend: the next row starts below line 3 (master overlaps); `boxHeight: 40` with a two-line label in a left legend: the next item starts below the box (master overlaps); a top legend's array label: hit box and `lineWidths` follow the widest line (master measures the joined string) | ~60 | P9 | | #11824 |
-| P11 | Wrap within `maxWidth` / `maxHeight` | same, plus `docs/configuration/legend.md` | right legend with `maxHeight: 100`: every hit box within 100 px of the first, in two or more columns (master: one column to 400 px); top legend with `maxWidth: 150`: every row within 150 px | ~50 | P10 | | #11805 |
+| P11 | Wrap within `maxWidth` / `maxHeight` | same, plus `docs/configuration/legend.md` and the `maxWidth`/`maxHeight` comments in `src/types/index.ts` | right legend with `maxHeight: 100`: every hit box within 100 px of the first, in two or more columns (master: one column to 400 px); top legend with `maxWidth: 150`: every row within 150 px | ~50 | P10 | | #11805 |
 | P12 | Hidden data is not active | `src/core/core.controller.js`, `src/core/core.datasetController.js`, `src/controllers/controller.bar.js`, `src/controllers/controller.doughnut.js`, `src/controllers/controller.polarArea.js`, `test/specs/core.controller.spec.js`, `docs/developers/api.md`, `docs/samples/legend/html.md` (hide/show instead of setDatasetVisibility + update), `etc/chart.js.api.md`, `etc/chart.js-helpers.api.md` | hovered line, `hide(0)`: border alpha at mid-animation is below its start; a slice hidden from the legend is not in `getActiveElements()`; a code-set point is back to `radius` after `hide(0)` | 176 source lines (+168/−8) | P6 (same file), P8 (same sample); #12391 | | #10882 |
 | P13 | The pointer's active elements end outside the chart area | `src/plugins/plugin.tooltip.js`, `src/core/core.controller.js`, `test/specs/plugin.tooltip.tests.js`, `test/specs/core.controller.tests.js`, `docs/configuration/tooltip.md`, `docs/configuration/interactions.md` | pie: hover a slice, move onto a legend item: tooltip active 0 (master 1); back on the slice: 1; a legend `onHover` that sets the already-active element keeps the tooltip | ~200 | P12 (same file); #12275 (same file, 4.6.3) | | #11801 |
-| P14 | feat: `labels.boxYOffset` (#12242 renamed) | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md`, `docs/samples/legend/point-style.md`, fixture | #12242's spec (the symbol moves, the text does not) | ~60 | P11 (same file); the author's rename; 4.7.0 | | #11884 |
-| P15 | feat: `LegendItem.textDecoration`, `labels.decorationWidth`; a legend item styling sample | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md`, `docs/samples/legend/item-style.md` | underline drawn; strike width 1 with `decorationWidth: 1` (master always 2); `'none'` on a hidden item draws no line | ~80 | P14 (same file); 4.7.0 | #11571, #11941 | #11692, #11725 |
-| P16 | feat: legend `padding` | `src/plugins/plugin.legend.ts`, `src/types/index.d.ts`, `docs/configuration/legend.md` | the gap between a top legend and the chart area grows by `padding.bottom`; `align: 'start'` with `padding.left: 20` moves the first item 20 px right | ~60 | P15 (same file); 4.7.0 | | #11740, #11280 |
-| P17 | feat: hidden state follows replaced labels | `src/core/core.controller.js`, `test/specs/core.controller.tests.js`, `docs/developers/api.md` | hide `a`, replace with `[b, c]`: `b` visible (master hidden); equal new array keeps it; splice plus replaced labels hides the right item; existing mutation specs stay green | ~150 | P13 (same file); 4.7.0 | | #10120 |
-| P18 | feat: hidden bars leave the value axis | `src/core/core.datasetController.js`, `src/controllers/controller.bar.js`, `test/specs/controller.bar.tests.js`, `docs/developers/api.md` | bar `[10, 100]`: `toggleDataVisibility(1)` and `hide(0, 1)` each give y max below 100 (master 100) | ~100 | P17 (same doc); #12332, #12241 and the 4.6.3 bar PRs (#12335, #12334, #12331, #12263) on the same files; 4.7.0 | #11949 | |
+| P14 | feat: `labels.boxYOffset` (#12242 renamed) | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/point-style.md`, fixture | #12242's spec (the symbol moves, the text does not) | ~60 | P11 (same file); the author's rename; 4.7.0 | | #11884 |
+| P15 | feat: `LegendItem.textDecoration`, `labels.decorationWidth`; a legend item styling sample | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md`, `docs/samples/legend/item-style.md` | underline drawn; strike width 1 with `decorationWidth: 1` (master always 2); `'none'` on a hidden item draws no line | ~80 | P14 (same file); 4.7.0 | #11571, #11941 | #11692, #11725 |
+| P16 | feat: legend `padding` | `src/plugins/plugin.legend.ts`, `src/types/index.ts`, `docs/configuration/legend.md` | the gap between a top legend and the chart area grows by `padding.bottom`; `align: 'start'` with `padding.left: 20` moves the first item 20 px right | ~60 | P15 (same file); 4.7.0 | | #11740, #11280 |
+| P18 | feat: hidden bars leave the value axis and stack totals | `src/core/core.datasetController.js`, `src/controllers/controller.bar.ts`, `test/specs/controller.bar.spec.js`, `docs/developers/api.md`, `etc/chart.js.api.md`, `etc/chart.js-helpers.api.md` | bar `[10, 100]`: `toggleDataVisibility(1)` and `hide(0, 1)` each give y max below 100 (master 100) | ~100 | #12332, #12241 and the 4.6.3 bar PRs (#12335, #12334, #12331, #12263) on the same files; 4.7.0 | #11949 | |
 
 **In parallel:**
 - P7 needs only P6's line in `index.d.ts`.
 - P8 needs only P6.
-- The legend chain (P19 → P9 → P10 → P11 → P14 → P15 → P16) and the controller chain (P12 → P13 → P17) run beside each other after P6. P19 comes first in the legend chain although its number is last, because piece numbers were fixed when the design's pull request opened.
+- The legend chain (P19 → P9 → P10 → P11 → P14 → P15 → P16) and the controller chain (P12 → P13) run beside each other after P6. P19 comes first in the legend chain although its number is last, because piece numbers were fixed when the design's pull request opened.
 - P18 can be built beside P14 to P16.
+- There is no P17: it was withdrawn (decision 27), and the other pieces keep their numbers.
 - P2 to P5 all build on P1, and they are ordered only by the file they share.
 
 ### Issues completed by no piece, and why
@@ -268,6 +291,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
   - #4438 and #11885 (the P15 sample);
   - #11609 (array labels, and the HTML legend);
   - #10280 (`padding`, after P16);
+  - #10120 (`toggleDataVisibility` after replacing the data, decision 27; closed as not planned);
   - #11806 (`textDirection` sets the canvas `direction`, as a maintainer showed);
   - #3787 (`position: 'chartArea'`).
 - **Not a legend bug:**
@@ -285,7 +309,7 @@ Each bug was reproduced on master ab3ac077 with a probe spec. Each comes from th
 
 - **P1 → P4, P9:** drawing places item `i` in `legendHitBoxes[i].row` (horizontal) or `.col` (vertical). An item without a hit box is not drawn.
 - **P4 → P9:** an item's text area runs from after its symbol to the next column's left edge minus `labels.padding`. For the last column, it runs to the legend's right edge. The hit box covers the symbol and the text inside that area.
-- **P19 → P9 and every later legend piece:** the plugin is `src/plugins/plugin.legend.ts`; its internal shapes have interfaces in that file, and its public types come from `src/types/index.d.ts`.
+- **P19 → P9 and every later legend piece:** the plugin is `src/plugins/plugin.legend.ts`; its internal shapes have interfaces in that file, and its public types come from `src/types/index.ts`.
 - **P9 → P10, P11, P14, P15, P16:**
   - `fit()` writes each hit box's size, row or column, and the private `_text.width` it measured. What every item shares (the label font, `boxWidth`, `boxHeight`, the one-line `itemHeight`, `usePointStyle` and `pointStyleWidth`) it keeps once on the legend, in private `_labelLayout`.
   - `adjustHitBoxes()` writes the absolute positions: the hit box's, `_text` (`x`, `y`, `align`, after right-to-left mirroring) and `_symbol` (`x`, `y`: the box's top left corner, or the point style's center).

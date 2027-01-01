@@ -2,7 +2,7 @@
     "name": "chart.js",
     "homepage": "https://www.chartjs.org",
     "description": "Simple HTML5 charts using the canvas element.",
-    "version": "4.6.2",
+    "version": "4.6.4",
     "license": "MIT",
     "type": "module",
     "sideEffects": [
@@ -108,7 +108,6 @@
         "eslint-plugin-html": "^7.1.0",
         "eslint-plugin-markdown": "^3.0.0",
         "esm": "^3.2.25",
-        "glob": "^8.0.3",
         "luxon": "^3.0.1",
         "moment": "^2.29.4",
         "moment-timezone": "^0.5.34",

@@ -18,7 +18,7 @@ Globally:
 
 ```javascript
 let chart = new Chart(ctx, {
-    type: ...
+    type: ...,
     data: {
         labels: ['January', 'February', 'March', 'April', 'May', 'June'],
         datasets: ...
@@ -30,8 +30,8 @@ As part of axis definition:
 
 ```javascript
 let chart = new Chart(ctx, {
-    type: ...
-    data: ...
+    type: ...,
+    data: ...,
     options: {
         scales: {
             x: {

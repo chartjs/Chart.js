@@ -15,6 +15,8 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `mode` | `string` | `interaction.mode` | Sets which elements appear in the tooltip. [more...](interactions.md#modes).
 | `intersect` | `boolean` | `interaction.intersect` | If true, the tooltip mode applies only when the mouse position intersects with an element. If false, the mode will be applied at all times.
 | `position` | `string` | `'average'` | The mode for positioning the tooltip. [more...](#position-modes)
+| `animation` | `object`\|`false` | `{duration: 400, easing: 'easeOutQuart'}` | Default timing for [tooltip animations](#tooltip-animations).
+| `animations` | `object`\|`false` | | [Animation settings by property](#tooltip-animations). Set to `false` to disable all tooltip animations.
 | `callbacks` | `object` | | See the [callbacks section](#tooltip-callbacks).
 | `itemSort` | `function` | | Sort tooltip items. [more...](#sort-callback)
 | `filter` | `function` | | Filter tooltip items. [more...](#filter-callback)
@@ -41,12 +43,12 @@ The `titleFont`, `bodyFont` and `footerFont` options default to the `Chart.defau
 | `displayColors` | `boolean` | `true` | If true, color boxes are shown in the tooltip.
 | `boxWidth` | `number` | `bodyFont.size` | Width of the color box if displayColors is true.
 | `boxHeight` | `number` | `bodyFont.size` | Height of the color box if displayColors is true.
-| `boxPadding` | `number` | `1` | Padding between the color box and the text.
+| `boxPadding` | `number` | `0` | Padding between the color box and the text.
 | `usePointStyle` | `boolean` | `false` | Use the corresponding point style (from dataset options) instead of color boxes, ex: star, triangle etc. (size is based on the minimum value between boxWidth and boxHeight).
 | `borderColor` | [`Color`](../general/colors.md) | `'rgba(0, 0, 0, 0)'` | Color of the border.
 | `borderWidth` | `number` | `0` | Size of the border.
 | `rtl` | `boolean` | | `true` for rendering the tooltip from right to left.
-| `textDirection` | `string` | canvas' default | This will force the text direction `'rtl'` or `'ltr'` on the canvas for rendering the tooltips, regardless of the css specified on the canvas
+| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the tooltip text, regardless of the CSS `direction` of the canvas. It affects the order of mixed right-to-left and left-to-right text, and the place of punctuation and numbers; it does not move the color boxes or the lines, which `rtl` does. See [right-to-left text](./legend.md#right-to-left-text).
 | `xAlign` | `string` | `undefined` | Position of the tooltip caret in the X direction. [more](#tooltip-alignment)
 | `yAlign` | `string` | `undefined` | Position of the tooltip caret in the Y direction. [more](#tooltip-alignment)
 
@@ -55,6 +57,28 @@ If you need more visual customizations, please use an [HTML tooltip](../samples/
 :::
 
 The tooltip that the pointer opens closes when the pointer leaves the chart area, for example onto the legend or an axis. A tooltip opened with [`chart.tooltip.setActiveElements()`](../samples/advanced/programmatic-events.md) stays outside the chart area until it is changed, until a pointer event inside the chart area takes it over, or until its data is hidden or removed, so a legend `onHover` can show one for its item.
+
+### Tooltip Animations
+
+Setting `options.plugins.tooltip.animation.duration` to `0` makes the tooltip move and resize immediately. It still fades in and out because `options.plugins.tooltip.animations.opacity.duration` has its own default of 200 ms.
+
+This example turns off the fade while keeping the tooltip's movement animated.
+
+```js
+const chart = new Chart(ctx, {
+  type: 'bar',
+  data,
+  options: {
+    plugins: {
+      tooltip: {
+        animations: {
+          opacity: false
+        }
+      }
+    }
+  }
+});
+```
 
 ### Position Modes
 
@@ -219,38 +243,21 @@ const chart = new Chart(ctx, {
 
 ### Tooltip Item Context
 
-The tooltip items passed to the tooltip callbacks implement the following interface.
+Tooltip callbacks receive [`TooltipItem`](../api/interfaces/TooltipItem.md) objects. See the [`TooltipCallbacks`](../api/interfaces/TooltipCallbacks.md) API reference for exact callback signatures.
 
-```javascript
-{
-    // The chart the tooltip is being shown on
-    chart: Chart
+| Property | Description |
+| --- | --- |
+| `chart` | The chart showing the tooltip. |
+| `label` | The label for this data point. |
+| `raw` | The original data point from the dataset. Its shape depends on the [input data](../general/data-structures.md). |
+| `parsed` | The value the chart controller uses after parsing. The shape depends on the chart type. |
+| `formattedValue` | The value formatted as a string for display. |
+| `dataset` | The dataset that contains the data point. |
+| `datasetIndex` | The index of the dataset in the chart. |
+| `dataIndex` | The index of the data point within the dataset. |
+| `element` | The chart element for the data point, such as a point, arc, or bar. |
 
-    // Label for the tooltip
-    label: string,
-
-    // Parsed data values for the given `dataIndex` and `datasetIndex`
-    parsed: object,
-
-    // Raw data values for the given `dataIndex` and `datasetIndex`
-    raw: object,
-
-    // Formatted value for the tooltip
-    formattedValue: string,
-
-    // The dataset the item comes from
-    dataset: object
-
-    // Index of the dataset the item comes from
-    datasetIndex: number,
-
-    // Index of this data item in the dataset
-    dataIndex: number,
-
-    // The chart element (point, arc, bar, etc.) for this tooltip item
-    element: Element,
-}
-```
+For example, if a doughnut dataset contains `[10, 20]`, the first item's `raw` and `parsed` values are both the number `10`. Its `formattedValue` is the string `'10'`.
 
 ## External (Custom) Tooltips
 
@@ -332,7 +339,7 @@ const myPieChart = new Chart(ctx, {
                     tooltipEl.style.left = position.left + window.pageXOffset + tooltipModel.caretX + 'px';
                     tooltipEl.style.top = position.top + window.pageYOffset + tooltipModel.caretY + 'px';
                     tooltipEl.style.font = bodyFont.string;
-                    tooltipEl.style.padding = tooltipModel.padding + 'px ' + tooltipModel.padding + 'px';
+                    tooltipEl.style.padding = tooltipModel.options.padding + 'px ' + tooltipModel.options.padding + 'px';
                     tooltipEl.style.pointerEvents = 'none';
                 }
             }
@@ -442,7 +449,7 @@ new Chart(ctx, {
 })
 ```
 
-See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements)`, so that cut-off bars are placed in their visible part.
+See [samples](/samples/tooltip/position.md) for a more detailed example. A custom positioner that builds on a built-in one calls it with the tooltip as `this`, for example `Tooltip.positioners.average.call(this, elements, eventPosition)`, so that cut-off bars are placed in their visible part.
 
 If you're using TypeScript, you'll also need to register the new mode:
 

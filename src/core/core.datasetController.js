@@ -1,6 +1,7 @@
+import animator from './core.animator.js';
 import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
-import {isArray, isFinite, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
+import {_hasOwn, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
 import {createContext, sign} from '../helpers/index.js';
 
@@ -99,10 +100,37 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
+/**
+ * @param {DatasetController} controller - Controller owning the data elements
+ * @param {number} index - Element index, not necessarily an object key
+ * @return The original value before parsing.
+ */
+export function getRaw(controller, index) {
+  // 1. Array entries are already in element order, including arrays of points.
+  const data = controller.getDataset().data;
+  if (data === controller._data || !isObject(data)) {
+    return data[index];
+  }
+
+  // 2. Object keys need not match indices. Read the unparsed value stored
+  // by convertObjectDataToArray rather than enumerating the keys again.
+  const point = controller._data[index];
+  const meta = controller._cachedMeta;
+  return meta.iScale === meta.vScale ? point : point && point[valueAxisKey(meta)];
+}
+
+/** The property holding the original value in a converted object entry. */
+function valueAxisKey(meta) {
+  return meta.vScale.axis === 'x' ? 'x' : 'y';
+}
+
 function convertObjectDataToArray(data, meta) {
-  const {iScale, vScale} = meta;
-  const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
-  const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
+  // Radial charts share one scale or have no scales (doughnut and pie).
+  if (meta.iScale === meta.vScale) {
+    return Object.values(data);
+  }
+  const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
+  const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
@@ -138,8 +166,9 @@ function getOrCreateStack(stacks, stackKey, indexValue) {
   return subStack[indexValue] || (subStack[indexValue] = {});
 }
 
-function getLastIndexInStack(stack, vScale, positive, type) {
-  for (const meta of vScale.getMatchingVisibleMetas(type).reverse()) {
+function getLastIndexInStack(stack, metas, positive) {
+  for (let i = metas.length - 1; i >= 0; --i) {
+    const meta = metas[i];
     const value = stack[meta.index];
     if ((positive && value > 0) || (!positive && value < 0)) {
       return meta.index;
@@ -151,11 +180,17 @@ function getLastIndexInStack(stack, vScale, positive, type) {
 
 function updateStacks(controller, parsed) {
   const {chart, _cachedMeta: meta} = controller;
-  const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
   const {iScale, vScale, index: datasetIndex} = meta;
+  // Doughnut and pie datasets have no scales to stack on
+  if (!parsed.length || !vScale) {
+    return;
+  }
+
+  const stacks = chart._stacks || (chart._stacks = {}); // map structure is {stackKey: {datasetIndex: value}}
   const iAxis = iScale.axis;
   const vAxis = vScale.axis;
   const key = getStackKey(iScale, vScale, meta);
+  const visibleMetas = vScale.getMatchingVisibleMetas(meta.type);
   const ilen = parsed.length;
   let stack;
 
@@ -166,8 +201,8 @@ function updateStacks(controller, parsed) {
     stack = itemStacks[vAxis] = getOrCreateStack(stacks, key, index);
     stack[datasetIndex] = value;
 
-    stack._top = getLastIndexInStack(stack, vScale, true, meta.type);
-    stack._bottom = getLastIndexInStack(stack, vScale, false, meta.type);
+    stack._top = getLastIndexInStack(stack, visibleMetas, true);
+    stack._bottom = getLastIndexInStack(stack, visibleMetas, false);
 
     const visualValues = stack._visualValues || (stack._visualValues = {});
     visualValues[datasetIndex] = value;
@@ -243,6 +278,17 @@ const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({},
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};
 
+function cancelAnimations(target) {
+  const animations = target.$animations;
+  if (animations) {
+    Object.keys(animations).forEach((key) => {
+      if (!animations[key]._loop) {
+        animations[key].cancel();
+      }
+    });
+  }
+}
+
 export default class DatasetController {
 
   /**
@@ -279,6 +325,7 @@ export default class DatasetController {
     this._sharedOptions = undefined;
     this._drawStart = undefined;
     this._drawCount = undefined;
+    this._drawHidden = false;
     this.enableOptionSharing = false;
     this.supportsDecimation = false;
     this.$context = undefined;
@@ -329,7 +376,19 @@ export default class DatasetController {
   }
 
   getDataset() {
-    return this.chart.data.datasets[this.index];
+    return this.chart.data.datasets[this._getDatasetIndex()];
+  }
+
+  /**
+   * The current index of the dataset, also when it moved since the last update.
+   * When it is gone, its old index, where another dataset or none can be now.
+   * @private
+   */
+  _getDatasetIndex() {
+    const {datasets} = this.chart.data;
+    const dataset = this._cachedMeta._dataset;
+    const moved = datasets[this.index] !== dataset && datasets.includes(dataset);
+    return moved ? datasets.indexOf(dataset) : this.index;
   }
 
   getMeta() {
@@ -462,7 +521,7 @@ export default class DatasetController {
 	 */
   parse(start, count) {
     const {_cachedMeta: meta, _data: data} = this;
-    const {iScale, _stacked} = meta;
+    const {iScale, vScale, _stacked} = meta;
     const iAxis = iScale.axis;
 
     let sorted = start === 0 && count === data.length ? true : meta._sorted;
@@ -471,12 +530,16 @@ export default class DatasetController {
 
     if (this._parsing === false) {
       meta._parsed = data;
-      meta._sorted = true;
+      // With a single scale (radar), the data has values but no index values to sort by
+      meta._sorted = iScale !== vScale;
       parsed = data;
     } else {
-      if (isArray(data[start])) {
+      const sample = isNullOrUndef(data[start])
+        ? data.find(value => !isNullOrUndef(value))
+        : data[start];
+      if (isArray(sample)) {
         parsed = this.parseArrayData(meta, data, start, count);
-      } else if (isObject(data[start])) {
+      } else if (isObject(sample)) {
         parsed = this.parseObjectData(meta, data, start, count);
       } else {
         parsed = this.parsePrimitiveData(meta, data, start, count);
@@ -552,7 +615,7 @@ export default class DatasetController {
 
     for (i = 0, ilen = count; i < ilen; ++i) {
       index = i + start;
-      item = data[index];
+      item = data[index] || [];
       parsed[i] = {
         x: xScale.parse(item[0], index),
         y: yScale.parse(item[1], index)
@@ -675,6 +738,29 @@ export default class DatasetController {
     return range;
   }
 
+  /**
+   * `LogarithmicScale` parses a zero to `undefined`, so `getMinMax` skips it.
+   * @private
+   */
+  _hasParsedZero(scale) {
+    if (this._parsing === false) {
+      return false;
+    }
+    const {_parsed} = this._cachedMeta;
+    const axis = scale.axis;
+    const otherScale = this._getOtherScale(scale);
+    const {min: otherMin, max: otherMax} = getUserBounds(otherScale);
+
+    for (let i = 0, ilen = _parsed.length; i < ilen; ++i) {
+      const parsed = _parsed[i];
+      const otherValue = parsed[otherScale.axis];
+      if (parsed[axis] === undefined && _hasOwn(parsed, axis) && !(otherMin > otherValue || otherMax < otherValue)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   getAllParsedValues(scale) {
     const parsed = this._cachedMeta._parsed;
     const values = [];
@@ -716,6 +802,9 @@ export default class DatasetController {
 	 */
   _update(mode) {
     const meta = this._cachedMeta;
+    if (mode === 'none' && animator.has(this.chart)) {
+      meta.data.forEach(cancelAnimations);
+    }
     this.update(mode || 'default');
     meta._clip = toClip(valueOrDefault(this.options.clip, defaultClip(meta.xScale, meta.yScale, this.getMaxOverflow())));
   }
@@ -743,7 +832,7 @@ export default class DatasetController {
 
     for (i = start; i < start + count; ++i) {
       const element = elements[i];
-      if (element.hidden) {
+      if (element.hidden && !this._drawHidden) {
         continue;
       }
       if (element.active && drawActiveElementsOnTop) {
@@ -795,14 +884,17 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||
         (this.$context = createDatasetContext(this.chart.getContext(), this.index));
       context.dataset = dataset;
-      context.index = context.datasetIndex = this.index;
     }
+    // Point contexts inherit the dataset index. Keep it in sync even if the
+    // datasets moved before update() could change the controller's index.
+    const datasetContext = this.$context;
+    datasetContext.index = datasetContext.datasetIndex = this._getDatasetIndex();
 
     context.active = !!active;
     context.mode = mode;
@@ -944,7 +1036,13 @@ export default class DatasetController {
 	 * @protected
 	 */
   updateSharedOptions(sharedOptions, mode, newOptions) {
-    if (sharedOptions && !isDirectUpdateMode(mode)) {
+    if (!sharedOptions) {
+      return;
+    }
+    if (mode === 'none') {
+      cancelAnimations(sharedOptions);
+      Object.assign(sharedOptions, newOptions);
+    } else if (mode !== 'reset') {
       this._resolveAnimations(undefined, mode).update(sharedOptions, newOptions);
     }
   }
@@ -954,6 +1052,11 @@ export default class DatasetController {
 	 */
   _setStyle(element, index, mode, active) {
     element.active = active;
+    // A scriptable option may look up the dataset by index. Once removed, another
+    // dataset or none is at its index, and only the active flag needs clearing.
+    if (!active && !this.chart.data.datasets.includes(this._cachedMeta._dataset)) {
+      return;
+    }
     const options = this.getStyle(index, active);
     this._resolveAnimations(index, mode, active).update(element, {
       // When going from active to inactive, we need to update to the shared options.
@@ -1141,14 +1244,16 @@ export default class DatasetController {
   }
 
   _onDataPush() {
+    // Use the array that was changed: until the next update, `this.index` can point
+    // to another dataset or to none, when datasets were added, removed or moved.
     const count = arguments.length;
-    this._sync(['_insertElements', this.getDataset().data.length - count, count]);
+    this._sync(['_insertElements', this._data.length - count, count]);
   }
 
   _onDataPop() {
     // The listener runs after the pop, so the length is the index of the removed item.
     // The elements may not be synced yet, when earlier changes are still queued.
-    this._sync(['_removeElements', this.getDataset().data.length, 1]);
+    this._sync(['_removeElements', this._data.length, 1]);
   }
 
   _onDataShift() {
