@@ -1,4 +1,5 @@
 import Animations from '../core/core.animations.js';
+import {getRaw} from '../core/core.datasetController.js';
 import Element from '../core/core.element.js';
 import {addRoundedRectPath} from '../helpers/helpers.canvas.js';
 import {each, noop, isNullOrUndef, isArray, _elementsEqual, isObject, _pointerOwnsActive} from '../helpers/helpers.core.js';
@@ -169,7 +170,7 @@ function createTooltipItem(chart, item) {
     chart,
     label,
     parsed: controller.getParsed(index),
-    raw: chart.data.datasets[datasetIndex].data[index],
+    raw: getRaw(controller, index),
     formattedValue: value,
     dataset: controller.getDataset(),
     dataIndex: index,
@@ -178,13 +179,17 @@ function createTooltipItem(chart, item) {
   };
 }
 
+function getColorBoxSpace(options) {
+  return options.boxWidth + 2 + options.boxPadding;
+}
+
 /**
  * Get the size of the tooltip
  */
 function getTooltipSize(tooltip, options) {
   const ctx = tooltip.chart.ctx;
   const {body, footer, title} = tooltip;
-  const {boxWidth, boxHeight} = options;
+  const {boxHeight} = options;
   const bodyFont = toFont(options.bodyFont);
   const titleFont = toFont(options.titleFont);
   const footerFont = toFont(options.footerFont);
@@ -234,7 +239,7 @@ function getTooltipSize(tooltip, options) {
   each(tooltip.beforeBody.concat(tooltip.afterBody), maxLineWidth);
 
   // Body lines may include some extra width due to the color box
-  widthPadding = options.displayColors ? (boxWidth + 2 + options.boxPadding) : 0;
+  widthPadding = options.displayColors ? getColorBoxSpace(options) : 0;
   each(body, (bodyItem) => {
     each(bodyItem.before, maxLineWidth);
     each(bodyItem.lines, maxLineWidth);
@@ -368,7 +373,7 @@ function getAlignedX(tooltip, align, options) {
   const padding = toPadding(options.padding);
 
   return align === 'center'
-    ? tooltip.x + tooltip.width / 2
+    ? tooltip.x + (tooltip.width + padding.left - padding.right) / 2
     : align === 'right'
       ? tooltip.x + tooltip.width - padding.right
       : tooltip.x + padding.left;
@@ -929,7 +934,7 @@ export class Tooltip extends Element {
 
   drawBody(pt, ctx, options) {
     const {body} = this;
-    const {bodySpacing, bodyAlign, displayColors, boxHeight, boxWidth, boxPadding} = options;
+    const {bodySpacing, bodyAlign, displayColors, boxHeight} = options;
     const bodyFont = toFont(options.bodyFont);
     let bodyLineHeight = bodyFont.lineHeight;
     let xLinePadding = 0;
@@ -954,9 +959,10 @@ export class Tooltip extends Element {
     ctx.fillStyle = options.bodyColor;
     each(this.beforeBody, fillLineOfText);
 
-    xLinePadding = displayColors && bodyAlignForCalculation !== 'right'
-      ? bodyAlign === 'center' ? (boxWidth / 2 + boxPadding) : (boxWidth + 2 + boxPadding)
-      : 0;
+    if (displayColors && bodyAlignForCalculation !== 'right') {
+      const space = getColorBoxSpace(options);
+      xLinePadding = bodyAlign === 'center' ? space / 2 : space;
+    }
 
     // Draw body lines now
     for (i = 0, ilen = body.length; i < ilen; ++i) {
@@ -1278,7 +1284,7 @@ export class Tooltip extends Element {
     }
 
     // Find Active Elements for tooltips
-    const active = this.chart.getElementsAtEventForMode(e, options.mode, options, replay);
+    const active = this.chart._filterActive(this.chart.getElementsAtEventForMode(e, options.mode, options, replay));
 
     if (options.reverse) {
       active.reverse();

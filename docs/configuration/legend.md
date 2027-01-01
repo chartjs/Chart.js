@@ -19,8 +19,8 @@ Namespace: `options.plugins.legend`, the global options for the chart legend is 
 | `onLeave` | `function` | | A callback that is called when a `'mousemove'` event is registered outside of a previously hovered label item, or when the pointer leaves the canvas (`'mouseout'`) while a label item is hovered. Arguments: `[event, legendItem, legend]`. [more...](#hover-and-scrolling)
 | `reverse` | `boolean` | `false` | Legend will show datasets in reverse order.
 | `labels` | `object` | | See the [Legend Label Configuration](#legend-label-configuration) section below.
-| `rtl` | `boolean` | | `true` for rendering the legends from right to left.
-| `textDirection` | `string` | canvas' default | This will force the text direction `'rtl'` or `'ltr'` on the canvas for rendering the legend, regardless of the css specified on the canvas
+| `rtl` | `boolean` | | `true` for rendering the legends from right to left. [more...](#right-to-left-text)
+| `textDirection` | `string` | canvas' default | The text direction, `'rtl'` or `'ltr'`, used to draw the legend labels and title, regardless of the CSS `direction` of the canvas. It affects the order of mixed right-to-left and left-to-right text, and the place of punctuation and numbers; it does not move the items. [more...](#right-to-left-text)
 | `title` | `object` | | See the [Legend Title Configuration](#legend-title-configuration) section below.
 
 :::warning
@@ -64,6 +64,45 @@ With the default `fullSize: true`, the legend's box still takes the full width (
 * `0` means no limit.
 
 On the other axis, `maxHeight` (top, bottom) or `maxWidth` (left, right) limits the size of the legend.
+
+## Right-to-left text
+
+`rtl` and `textDirection` do different things:
+
+* `rtl: true` lays the legend out from right to left: each box is drawn to the right of its label. In a legend at the top or bottom the items run from right to left; in any other position they run from top to bottom, and the columns run from right to left.
+* `textDirection` sets the base direction of the text itself. It changes the order of the parts in a label that mixes right-to-left and left-to-right text, such as Arabic or Hebrew with Latin words. It can also move punctuation, signs and numbers in a label of a single script: `'rtl'` draws `Hello, World!` as `!Hello, World`. Plain words in one script look the same in either direction.
+
+For a right-to-left language, set both:
+
+```javascript
+const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['يناير', 'فبراير', 'مارس'],
+        datasets: [{
+            label: 'دمج ملفات PDF',
+            data: [12, 19, 3]
+        }, {
+            label: 'للويب (96 DPI)',
+            data: [5, 2, 9]
+        }]
+    },
+    options: {
+        plugins: {
+            legend: {
+                rtl: true,
+                textDirection: 'rtl',
+                title: {
+                    display: true,
+                    text: 'تقرير الأداء 2026'
+                }
+            }
+        }
+    }
+});
+```
+
+Without `textDirection: 'rtl'`, a canvas with a left-to-right direction draws `(96 DPI)` to the right of `للويب`, so a reader who starts on the right meets the Latin part first.
 
 ## Hover and scrolling
 

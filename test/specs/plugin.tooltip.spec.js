@@ -80,6 +80,42 @@ describe('Plugin.Tooltip', function() {
   });
 
   describe('index mode', function() {
+    it('should omit a hidden bar when hovering a visible bar at the same index', async function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['Jan', 'Feb'],
+          datasets: [{data: [18, 42]}, {data: [26, 30]}]
+        },
+        options: {interaction: {mode: 'index', intersect: true}}
+      });
+
+      chart.hide(0, 1);
+      const bar = chart.getDatasetMeta(1).data[1];
+      await triggerMouseEvent(chart, 'mousemove', bar.getCenterPoint());
+
+      expect(chart.tooltip.getActiveElements().map(item => item.datasetIndex)).toEqual([1]);
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual([30]);
+    });
+
+    it('should omit a bar that is hidden while the pointer is on its index', async function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['Jan', 'Feb'],
+          datasets: [{data: [18, 42]}, {data: [26, 30]}]
+        },
+        options: {interaction: {mode: 'index', intersect: true}}
+      });
+      const bar = chart.getDatasetMeta(1).data[1];
+      await triggerMouseEvent(chart, 'mousemove', bar.getCenterPoint());
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual([42, 30]);
+
+      chart.hide(0, 1);
+
+      expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual([30]);
+    });
+
     it('Should only use x distance when intersect is false', async function() {
       var chart = window.acquireChart({
         type: 'line',
@@ -261,6 +297,24 @@ describe('Plugin.Tooltip', function() {
         opacity: 0,
       }));
     });
+  });
+
+  it.each(['bar', 'doughnut'])('should omit data hidden with toggleDataVisibility from a %s chart in dataset mode', async function(type) {
+    const chart = window.acquireChart({
+      type,
+      data: {
+        labels: ['Jan', 'Feb'],
+        datasets: [{data: [18, 42]}, {data: [26, 30]}]
+      },
+      options: {interaction: {mode: 'dataset', intersect: true}}
+    });
+
+    chart.toggleDataVisibility(0);
+    chart.update();
+    const element = chart.getDatasetMeta(1).data[1];
+    await triggerMouseEvent(chart, 'mousemove', element.getCenterPoint());
+
+    expect(chart.tooltip.dataPoints.map(item => item.raw)).toEqual([30]);
   });
 
   it('Should display in single mode', async function() {
@@ -1857,6 +1911,74 @@ describe('Plugin.Tooltip', function() {
         {name: 'fillText', args: ['footer', 105, 153]},
         {name: 'restore', args: []}
       ]));
+    });
+
+    it.each([
+      {bodyAlign: 'center', boxPadding: 24},
+      {bodyAlign: 'center', boxPadding: 24, rtl: true},
+      {bodyAlign: 'center', boxPadding: 24, displayColors: false},
+      {bodyAlign: 'left', boxPadding: 24},
+      {bodyAlign: 'right', boxPadding: 24},
+      {bodyAlign: 'center'},
+      {bodyAlign: 'center', boxPadding: 24, padding: {left: 18, right: 2}},
+      {bodyAlign: 'center', boxPadding: 24, rtl: true, padding: {left: 18, right: 2}}
+    ])('should keep the padding and the color box beside the body text with %j', function(options) {
+      const label = 'Revenue';
+      const {ctx, tooltip: tip} = window.acquireChart({
+        type: 'line',
+        data: {labels: [''], datasets: [{data: [1]}]},
+        options: {plugins: {tooltip: {...options, callbacks: {label: () => label}}}}
+      });
+
+      tip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      let left, right;
+      const fillText = vi.spyOn(ctx, 'fillText').mockImplementation(function(text, x) {
+        expect(text).toBe(label);
+        expect(ctx.textAlign).toBe(options.bodyAlign);
+        const width = ctx.measureText(text).width;
+        const beforeX = {left: 0, center: width / 2, right: width}[options.bodyAlign];
+        left = x - beforeX - tip.x;
+        right = tip.width - left - width;
+      });
+
+      tip.draw(ctx);
+      expect(fillText).toHaveBeenCalledTimes(1);
+
+      const padding = options.padding || {left: 6, right: 6};
+      const boxSpace = options.displayColors === false ? 0 : 12 + 2 + (options.boxPadding || 0);
+      const [boxSide, otherSide] = options.rtl ? [right, left] : [left, right];
+      expect(boxSide).toBeCloseTo(padding.left + boxSpace);
+      expect(otherSide).toBeCloseTo(padding.right);
+    });
+
+    it('should center all lines inside unequal padding', function() {
+      const {ctx, tooltip: tip} = window.acquireChart({
+        type: 'line',
+        data: {labels: [''], datasets: [{data: [1]}]},
+        options: {plugins: {tooltip: {
+          titleAlign: 'center',
+          bodyAlign: 'center',
+          footerAlign: 'center',
+          displayColors: false,
+          padding: {left: 18, right: 2},
+          callbacks: {
+            title: () => 'title',
+            beforeBody: () => 'before',
+            label: () => 'label',
+            afterBody: () => 'after',
+            footer: () => 'footer'
+          }
+        }}}
+      });
+
+      tip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+      const fillText = vi.spyOn(ctx, 'fillText');
+      tip.draw(ctx);
+
+      expect(fillText).toHaveBeenCalledTimes(5);
+      for (const [, x] of fillText.mock.calls) {
+        expect(x - tip.x).toBeCloseTo((18 + tip.width - 2) / 2);
+      }
     });
   });
 

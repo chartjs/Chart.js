@@ -1,8 +1,11 @@
 describe('Plugin.colors', () => {
   it.each([
     ['doughnut', new Uint8Array([1, 2]), ['rgb(54, 162, 235)', 'rgb(255, 99, 132)']],
-    ['polarArea', new Float32Array([1, 2]), ['rgba(54, 162, 235, 0.5)', 'rgba(255, 99, 132, 0.5)']]
-  ])('should assign colors to %s arcs with typed array data', (type, data, expected) => {
+    ['polarArea', new Float32Array([1, 2]), ['rgba(54, 162, 235, 0.5)', 'rgba(255, 99, 132, 0.5)']],
+    ['doughnut', {a: 1, b: 2}, ['rgb(54, 162, 235)', 'rgb(255, 99, 132)']],
+    ['pie', {a: 1, b: 2}, ['rgb(54, 162, 235)', 'rgb(255, 99, 132)']],
+    ['polarArea', {a: 1, b: 2}, ['rgba(54, 162, 235, 0.5)', 'rgba(255, 99, 132, 0.5)']]
+  ])('should assign colors to %s arcs with data %o', (type, data, expected) => {
     const chart = window.acquireChart({
       type,
       data: {labels: ['A', 'B'], datasets: [{data}]},

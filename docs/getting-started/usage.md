@@ -23,13 +23,12 @@ In a new folder, create the `package.json` file with the following contents:
     "parcel": "^2.6.2"
   },
   "dependencies": {
-    "@cubejs-client/core": "^0.31.0",
     "chart.js": "^4.0.0"
   }
 }
 ```
 
-Modern front-end applications often use JavaScript module bundlers, so we’ve picked [Parcel](https://parceljs.org) as a nice zero-configuration build tool. We’re also installing Chart.js v4 and a JavaScript client for [Cube](https://cube.dev/?ref=eco-chartjs), an open-source API for data apps we’ll use to fetch real-world data (more on that later).
+Modern front-end applications often use JavaScript module bundlers, so we’ve picked [Parcel](https://parceljs.org) as a nice zero-configuration build tool. We’re also installing Chart.js v4.
 
 Run `npm install`, `yarn install`, or `pnpm install` to install the dependencies, then create the `src` folder. Inside that folder, we’ll need a very simple `index.html` file:
 
@@ -141,105 +140,38 @@ You should be able to see the updated minimalistic chart in your browser.
 
 ### Real-world data
 
-With hardcoded, limited-size, unrealistic data, it’s hard to show the full potential of Chart.js. Let’s quickly connect to a data API to make our example application closer to a production use case.
+With hardcoded, limited-size, unrealistic data, it’s hard to show the full potential of Chart.js. Let’s load a real dataset to make our example application closer to a production use case.
+
+Download [`artworks.json`](https://raw.githubusercontent.com/chartjs/Chart.js/master/docs/getting-started/artworks.json) and save it in the `src` folder. It contains numbers we’ve calculated from a December 2020 copy of a [public dataset](https://github.com/MuseumofModernArt/collection) of ~140,000 records representing the artworks in the collection of the [Museum of Modern Art](https://www.moma.org) in New York, USA. Certainly, a more real-world dataset than what we’ve got now.
 
 Let’s create the `src/api.js` file with the following contents:
 
 ```jsx
-import { CubejsApi } from '@cubejs-client/core';
+import artworks from './artworks.json'
 
-const apiUrl = 'https://heavy-lansford.gcp-us-central1.cubecloudapp.dev/cubejs-api/v1';
-const cubeToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjEwMDAwMDAwMDAsImV4cCI6NTAwMDAwMDAwMH0.OHZOpOBVKr-sCwn8sbZ5UFsqI3uCs6e4omT7P6WVMFw';
-
-const cubeApi = new CubejsApi(cubeToken, { apiUrl });
-
-export async function getAquisitionsByYear() {
-  const acquisitionsByYearQuery = {
-    dimensions: [
-      'Artworks.yearAcquired',
-    ],
-    measures: [
-      'Artworks.count'
-    ],
-    filters: [ {
-      member: 'Artworks.yearAcquired',
-      operator: 'set'
-    } ],
-    order: {
-      'Artworks.yearAcquired': 'asc'
-    }
-  };
-
-  const resultSet = await cubeApi.load(acquisitionsByYearQuery);
-
-  return resultSet.tablePivot().map(row => ({
-    year: parseInt(row['Artworks.yearAcquired']),
-    count: parseInt(row['Artworks.count'])
-  }));
+export async function getAcquisitionsByYear() {
+  return artworks.acquisitions;
 }
 
 export async function getDimensions() {
-  const dimensionsQuery = {
-    dimensions: [
-      'Artworks.widthCm',
-      'Artworks.heightCm'
-    ],
-    measures: [
-      'Artworks.count'
-    ],
-    filters: [
-      {
-        member: 'Artworks.classification',
-        operator: 'equals',
-        values: [ 'Painting' ]
-      },
-      {
-        member: 'Artworks.widthCm',
-        operator: 'set'
-      },
-      {
-        member: 'Artworks.widthCm',
-        operator: 'lt',
-        values: [ '500' ]
-      },
-      {
-        member: 'Artworks.heightCm',
-        operator: 'set'
-      },
-      {
-        member: 'Artworks.heightCm',
-        operator: 'lt',
-        values: [ '500' ]
-      }
-    ]
-  };
-
-  const resultSet = await cubeApi.load(dimensionsQuery);
-
-  return resultSet.tablePivot().map(row => ({
-    width: parseInt(row['Artworks.widthCm']),
-    height: parseInt(row['Artworks.heightCm']),
-    count: parseInt(row['Artworks.count'])
-  }));
+  return artworks.dimensions;
 }
 ```
 
 Let’s see what’s happening there:
 
-- We `import` the JavaScript client library for [Cube](https://cube.dev/?ref=eco-chartjs), an open-source API for data apps, configure it with the API URL (`apiUrl`) and the authentication token (`cubeToken`), and finally instantiate the client (`cubeApi`).
-- Cube API is hosted in [Cube Cloud](https://cube.dev/cloud/?ref=eco-chartjs) and connected to a database with a [public dataset](https://github.com/MuseumofModernArt/collection) of ~140,000 records representing all of the artworks in the collection of the [Museum of Modern Art](https://www.moma.org) in New York, USA. Certainly, a more real-world dataset than what we’ve got now.
-- We define a couple of asynchronous functions to fetch data from the API: `getAquisitionsByYear` and `getDimensions`. The first one returns the number of artworks by the year of acquisition, the other returns the number of artworks for every width-height pair (we’ll need it for another chart).
-- Let’s take a look at `getAquisitionsByYear`. First, we create a declarative, JSON-based query in the `acquisitionsByYearQuery` variable. As you can see, we specify that for every `yearAcquired` we’d like to get the `count` of artworks; `yearAcquired` has to be set (i.e., not undefined); the result set would be sorted by `yearAcquired` in ascending order.
-- Second, we fetch the `resultSet` by calling `cubeApi.load` and map it to an array of objects with desired `year` and `count` properties.
+- We `import` the JSON file, and Parcel includes it in the bundle. The functions are asynchronous, so in your own application you could load the data from an API here and leave the charts as they are.
+- `getAcquisitionsByYear` returns the number of artworks by the year of acquisition: an array of objects with `year` and `count` properties, just like our dummy data.
+- `getDimensions` returns the number of paintings less than 5 metres wide and high for every width-height pair, in centimetres: an array of objects with `width`, `height`, and `count` properties. We’ll need it for another chart.
 
 Now, let’s deliver the real-world data to our chart. Please apply a couple of changes to `src/acquisitions.js`: add an import and replace the definition of the `data` variable.
 
 ```jsx
-import { getAquisitionsByYear } from './api'
+import { getAcquisitionsByYear } from './api'
 
 // ...
 
-const data = await getAquisitionsByYear();
+const data = await getAcquisitionsByYear();
 ```
 
 Done! Now, our chart with real-world data looks like this. Looks like something interesting happened in 1964, 1968, and 2008!
@@ -292,7 +224,7 @@ import { getDimensions } from './api'
 })();
 ```
 
-Probably, everything is pretty straightforward there: we get data from the API and render a new chart with the `bubble` type, passing three dimensions of data as `x`, `y`, and `r` (radius) properties.
+Probably, everything is pretty straightforward there: we get the data and render a new chart with the `bubble` type, passing three dimensions of data as `x`, `y`, and `r` (radius) properties.
 
 Now, reset caches with `rm -rf .parcel-cache` and start the application again with `npm run dev`, `yarn dev`, or `pnpm dev`. We can review the new chart now:
 
@@ -500,12 +432,12 @@ $ parcel build src/index.html
 ✨ Built in 88ms
 
 dist/index.html              381 B   164ms
-dist/index.74a47636.js   265.48 KB   1.25s
+dist/index.74a47636.js   289.04 KB   1.25s
 dist/index.ba0c2e17.js       881 B    63ms
 ✨ Done in 0.51s.
 ```
 
-We can see that Chart.js and other dependencies were bundled together in a single 265 KB file.
+We can see that Chart.js and our data were bundled together in a single 289 KB file.
 
 To reduce the bundle size, we’ll need to apply a couple of changes to `src/acquisitions.js` and `src/dimensions.js`. First, we’ll need to remove the following import statement from both files: `import Chart from 'chart.js/auto'`.
 
@@ -574,12 +506,12 @@ $ parcel build src/index.html
 ✨ Built in 88ms
 
 dist/index.html              381 B   176ms
-dist/index.5888047.js    208.66 KB   1.23s
+dist/index.5888047.js    237.85 KB   1.23s
 dist/index.dcb2e865.js       932 B    58ms
 ✨ Done in 0.51s.
 ```
 
-By importing and registering only select components, we’ve removed more than 56 KB of unnecessary code. Given that other dependencies take ~50 KB in the bundle, tree-shaking helps remove ~25% of Chart.js code from the bundle for our example application.
+By importing and registering only select components, we’ve removed more than 50 KB of unnecessary code. Given that our data takes ~64 KB in the bundle, tree-shaking helps remove ~23% of Chart.js code from the bundle for our example application.
 
 ## Next steps
 

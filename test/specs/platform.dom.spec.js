@@ -338,6 +338,34 @@ describe('Platform.dom', function() {
       wrapper.parentNode.removeChild(wrapper);
     });
 
+    it('should leave an initially absent width attribute unset', function() {
+      const canvas = document.createElement('canvas');
+      const chart = new Chart(canvas, {options: {responsive: false}});
+
+      chart.destroy();
+
+      expect(canvas.getAttribute('width')).toBeNull();
+    });
+
+    it('should give a new chart on the same canvas the same size', function() {
+      const canvas = document.createElement('canvas');
+      canvas.style.width = '500px';
+      document.body.appendChild(canvas);
+
+      new Chart(canvas, {options: {responsive: false}}).destroy();
+      const chart = new Chart(canvas, {options: {responsive: false}});
+
+      try {
+        expect(chart).toBeChartOfSize({
+          dw: 500, dh: 250,
+          rw: 500, rh: 250,
+        });
+      } finally {
+        chart.destroy();
+        canvas.remove();
+      }
+    });
+
     it.each(['', 'content-box', 'border-box'])('should restore the initial box-sizing "%s" and the size of the canvas', function(boxSizing) {
       const canvas = document.createElement('canvas');
       canvas.style.cssText = 'width: 300px; height: 150px; padding: 20px';

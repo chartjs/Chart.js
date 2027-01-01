@@ -49,7 +49,7 @@ export type ScriptableAndArrayOptions<T, TContext> = { [P in keyof T]: Scriptabl
 
 export interface ParsingOptions {
   /**
-   * How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be sorted and in the formats the associated chart type and scales use internally.
+   * How to parse the dataset. The parsing can be disabled by specifying parsing: false at chart options or dataset. If parsing is disabled, data must be in the formats the associated chart type and scales use internally. On charts with `x` and `y` axes, it must also be in ascending order on the index axis (`x` by default, `y` with `indexAxis: 'y'`).
    */
   parsing:
   {
@@ -2041,7 +2041,7 @@ export interface LineHoverOptions extends CommonHoverOptions {
 export interface LineElement<T extends LineProps = LineProps, O extends LineOptions = LineOptions>
   extends Element<T, O>,
   VisualElement {
-  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
   points: Point[];
   readonly segments: Segment[];
   first(): Point | false;
