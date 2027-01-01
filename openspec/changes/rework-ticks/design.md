@@ -75,7 +75,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - Every 4.6.x piece is a fix under the patch rule (Decisions).
 
 **Non-Goals:**
-- Time-scale tick generation and units (#11545, #12128, #11582, #11568, #12406, #12489, #12490, #12491, #5490). The skipping rules here apply to time axes too, and P9 and P10 change which time ticks are drawn, but no time tick value changes. Labelling week starts or a weekday between majors is an input to the time-ticks design.
+- Time-scale tick generation and units (#11545, #12128, #11582, #11568, #12406, #12489, #12490, #12491, #5490). The skipping rules here apply to time axes too, except the count from tick values (P11), offset grid lines (P12) and round multiples of the step (P17), and P9 and P10 change which time ticks are drawn, but no time tick value changes. Labelling week starts or a weekday between majors is an input to the time-ticks design.
 - Where a label is drawn: crossAlign (#12095), padding (#11739), rotation (#10485, #11463, and the rotation half of #9614), ellipsis and wrapping (#10466, #10202).
 - Logarithmic tick density, `stepSize` on log axes, powers of ten only, given tick values and minor ticks (#11215, #5199, #5589, #10741, #11774). These need new log options and a choice between the v3 and v4 layouts.
 - Zero on a logarithmic axis (#9629). Symlog (#12386) is the answer there.
@@ -96,6 +96,19 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   - labelling and measuring every tick, the upper bound, adds about 145 ms and 52 garbage collections over the run.
   `sampleSize` then limits only label measuring, as `_getLabelSizes` already does.
 - **`bounds: 'data'`:** ticks move onto the grid and the data bounds follow `includeBounds`, in 4.7.0.
+- **Offset grid lines on category axes only (P12)**, decided 2026-12-31. The rule was first written for every axis. The review of #12650 showed that it does not hold on a time axis, where the generated ticks are steps of the time unit and not the places of the bars. Lines through bars at 450 px, default options:
+
+  | Bars | master | the rule on every axis |
+  |---|---|---|
+  | 20 daily bars at midnight | 10 | 0 |
+  | 20 daily bars at noon | 0 | 11, every line |
+  | 10 bars two days apart | 0 | 11, every line |
+
+  A patch must not break the charts that are right. Two more measurements of the rule on every axis (the first commit of #12650, d9d7e7a8):
+  - 396 bar charts on a time axis, in Chromium with the time zone UTC: about 35 have fewer lines through bars than on master, and about 135 have more, of which over 20 have none on master. The counts move with the start date, the time zone and the date adapter, but in every run far more charts got worse than better. The charts are 5, 10, 20, 40 or 80 bars at midnight from 2026-01-01, 1, 2, 7, 14 or 30 days apart, with the default unit or `day`, `week` or `month`, 300, 450, 600 or 900 px wide, without the four that are 80 bars 30 days apart with unit `day`.
+  - A linear x axis from 0 to 40 with `offset`, `grid.offset` and `stepSize: 1`, 300 px wide: the last cell is 6 px beside cells of 23 and 24 px. On master they are all 23 or 24 px.
+
+  Time axes get a piece of their own, with a rule that looks at the data. No such rule has been tried, so the piece is not in the table yet. It also covers the lines around the last tick that P16 keeps on those axes, and the offset grid of #10258, which the bar chart design leaves to this one.
 
 ### Values
 
@@ -146,9 +159,11 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - **The number of labels that fit is counted from tick values.** It is the span from the first to the last tick over the axis range (`_startValue`, `_valueRange`), times the axis length, divided by the label size.
   - It is never more than today's count. When the span is not finite, today's count is used.
   - Pixels are not used, because radial axes have none.
-- **Offset grid lines go on the boundaries of the generated ticks.**
-  - The scale keeps the generated list, after `afterBuildTicks` and before nulls are removed and ticks are skipped.
+- **On a category axis, offset grid lines go on the boundaries of the generated ticks.** Other axes keep master's lines.
+  - A scale says that its generated ticks are slots of the data with a protected flag, `_ticksAreSlots`, which only the category scale sets. A test of `type === 'category'` would leave out scales that extend the category scale under another id.
+  - With `grid.offset`, such a scale keeps the generated list, after `afterBuildTicks` and before nulls are removed and ticks are skipped.
   - Each drawn tick's line goes midway to its neighbour in that list, plus one closing line after the last generated tick.
+  - Alternative: the line before a tick at the pixel of its value minus 0.5, with no flag and no list. It needs less code. When nothing is changed by `afterBuildTicks` the lines are the same within 1 px, apart from an axis with one category and no `offset`, which needs a branch of its own. When `afterBuildTicks` removes ticks it moves lines, also ones that are off the bars on master and that a patch should leave alone. #12650 was approved with the list.
   - Keeping the list, rather than an index on each tick, stays right when a hook filters `scale.ticks`.
 - **`ticks.autoSkipKeepEnds`** keeps the last tick (the first is always kept).
   - The tick before it is dropped when it is closer than one label's room, or when keeping it would exceed `maxTicksLimit`.
@@ -217,7 +232,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
   Each piece names its baselines, and the reviewer looks at them.
 - **Label text changes in a patch (P7).** Quarter-step axes go from "0.3" to "0.25", bound labels gain digits, and scientific labels gain or lose digits. Every changed label was wrong or a duplicate.
 - **Time axes change in a patch (P9, P10).** Which time ticks are drawn changes when majors are enabled. Log axes change with P10 too (decided by the user).
-- **Grid lines move in a patch (P12).** It moves the lines in every bar chart that skips labels with `grid.offset`. That is the bug, but users will see it.
+- **Grid lines move in a patch (P12).** It moves the lines in every bar chart with a category axis that skips labels with `grid.offset`. That is the bug, but users will see it.
 - **Readers of the kept tick count.** The linear offset padding (`configure`), the time offsets and the bar width read it. P11, P16 and P17 change that count on some charts. Each adds a fixture for a linear axis with `offset`, and P16 adds one for bars on a time axis.
 - **Callback cost (P14).** The label callback runs once per generated tick (measured above).
 - **Test files.**
@@ -241,7 +256,7 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 | P9 | #12287 with changes: even majors detected from the first gap; category and log specs instead of its time test | `src/core/core.scale.autoskip.js`, `test/specs/core.scale.autoskip.unit.spec.js` (new) | majors 0/30/60/90 of 120: gaps 4 and 5 | ~45 | | #10373 | | 4.6.x |
 | P10 | The same whole step from each major between uneven majors | `src/core/core.scale.autoskip.js`, same spec, new time autoskip-major-uneven fixture | majors 0/31/59/90/120/151 of 181: gaps 8, 8, 7, 8, … | ~70 | P9 (same file) | | #10373 | 4.6.x |
 | P11 | The number of labels that fit is counted from tick values | same, plus a radar spec | linear 0..1000 at 600 px with ticks over 0..500: labels 11.3 px apart | ~50 | P10 (same file) | #9614 | | 4.6.x |
-| P12 | Offset grid lines on the boundaries of the generated ticks | `src/core/core.scale.js`, `docs/axes/styling.md`, `test/specs/core.scale.grid.spec.js` (new), bar fixtures | 12 categories at 300 px: lines on categories, first cell 33.5 px; the same with a callback returning `null` for odd indexes | ~80 | P8 (same file); #11188 (same lines region) | | #12100, #11278 | 4.6.x |
+| P12 | Offset grid lines of a category axis on the boundaries of the generated ticks (#12650) | `src/core/core.scale.js`, `src/scales/scale.category.js`, `docs/axes/styling.md`, `etc/*.api.md`, `test/specs/core.scale.grid.spec.js` (new), bar fixtures | 12 categories at 300 px: lines on categories, first cell 33.5 px; the same with a callback returning `null` for odd indexes | ~80 | P8 (same file); #11188 (same lines region) | | #12100, #11278 | 4.6.x |
 | P13 | feat: `ticks.precision` caps label digits | `src/core/core.ticks.js`, `test/specs/core.ticks.spec.js`, `docs/axes/cartesian/linear.md` (precision) | `precision: 1` on 0.1234567..0.8765432: edges "0.12", "0.88" | ~30 | P7 (same file) | | #11954 | 4.7.0 |
 | P14 | feat: the label callback runs once on every generated tick, with full-set indexes; no second pass | `src/core/core.scale.js`, `test/specs/core.scale.labels.spec.js` (new), `docs/axes/_common_ticks.md` and `docs/general/performance.md` (`sampleSize`) | 50 categories, `sampleSize: 5`, i % 7: L0 and a misplaced L7 | ~60 | P12 (same file) | | | 4.7.0 |
 | P15 | feat: with `bounds: 'data'` ticks are on the grid and the data bounds follow `includeBounds` | `src/scales/scale.linearbase.js`, `test/specs/scale.linear.spec.js`, `docs/axes/cartesian/_common_ticks.md`, `docs/axes/cartesian/index.md`, `controller.line/stacking/bounds-data.png` | [0, 97] with `includeBounds: false` shows 97; [0.31, 0.97] gives 0.41 | ~120 + png | P5 (same file) | | #10066 | 4.7.0 |
@@ -267,11 +282,24 @@ Each case ran on master 5c2cbe21 with the built bundle, a stub 2D context that m
 - **P2, P3, P5 → P11, P17:** linear tick values are finite and strictly increasing before `reverse`. They are on multiples of the spacing, except a bound tick and, when a nice bound falls back to the data bound, the ticks counted from it. No tick repeats.
 - **P5 → P15:** a non-finite range gives the two data bounds as ticks.
 - **P7 → P13, P14:** the formatter's output depends only on the value and the tick list passed.
-- **P12 → P14:** the scale keeps the generated tick list (after `afterBuildTicks`, before nulls are removed and ticks are skipped) in a private field. `scale.ticks` stays the kept list of original tick objects, in order.
+- **P12 → P14:** a category scale with `grid.offset` keeps the generated tick list (after `afterBuildTicks`, before nulls are removed and ticks are skipped) in the private field `_generatedTicks`. On every other scale the field is `null`, so P14 does not read it: P14 calls the callback before any tick is removed, when `scale.ticks` is still the full list. After skipping, `scale.ticks` stays the kept list of original tick objects, in order.
 - **P14:** the label callback is called once per generated tick, with its index in the generated list and that list. A `''` label survives skipping and takes a slot. Only `null` or `undefined` removes a tick.
 - **P16 → P17, P18:** the option is `ticks.autoSkipKeepEnds`, a boolean whose default lives in `core.scale.defaults.js` only.
 - **P17:** autoskip calls a scale method, when the scale has one, to pick the values to keep. It returns `null` to fall back to index skipping.
 
 ## Open Questions
 
-None. The user's answers are recorded under Decisions ("Decided by the user").
+The user's answers so far are recorded under Decisions ("Decided by the user"). One question is open.
+
+**Which digits do logarithmic labels get?** The label rules above assume one step. A logarithmic axis has none: its gaps grow with the value, and `numeric` reads only the gap between the second and third tick. #12882 passes the ticks in ascending order, so a reversed axis gets the digits it has without `reverse`. Its review found three cases that remain. The user decided (2026-12-30) that they belong to this design, not to an issue of their own. No piece covers them yet.
+
+- **Thinned ticks.** With only the powers of ten kept by `afterBuildTicks`, an axis from 0.01 to 100 is labelled "0.0", "0.1", "1.0", "10.0", "100.0". The gap read (0.9) is larger than the smallest ticks. A `sampleSize` below the tick count does the same. Master does this without `reverse`; with #12882 both directions do.
+- **Which ticks are labelled depends on the direction.** `formatters.logarithmic` always labels the ticks where `index > 0.8 * ticks.length`, and on a reversed axis those are the small values. With data [1, 90] and `autoSkip: false`, 70, 80 and 90 are labelled only without `reverse`.
+- **`numeric` called from a user's callback.** On a reversed logarithmic axis it still reads the largest gap and shows "0.0" for small ticks. `docs/axes/labelling.md` recommends such a callback.
+
+Tried in that review, and not enough alone:
+
+- Digits from the closest two of the three smallest ticks fix the thinned ticks, but lengthen correct labels when `min` is off the grid ("10" becomes "10.0"): 127 of 1,500 random axes without `reverse`.
+- Digits from the two smallest ticks do the same (150 of 1,500).
+- Changing the digits only when the gap between the largest ticks is below 1 lengthens no correct label, but leaves a wrong label on 191 of 700 axes without autoskip.
+- Ordering the ticks inside `calculateDelta` would cover the callback, but also changes reversed linear axes (28 of 4,000), where it removes 4 repeated labels and adds 5.

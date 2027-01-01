@@ -233,7 +233,7 @@ New modes can be defined by adding functions to the `Chart.Interaction.modes` ma
 Example:
 
 ```javascript
-import { Interaction } from 'chart.js';
+import { Chart, Interaction } from 'chart.js';
 import { getRelativePosition } from 'chart.js/helpers';
 
 /**
@@ -253,12 +253,12 @@ Interaction.modes.myCustomMode = function(chart, e, options, useFinalPosition) {
     if (element.inXRange(position.x, useFinalPosition) && myCustomLogic(element)) {
       items.push({element, datasetIndex, index});
     }
-  });
+  }, true); // true: every item whose range can cover the position, not only the nearest ones
   return items;
 };
 
 // Then, to use it...
-new Chart.js(ctx, {
+new Chart(ctx, {
     type: 'line',
     data: data,
     options: {

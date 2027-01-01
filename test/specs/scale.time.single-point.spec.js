@@ -189,29 +189,27 @@ describe('Time scale single point tests', function() {
     })).toEqual([scale.min, scale.max]);
   });
 
-  ['time', 'timeseries'].forEach(function(type) {
-    it('should keep finite limits for a ' + type + ' scale with bounds ticks, ticks source labels, and no data', function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{data: []}]
-        },
-        options: {
-          scales: {
-            x: {
-              type: type,
-              bounds: 'ticks',
-              ticks: {
-                source: 'labels'
-              }
+  it.each(['time', 'timeseries'])('should keep finite limits for a %s scale with bounds ticks, ticks source labels, and no data', function(type) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{data: []}]
+      },
+      options: {
+        scales: {
+          x: {
+            type: type,
+            bounds: 'ticks',
+            ticks: {
+              source: 'labels'
             }
           }
         }
-      });
-
-      var scale = chart.scales.x;
-      expect(isFinite(scale.min) && isFinite(scale.max)).toBe(true);
+      }
     });
+
+    var scale = chart.scales.x;
+    expect(isFinite(scale.min) && isFinite(scale.max)).toBe(true);
   });
 
   it('should keep one tick when a timeseries min equals its single timestamp', function() {
@@ -490,45 +488,83 @@ describe('Time scale single point tests', function() {
       });
     }
 
-    ['time', 'timeseries'].forEach(function(type) {
-      [1, 2].forEach(function(distance) {
-        it('should not show a ' + type + ' label ' + distance + 'ms above max', function() {
-          var scale = createScale({
-            type: type,
-            bounds: 'ticks',
-            max: timestamp - distance,
-            ticks: {source: 'labels', autoSkip: false}
-          });
-
-          expect(getOffsets(scale)).toEqual([]);
-          expect(scale.max).toBe(timestamp - distance);
-          expect(scale.min).toBeLessThan(scale.max);
-          expect(scale.getPixelForValue(scale.max)).toBeCloseToPixel(scale.right);
-          expect(scale.getPixelForValue(timestamp)).toBeGreaterThan(scale.right);
-        });
-
-        it('should not show a ' + type + ' label ' + distance + 'ms below min', function() {
-          var scale = createScale({
-            type: type,
-            bounds: 'ticks',
-            min: timestamp + distance,
-            ticks: {source: 'labels', autoSkip: false}
-          });
-
-          expect(getOffsets(scale)).toEqual([]);
-          expect(scale.min).toBe(timestamp + distance);
-          expect(scale.max).toBeGreaterThan(scale.min);
-          expect(scale.getPixelForValue(scale.min)).toBeCloseToPixel(scale.left);
-          expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
-        });
+    it.each([
+      {type: 'time', bound: 'min'},
+      {type: 'time', bound: 'max'},
+      {type: 'timeseries', bound: 'min'},
+      {type: 'timeseries', bound: 'max'}
+    ])('should not cut off a single bar at $bound on a $type scale', function({type, bound}) {
+      var chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          datasets: [{data: [{x: timestamp, y: 4}]}]
+        },
+        options: {
+          scales: {
+            x: {type, time: {unit: 'day'}, [bound]: timestamp}
+          }
+        }
       });
+      var scale = chart.scales.x;
+      var bar = chart.getDatasetMeta(0).data[0];
+
+      expect(bar.x - bar.width / 2).toBeGreaterThanOrEqual(scale.left);
+      expect(bar.x + bar.width / 2).toBeLessThanOrEqual(scale.right);
     });
 
-    ['time', 'timeseries'].forEach(function(type) {
-      it('should not move a ' + type + ' min that equals the only tick', function() {
+    it.each(['time', 'timeseries'])('should not move min to a value below it on a %s scale with offset', function(type) {
+      var scale = createScale({type, offset: true, min: timestamp + 1});
+
+      expect(scale.min).toBe(timestamp + 1);
+      expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
+    });
+
+    it.each(['time', 'timeseries'])('should pad both sides when min and max are equal on a %s scale', function(type) {
+      var scale = createScale({type, min: timestamp, max: timestamp});
+
+      expect([scale.min - timestamp, scale.max - timestamp]).toEqual([-1, 1]);
+    });
+
+    describe.each([
+      {type: 'time', bounds: 'data'},
+      {type: 'time', bounds: 'ticks'},
+      {type: 'timeseries', bounds: 'data'},
+      {type: 'timeseries', bounds: 'ticks'}
+    ])('with a $type scale and $bounds bounds', function({type, bounds}) {
+      it.each([1, 2])('should not show a label %sms above max', function(distance) {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
+          max: timestamp - distance,
+          ticks: {source: 'labels', autoSkip: false}
+        });
+
+        expect(getOffsets(scale)).toEqual([]);
+        expect(scale.max).toBe(timestamp - distance);
+        expect(scale.min).toBeLessThan(scale.max);
+        expect(scale.getPixelForValue(scale.max)).toBeCloseToPixel(scale.right);
+        expect(scale.getPixelForValue(timestamp)).toBeGreaterThan(scale.right);
+      });
+
+      it.each([1, 2])('should not show a label %sms below min', function(distance) {
+        var scale = createScale({
+          type,
+          bounds,
+          min: timestamp + distance,
+          ticks: {source: 'labels', autoSkip: false}
+        });
+
+        expect(getOffsets(scale)).toEqual([]);
+        expect(scale.min).toBe(timestamp + distance);
+        expect(scale.max).toBeGreaterThan(scale.min);
+        expect(scale.getPixelForValue(scale.min)).toBeCloseToPixel(scale.left);
+        expect(scale.getPixelForValue(timestamp)).toBeLessThan(scale.left);
+      });
+
+      it('should not move a min that equals the only tick', function() {
+        var scale = createScale({
+          type,
+          bounds,
           min: timestamp,
           ticks: {source: 'data', autoSkip: false}
         });
@@ -538,10 +574,10 @@ describe('Time scale single point tests', function() {
         expect(scale.getPixelForValue(timestamp)).toBeCloseToPixel(scale.left);
       });
 
-      it('should not move a ' + type + ' max that equals the only tick', function() {
+      it('should not move a max that equals the only tick', function() {
         var scale = createScale({
-          type: type,
-          bounds: 'ticks',
+          type,
+          bounds,
           max: timestamp,
           ticks: {source: 'data', autoSkip: false}
         });
@@ -627,19 +663,17 @@ describe('Time scale single point tests', function() {
       expect(getOffsets(scale)).toEqual([10]);
     });
 
-    ['time', 'timeseries'].forEach(function(type) {
-      it('should keep crossed configured ' + type + ' bounds with bounds ticks', function() {
-        var scale = createScale({
-          type: type,
-          bounds: 'ticks',
-          min: timestamp + 10,
-          max: timestamp - 10,
-          ticks: {source: 'data', autoSkip: false}
-        });
-
-        expect(getOffsets(scale)).toEqual([]);
-        expect([scale.min - timestamp, scale.max - timestamp]).toEqual([10, -10]);
+    it.each(['time', 'timeseries'])('should keep crossed configured %s bounds with bounds ticks', function(type) {
+      var scale = createScale({
+        type: type,
+        bounds: 'ticks',
+        min: timestamp + 10,
+        max: timestamp - 10,
+        ticks: {source: 'data', autoSkip: false}
       });
+
+      expect(getOffsets(scale)).toEqual([]);
+      expect([scale.min - timestamp, scale.max - timestamp]).toEqual([10, -10]);
     });
   });
 });

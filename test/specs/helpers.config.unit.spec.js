@@ -315,6 +315,88 @@ describe('Chart.helpers.config', function() {
         });
       });
 
+      it.each(['b', () => 'b'])('should throw on a static _fallback cycle (entry: %s)', function(entry) {
+        let visits = 0;
+        const options = {
+          font: {_fallback: entry},
+          // Stop a broken guard from hanging this test without making the descriptor a callback.
+          get b() {
+            if (++visits > 1000) {
+              throw new Error('runaway _fallback loop');
+            }
+            return {_fallback: 'c'};
+          },
+          c: {_fallback: 'b'}
+        };
+        const resolver = _createResolver([options]);
+
+        expect(() => resolver.font).toThrowError('Circular _fallback');
+      });
+
+      it.each(['c', undefined])('should throw when a fallback callback prevents cycle detection (result: %s)', function(result) {
+        let calls = 0;
+        const options = {
+          font: {_fallback: 'b'},
+          b: {
+            _fallback() {
+              // Keep the test from hanging if the traversal is not bounded.
+              if (++calls > 1000) {
+                throw new Error('runaway _fallback loop');
+              }
+              return result;
+            }
+          },
+          c: {_fallback: 'b'}
+        };
+        const defaults = {b: {_fallback: 'c'}};
+
+        expect(() => _createResolver([options, defaults]).font).toThrowError('Circular _fallback');
+      });
+
+      it('should revisit a scope when a fallback callback can change the next key', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce('c')
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+
+        expect(_createResolver([options]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
+      });
+
+      it('should revisit a scope when an earlier fallback callback yields to a static fallback', function() {
+        const fallback = vi.fn()
+          .mockReturnValueOnce(undefined)
+          .mockReturnValueOnce('terminal');
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: fallback},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+        const defaults = {b: {_fallback: 'c'}};
+
+        expect(_createResolver([options, defaults]).font.size).toBe(14);
+        expect(fallback).toHaveBeenCalledTimes(2);
+      });
+
+      it('should allow a fallback chain to finish on the 100th step', function() {
+        let calls = 0;
+        const options = {
+          font: {_fallback: 'b'},
+          b: {_fallback: () => ++calls < 49 ? 'c' : 'terminal'},
+          c: {_fallback: 'b'},
+          terminal: {size: 14}
+        };
+
+        expect(_createResolver([options]).font.size).toBe(14);
+        expect(calls).toBe(49);
+      });
+
       it('should fallback through multiple routes', function() {
         const descriptors = {
           _fallback: 'level1',
@@ -560,6 +642,16 @@ describe('Chart.helpers.config', function() {
       expect(opts.hoverColor).toEqual(getHoverColor('blue'));
     });
 
+    it('should retain inherited options when nested properties share a name', function() {
+      const options = {left: {nested: {}}, right: {nested: {}}};
+      const defaults = {left: {nested: {value: 'left'}}, right: {nested: {value: 'right'}}};
+      const createOptions = () => _attachContext(_createResolver([options, defaults]), {});
+      const opts = createOptions();
+
+      opts.right.nested = opts.left.nested;
+      expect(createOptions().right.nested.value).toBe('left');
+    });
+
     it('should resolve each option only once', function() {
       let calls = 0;
       const options = {
@@ -592,6 +684,90 @@ describe('Chart.helpers.config', function() {
       expect(function() {
         return opts.foo;
       }).toThrowError('Recursion detected: foo->bar->xyz->foo');
+    });
+
+    it('should retry a scriptable option after it throws once', function() {
+      const error = new Error('boom');
+      const fn = vi.fn()
+        .mockImplementationOnce(() => {
+          throw error;
+        })
+        .mockReturnValueOnce('red');
+      const opts = _attachContext(_createResolver([{color: fn}]), {index: 0});
+
+      expect(() => opts.color).toThrow(error);
+      expect(opts.color).toBe('red');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it('should re-throw the scriptable option error on repeated reads', function() {
+      const first = new Error('first failure');
+      const second = new Error('second failure');
+      const fn = vi.fn()
+        .mockImplementationOnce(() => {
+          throw first;
+        })
+        .mockImplementationOnce(() => {
+          throw second;
+        });
+      const opts = _attachContext(_createResolver([{color: fn}]), {index: 0});
+
+      expect(() => opts.color).toThrow(first);
+      expect(() => opts.color).toThrow(second);
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it('should clear the recursion stack for callers when a nested scriptable option throws', function() {
+      const error = new Error('inner failure');
+      let shouldThrow = true;
+      const bar = vi.fn(() => {
+        if (shouldThrow) {
+          throw error;
+        }
+        return 'ok';
+      });
+      const foo = vi.fn((ctx, opts) => 'foo:' + opts.bar);
+      const opts = _attachContext(_createResolver([{foo, bar}]), {index: 0});
+
+      expect(() => opts.foo).toThrow(error);
+      shouldThrow = false;
+      expect(opts.foo).toBe('foo:ok');
+      expect(foo).toHaveBeenCalledTimes(2);
+      expect(bar).toHaveBeenCalledTimes(2);
+    });
+
+    it('should retry a nested scriptable option on an object returned from a scriptable option', function() {
+      const error = new Error('nested failure');
+      const child = vi.fn()
+        .mockImplementationOnce(() => {
+          throw error;
+        })
+        .mockReturnValueOnce('value');
+      const opts = _attachContext(_createResolver([{
+        sub: () => ({child})
+      }]), {index: 0});
+
+      expect(() => opts.sub.child).toThrow(error);
+      expect(opts.sub.child).toBe('value');
+      expect(child).toHaveBeenCalledTimes(2);
+    });
+
+    it('should keep a parent option on the recursion stack when it catches a child throw', function() {
+      const error = new Error('inner failure');
+      const bar = vi.fn(() => {
+        throw error;
+      });
+      const foo = vi.fn((ctx, opts) => {
+        try {
+          return opts.bar;
+        } catch (err) {
+          expect(err).toBe(error);
+          return opts.foo;
+        }
+      });
+      const opts = _attachContext(_createResolver([{foo, bar}]), {index: 0});
+
+      expect(() => opts.foo).toThrowError('Recursion detected: foo->foo');
     });
 
     it('should support scriptable options in subscopes', function() {
