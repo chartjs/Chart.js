@@ -1,4 +1,26 @@
 describe('Time scale single point tests', function() {
+  describe.each(['time', 'timeseries'])('single visible bar on a %s scale', function(type) {
+    it.each(['min', 'max'])('fits inside the plot when the bar is at %s', function(bound) {
+      const timestamp = Date.UTC(2023, 0, 15);
+      const other = timestamp + (bound === 'min' ? -1 : 1) * 24 * 60 * 60 * 1000;
+      const chart = acquireChart({
+        type: 'bar',
+        data: {datasets: [{data: [{x: other, y: 3}, {x: timestamp, y: 3}]}]},
+        options: {scales: {x: {type, bounds: 'ticks', [bound]: timestamp}}},
+      });
+      const {left, right} = chart.chartArea;
+      const [excluded, visible] = chart.getDatasetMeta(0).data;
+
+      expect(visible.x - visible.width / 2).toBeGreaterThanOrEqual(left);
+      expect(visible.x + visible.width / 2).toBeLessThanOrEqual(right);
+      if (bound === 'min') {
+        expect(excluded.x + excluded.width / 2).toBeLessThan(left);
+      } else {
+        expect(excluded.x - excluded.width / 2).toBeGreaterThan(right);
+      }
+    });
+  });
+
   it('should not create extra ticks for a single timeseries point', function() {
     var timestamp = moment.utc('2023-01-15T00:00:00').valueOf();
     var chart = window.acquireChart({
