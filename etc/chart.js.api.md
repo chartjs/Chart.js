@@ -547,6 +547,10 @@ interface BarProps_2 extends Point {
 // @public (undocumented)
 interface BarRuler {
     // (undocumented)
+    axisCount: number;
+    // (undocumented)
+    axisIndex: number;
+    // (undocumented)
     end: number;
     // (undocumented)
     grouped: boolean;
@@ -560,6 +564,8 @@ interface BarRuler {
     scale: BarScale;
     // (undocumented)
     stackCount: number;
+    // (undocumented)
+    stackIndex: number;
     // (undocumented)
     start: number;
 }

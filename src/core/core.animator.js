@@ -95,6 +95,13 @@ export class Animator {
         anims.running = false;
         this._notify(chart, anims, date, 'complete');
         anims.initial = false;
+
+        // A resize that came after the last draw of the animations still waits for the next one
+        const size = chart._resizeBeforeDraw;
+        if (size && chart.ctx) {
+          chart._resizeBeforeDraw = null;
+          chart.resize(size.width, size.height);
+        }
       }
     });
 

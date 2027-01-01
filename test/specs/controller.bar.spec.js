@@ -2054,6 +2054,26 @@ describe('Chart.controllers.bar', function() {
   });
 
   describe('Bar thickness with a category scale', function() {
+    it.each(['x', 'y'])('should size a single bar by category when %s ticks are skipped', function(indexAxis) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: Array.from({length: 30}, (_, i) => String(i)),
+          datasets: [{data: [1], categoryPercentage: 1, barPercentage: 1}]
+        },
+        options: {
+          indexAxis,
+          scales: {[indexAxis]: {ticks: {maxTicksLimit: 5}}}
+        }
+      });
+      const scale = chart.scales[indexAxis];
+      const bar = chart.getDatasetMeta(0).data[0];
+      const interval = Math.abs(scale.getPixelForValue(1) - scale.getPixelForValue(0));
+
+      expect(scale.ticks.length).toBeLessThan(chart.data.labels.length);
+      expect(indexAxis === 'x' ? bar.width : bar.height).toBeCloseToPixel(interval);
+    });
+
     describe.each([undefined, 20])('When barThickness is %s', function(barThickness) {
       let chart;
 
@@ -2608,5 +2628,40 @@ describe('Chart.controllers.bar', function() {
       expect(getBars(createChart({datasetOptions: {indexAxis: 'y'}}))).toEqual(expected);
       expect(getBars(createChart({options: {datasets: {bar: {indexAxis: 'y'}}}}))).toEqual(expected);
     });
+  });
+
+  it('should look up the stack and the index axis once per dataset', function() {
+    const chart = window.acquireChart({
+      type: 'bar',
+      data: {
+        labels: ['a', 'b', 'c'],
+        datasets: [
+          {data: [1, 2, 3], stack: '1'},
+          {data: [1, 2, 3], stack: '2', xAxisID: 'x2'},
+          {data: [1, 2, 3], stack: '3'}
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x2: {type: 'category', axis: 'x'}
+        }
+      }
+    });
+    const {controller, data} = chart.getDatasetMeta(2);
+    const x = data.map(bar => bar.x);
+    const getStackIndex = vi.spyOn(controller, '_getStackIndex');
+    const getAxis = vi.spyOn(controller, '_getAxis');
+
+    controller.updateElements(data, 0, 1, 'none');
+    const lookups = [getStackIndex, getAxis].map(spy => spy.mock.calls.length);
+    expect(lookups[0]).toBe(1);
+
+    // The other bars need no more lookups
+    getStackIndex.mockClear();
+    getAxis.mockClear();
+    controller.updateElements(data, 0, 3, 'none');
+    expect([getStackIndex, getAxis].map(spy => spy.mock.calls.length)).toEqual(lookups);
+    expect(data.map(bar => bar.x)).toEqual(x);
   });
 });

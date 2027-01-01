@@ -1485,6 +1485,84 @@ describe('Chart', function() {
       await complete;
     });
 
+    describe('animation callbacks', function() {
+      let canvas, wrapper, chart, called;
+
+      beforeEach(function() {
+        canvas = document.createElement('canvas');
+        wrapper = document.createElement('div');
+        wrapper.style.cssText = 'width: 200px; height: 100px';
+        wrapper.appendChild(canvas);
+        called = [];
+      });
+
+      afterEach(function() {
+        chart.destroy();
+        wrapper.remove();
+      });
+
+      function createChart() {
+        let complete;
+        const completed = () => new Promise(resolve => {
+          called = [];
+          complete = resolve;
+        });
+        chart = new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: ['a', 'b'],
+            datasets: [{data: [1, 2]}]
+          },
+          options: {
+            animation: {
+              duration: 50,
+              onProgress: () => called.push('onProgress'),
+              onComplete: () => {
+                called.push('onComplete');
+                complete();
+              }
+            }
+          },
+          plugins: [{
+            id: 'recorder',
+            afterRender: () => called.push('afterRender')
+          }]
+        });
+        return completed;
+      }
+
+      it('should be called if attached to the DOM after construction', async function() {
+        const completed = createChart()();
+
+        document.body.appendChild(wrapper);
+        await completed;
+
+        expect(called[0]).toBe('onProgress');
+        expect(called.slice(-2)).toEqual(['afterRender', 'onComplete']);
+      });
+
+      it('should be called once after the canvas has been re-attached to the DOM', async function() {
+        document.body.appendChild(wrapper);
+        const completed = createChart();
+        await completed();
+
+        for (let i = 0; i < 2; i++) {
+          wrapper.remove();
+          await new Promise(resolve => {
+            setTimeout(resolve);
+          });
+          expect(chart.attached).toBe(false);
+
+          const promise = completed();
+          document.body.appendChild(wrapper);
+          await promise;
+
+          expect(called[0]).toBe('onProgress');
+          expect(called.filter(name => name !== 'onProgress')).toEqual(['afterRender', 'onComplete']);
+        }
+      });
+    });
+
     it('should not draw on resize before the first update with resizeDelay', function() {
       var cancelUpdate = true;
       var hooks = [];
@@ -3069,6 +3147,39 @@ describe('Chart', function() {
 
       var meta = chart.getDatasetMeta(0);
       expect(meta.hidden).toBe(true);
+    });
+
+    // https://github.com/chartjs/Chart.js/issues/11705
+    it.each(['hide', 'show'])('should keep fading a dataset out when calling %s on another', function(method) {
+      const chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [1, 2], borderColor: 'red'},
+            {data: [2, 1], borderColor: 'green', hidden: method === 'show'},
+            {data: [2, 2], borderColor: 'blue'}
+          ]
+        },
+        options: {animation: {duration: 1000, easing: 'linear'}}
+      });
+      chart.stop();
+
+      chart.hide(0);
+      chart[method](1);
+      Chart.animator._update(Date.now() + 500);
+
+      const alpha = index => Chart.helpers.color(chart.getDatasetMeta(index).dataset.options.borderColor).rgb.a;
+      expect(chart.getDatasetMeta(0).visible).toBeTruthy();
+      expect(alpha(0)).toBeGreaterThan(0);
+      expect(alpha(0)).toBeLessThan(1);
+      expect(alpha(1)).toBeGreaterThan(0);
+      expect(alpha(1)).toBeLessThan(1);
+      expect(alpha(2)).toBe(1);
+
+      Chart.animator._update(Date.now() + 1000);
+      expect(chart.getDatasetMeta(0).visible).toBe(false);
+      expect(chart.getDatasetMeta(1).visible).toBe(method === 'show');
     });
 
     it('should toggle data visibility by index', function() {

@@ -448,6 +448,50 @@ describe('Plugin.filler', function() {
     });
   });
 
+  describe('start and end on each index axis', function() {
+    // The alpha below and above a line at 3
+    function fillAlpha(indexAxis, fill, reverse) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{data: [3, 3, 3], fill, backgroundColor: 'rgb(255, 0, 0)'}]
+        },
+        options: {
+          animation: false,
+          indexAxis,
+          // Different on each side, so that no edge can stand in for another
+          layout: {padding: {left: 5, right: 40, top: 15, bottom: 200}},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false},
+            [valueAxis]: {display: false, reverse, min: 0, max: 6}
+          }
+        }
+      });
+      const index = Math.round(chart.scales[indexAxis].getPixelForValue(1));
+
+      return [0.5, 2.5, 3.5, 5.5].map((value) => {
+        const pixel = Math.round(chart.scales[valueAxis].getPixelForValue(value));
+        const [x, y] = indexAxis === 'x' ? [index, pixel] : [pixel, index];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      });
+    }
+
+    it.each([
+      {indexAxis: 'x', reverse: false},
+      {indexAxis: 'x', reverse: true},
+      {indexAxis: 'y', reverse: false},
+      {indexAxis: 'y', reverse: true},
+    ])('should fill \'start\' and \'end\' up to the edges of the chart area with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+      const below = [255, 255, 0, 0];
+      const above = [0, 0, 255, 255];
+      expect(fillAlpha(indexAxis, 'start', reverse)).toEqual(reverse ? above : below);
+      expect(fillAlpha(indexAxis, 'end', reverse)).toEqual(reverse ? below : above);
+    });
+  });
+
   describe('stack fill', function() {
     it.each([false, true])('should fill a horizontal stack with reverse: %s', function(reverse) {
       const chart = window.acquireChart({

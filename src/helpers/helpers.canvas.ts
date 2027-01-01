@@ -43,8 +43,10 @@ export function _measureText(
   longest: number,
   string: string
 ) {
-  let textWidth = data[string];
-  if (!textWidth) {
+  // A label can name an Object.prototype member ('constructor', 'toString',
+  // '__proto__', ...); only an own entry is a cached width.
+  let textWidth = Object.prototype.hasOwnProperty.call(data, string) ? data[string] : undefined;
+  if (textWidth === undefined) {
     textWidth = data[string] = ctx.measureText(string).width;
     gc.push(string);
   }
@@ -68,11 +70,12 @@ export function _longestText(
   cache?: {data?: Record<string, number>, garbageCollect?: string[], font?: string}
 ) {
   cache = cache || {};
-  let data = cache.data = cache.data || {};
+  // Null-prototype, so a label like '__proto__' is stored as an own entry.
+  let data = cache.data = cache.data || Object.create(null);
   let gc = cache.garbageCollect = cache.garbageCollect || [];
 
   if (cache.font !== font) {
-    data = cache.data = {};
+    data = cache.data = Object.create(null);
     gc = cache.garbageCollect = [];
     cache.font = font;
   }

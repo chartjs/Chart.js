@@ -107,7 +107,8 @@ function garbageCollect(caches, length) {
 function measureLabel(ctx, caches, label, font) {
   const {string, lineHeight} = font;
   ctx.font = string;
-  const cache = caches[string] = caches[string] || {data: {}, gc: []};
+  // Null-prototype data, so a label like '__proto__' is stored as an own entry.
+  const cache = caches[string] = caches[string] || {data: Object.create(null), gc: []};
   let width = 0;
   let height = 0;
 
@@ -1266,7 +1267,7 @@ export default class Scale extends Element {
       } else if (isObject(position)) {
         const positionAxisID = Object.keys(position)[0];
         const value = position[positionAxisID];
-        x = this.chart.scales[positionAxisID].getPixelForValue(value);
+        x = this.chart.scales[positionAxisID].getPixelForValue(value) - tickAndPadding;
       }
       textAlign = this._getYAxisLabelAlignment(tl).textAlign;
     }

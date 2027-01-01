@@ -256,8 +256,7 @@ class Chart {
     // Add the chart instance to the global namespace
     instances[this.id] = this;
 
-    animator.listen(this, 'complete', onAnimationsComplete);
-    animator.listen(this, 'progress', onAnimationProgress);
+    this._listenAnimations();
 
     this._initialize();
     if (this.attached) {
@@ -1076,7 +1075,16 @@ class Chart {
       this.setDatasetVisibility(datasetIndex, visible);
       // Animate visible state, so hide animation can be seen. This could be handled better if update / updateDataset returned a Promise.
       anims.update(meta, {visible});
-      this.update((ctx) => ctx.datasetIndex === datasetIndex ? mode : undefined);
+      this.update(({datasetIndex: index}) => {
+        if (index === datasetIndex) {
+          return mode;
+        }
+        // Another dataset may still be fading out. The default mode would
+        // animate its colours back to their original values.
+        const other = this.getDatasetMeta(index);
+        const animation = other.$animations && other.$animations.visible;
+        return !other.visible && animation && animation.active() ? 'hide' : undefined;
+      });
     }
   }
 
@@ -1100,6 +1108,15 @@ class Chart {
       this._metasetByDataset.delete(meta._dataset);
     }
     delete this._metasets[datasetIndex];
+  }
+
+  /**
+   * Adds the chart to the animator. `_stop` removes it, along with these listeners.
+   * @private
+   */
+  _listenAnimations() {
+    animator.listen(this, 'complete', onAnimationsComplete);
+    animator.listen(this, 'progress', onAnimationProgress);
   }
 
   _stop() {
@@ -1217,6 +1234,7 @@ class Chart {
       // Stop animating and remove metasets, so when re-attached, the animations start from beginning.
       this._stop();
       this._resize(0, 0);
+      this._listenAnimations();
 
       _add('attach', attached);
     };
