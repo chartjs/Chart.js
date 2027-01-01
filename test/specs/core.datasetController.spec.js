@@ -1,4 +1,82 @@
 describe('Chart.DatasetController', function() {
+  describe('visible stack indices', function() {
+    function create(type, data) {
+      return acquireChart({
+        type,
+        data: {labels: ['a', 'b', 'c'], datasets: [{data: [1, 2, 3]}, {data}]},
+        options: {
+          animation: false,
+          scales: {x: {type: 'category', stacked: true}, y: {stacked: true}}
+        }
+      });
+    }
+
+    ['bar', 'line', 'scatter'].forEach(function(type) {
+      it('should resolve the indices once per stacked ' + type + ' update', function() {
+        const chart = create(type, [10, 20, 30]);
+        const meta = chart.getDatasetMeta(1);
+        const lookup = vi.spyOn(chart, '_getSortedDatasetMetas');
+
+        meta.controller._update('none');
+        expect(lookup.mock.calls.filter(([visible]) => visible)).toHaveLength(1);
+        expect(meta.data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(11));
+
+        chart.setDatasetVisibility(0, false);
+        chart.update('none');
+        expect(meta.data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(10));
+
+        chart.setDatasetVisibility(0, true);
+        chart.data.datasets[0].order = 2;
+        chart.update('none');
+        expect(meta.data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(10));
+      });
+
+      it('should skip the lookup for empty and null-only ' + type + ' updates', function() {
+        [[], [null, null]].forEach(function(data) {
+          const chart = create(type, data);
+          const meta = chart.getDatasetMeta(1);
+          const lookup = vi.spyOn(chart, '_getSortedDatasetMetas');
+          meta.controller._update('none');
+          meta.controller.updateElements(meta.data, 0, data.length, 'none');
+          expect(lookup).not.toHaveBeenCalledWith(true);
+        });
+      });
+    });
+
+    it('should preserve an override with an optional fourth argument', function() {
+      class CustomLine extends Chart.LineController {
+        applyStack(scale, parsed, mode, transform = value => value) {
+          return transform(super.applyStack(scale, parsed, mode));
+        }
+      }
+      CustomLine.id = 'customStackedLine';
+      CustomLine.defaults = Chart.LineController.defaults;
+      Chart.register(CustomLine);
+      try {
+        const chart = create(CustomLine.id, [10, 20, 30]);
+        expect(chart.getDatasetMeta(1).data[0].y).toBeCloseToPixel(chart.scales.y.getPixelForValue(11));
+      } finally {
+        Chart.unregister(CustomLine);
+      }
+    });
+
+    it('should discard the indices if an update throws', function() {
+      const chart = create('line', [10, 20, 30]);
+      const meta = chart.getDatasetMeta(1);
+      const controller = meta.controller;
+      const parsed = controller.getParsed(0);
+      vi.spyOn(controller, 'update').mockImplementationOnce(() => {
+        controller.applyStack(meta.vScale, parsed, true);
+        throw new Error('interrupted');
+      });
+
+      expect(() => controller._update('none')).toThrow('interrupted');
+      const lookup = vi.spyOn(chart, '_getSortedDatasetMetas');
+      expect(controller.applyStack(meta.vScale, parsed, true)).toBe(11);
+      expect(lookup).toHaveBeenCalledWith(true);
+    });
+  });
+
   it('should listen for dataset data insertions or removals', function() {
     var data = [0, 1, 2, 3, 4, 5];
     var chart = acquireChart({
