@@ -297,6 +297,7 @@ export default defineConfig({
             'getting-started/integration',
             'getting-started/usage',
             'getting-started/using-from-node-js',
+            'getting-started/common-pitfalls',
           ]
         },
         {
