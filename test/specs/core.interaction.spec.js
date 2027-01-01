@@ -534,6 +534,22 @@ describe('Core.Interaction', function() {
           expect(elements).toEqual([meta0.data[0]]);
         });
 
+        it.each([
+          {axis: 'x', expected: 2},
+          {axis: 'y', expected: 0}
+        ])('should use the final $axis coordinate of the arc center when requested', function({axis, expected}) {
+          const arcs = polarChart.getDatasetMeta(0).data;
+          const evt = {native: true, x: arcs[0].x + 10, y: arcs[0].y + 10};
+          const options = {axis: 'r', intersect: false};
+          for (const arc of arcs) {
+            arc.$animations = {[axis]: {active: () => true, _to: arc[axis] + 40}};
+          }
+
+          const nearest = Chart.Interaction.modes.nearest;
+          expect(nearest(polarChart, evt, options, false).map(item => item.index)).toEqual([1]);
+          expect(nearest(polarChart, evt, options, true).map(item => item.index)).toEqual([expected]);
+        });
+
         it ('should return an arc that covers the full circle', function() {
           var chart = window.acquireChart({
             type: 'polarArea',

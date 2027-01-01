@@ -190,12 +190,13 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
   let items: InteractionItem[] = [];
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
-    const {startAngle, endAngle, circumference} = element.getProps(['startAngle', 'endAngle', 'circumference'], useFinalPosition) as {
+    const arc = element.getProps(['x', 'y', 'startAngle', 'endAngle', 'circumference'], useFinalPosition) as Point & {
       startAngle: number;
       endAngle: number;
       circumference?: number;
     };
-    const {angle} = getAngleFromPoint(element, {x: position.x, y: position.y});
+    const {startAngle, endAngle, circumference} = arc;
+    const {angle} = getAngleFromPoint(arc, position);
     // A full circle starts and ends at the same angle, which _angleBetween would only match at that angle
     const fullCircle = valueOrDefault(circumference, endAngle - startAngle) >= TAU;
 
