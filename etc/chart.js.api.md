@@ -1204,7 +1204,7 @@ export interface ChartConfiguration<TType extends ChartType = ChartType, TData =
     // (undocumented)
     options?: ChartOptions<TType> | undefined;
     // (undocumented)
-    platform?: typeof BasePlatform;
+    platform?: typeof BasePlatform | BasePlatform;
     // (undocumented)
     plugins?: Plugin_2<NoInferType<TType>>[];
     // (undocumented)
