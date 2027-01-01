@@ -142,6 +142,7 @@ const samples = tree('samples/', [
   ['Plugins', [
     'plugins/chart-area-border',
     'plugins/doughnut-empty-state',
+    'plugins/line-shadow',
     'plugins/quadrants',
   ]],
   'utils',

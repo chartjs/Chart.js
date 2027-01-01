@@ -282,6 +282,7 @@ export default defineConfig({
           children: [
             'plugins/chart-area-border',
             'plugins/doughnut-empty-state',
+            'plugins/line-shadow',
             'plugins/quadrants',
           ]
         },
