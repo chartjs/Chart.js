@@ -221,6 +221,10 @@ function padRange(min, max, minDefined, maxDefined) {
   return {min, max};
 }
 
+function hasPaddedTickBound({options, min, max, _paddedValue}) {
+  return options.offset && options.bounds === 'ticks' && (_paddedValue === min || _paddedValue === max);
+}
+
 export default class TimeScale extends Scale {
 
   static id = 'time';
@@ -455,6 +459,16 @@ export default class TimeScale extends Scale {
     let end = 0;
     let first, last;
 
+    if (hasPaddedTickBound(this)) {
+      // Ignore timestamps outside the configured limit when spacing a single bar.
+      timestamps = _filterBetween(timestamps, this.min, this.max);
+      if (timestamps.length === 1 && timestamps[0] === this._paddedValue) {
+        // Shift the padded interval without moving the bound or admitting the next millisecond.
+        start = 0.5 - this.getDecimalForValue(this._paddedValue);
+        this._offsets = {start, end: -start, factor: 1};
+        return;
+      }
+    }
     if (this.options.offset && timestamps.length) {
       first = this.getDecimalForValue(timestamps[0]);
       if (timestamps.length === 1) {
