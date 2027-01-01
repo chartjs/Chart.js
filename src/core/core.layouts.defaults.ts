@@ -3,11 +3,10 @@ import type {Defaults} from './core.defaults.js';
 export function applyLayoutsDefaults(defaults: Defaults) {
   defaults.set('layout', {
     autoPadding: true,
+    // x/y shorthand, so that a user's `x` and `y` replace it
     padding: {
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0
+      x: 0,
+      y: 0
     }
   });
 }

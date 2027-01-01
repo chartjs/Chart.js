@@ -51,10 +51,9 @@ export function applyScaleDefaults(defaults) {
       // actual label
       text: '',
 
-      // top/bottom padding
+      // top/bottom padding, as a shorthand so that a user's `y` replaces it
       padding: {
-        top: 4,
-        bottom: 4
+        y: 4
       }
     },
 
