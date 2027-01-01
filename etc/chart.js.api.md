@@ -402,6 +402,7 @@ export interface BarControllerDatasetOptions extends ControllerDatasetOptions, S
     grouped: boolean;
     maxBarThickness: number;
     minBarLength: number;
+    minBarThickness: number;
     pointStyle: PointStyle;
     skipNull?: boolean;
     xAxisID: string;

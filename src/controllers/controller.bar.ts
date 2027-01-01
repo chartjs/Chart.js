@@ -789,29 +789,37 @@ export default class BarController extends DatasetController {
     const options = this.options;
     const skipNull = options.skipNull;
     const maxBarThickness = valueOrDefault(options.maxBarThickness, Infinity);
+    const minBarThickness = Math.min(maxBarThickness, valueOrDefault(options.minBarThickness, -Infinity));
     let center: number, size: number;
     const axisCount = this._getAxisCount();
     if (ruler.grouped) {
-      const stackCount = skipNull ? this._getStackCount(index) : ruler.stackCount;
+      const stackCount = (skipNull ? this._getStackCount(index) : ruler.stackCount) * axisCount;
       const range = options.barThickness === 'flex'
-        ? computeFlexCategoryTraits(index, ruler, options, stackCount * axisCount)
-        : computeFitCategoryTraits(index, ruler, options, stackCount * axisCount);
+        ? computeFlexCategoryTraits(index, ruler, options, stackCount)
+        : computeFitCategoryTraits(index, ruler, options, stackCount);
       const axisID = this._cachedMeta.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
       const axisNumber = this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis()));
       const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
-      center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
-      size = Math.min(maxBarThickness, range.chunk * range.ratio);
+      let {chunk, start} = range;
+      size = chunk * range.ratio;
+      if (size < minBarThickness) {
+        // Widen the slots around the middle of the group, so that the bars overlap only as much as barPercentage asks for
+        chunk = Math.max(chunk, minBarThickness / Math.max(1, range.ratio));
+        start -= (chunk - range.chunk) * stackCount / 2;
+      }
+      center = start + (chunk * stackIndex) + (chunk / 2);
     } else if (options.barThickness === 'flex') {
       // A non-grouped flex bar takes the whole range up to halfway to its neighbors
       const range = computeFlexCategoryTraits(index, ruler, options, 1);
       center = range.start + (range.chunk / 2);
-      size = Math.min(maxBarThickness, range.chunk * range.ratio);
+      size = range.chunk * range.ratio;
     } else {
       // For other non-grouped bar charts, exact pixel values are used
       center = scale.getPixelForValue(this.getParsed(index)[scale.axis], index);
-      size = Math.min(maxBarThickness, ruler.min * ruler.ratio);
+      size = ruler.min * ruler.ratio;
     }
 
+    size = Math.min(maxBarThickness, Math.max(minBarThickness, size));
 
     return {
       base: center - size / 2,

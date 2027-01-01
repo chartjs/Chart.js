@@ -89,6 +89,7 @@ Only the `data` option needs to be specified in the dataset namespace.
 | [`inflateAmount`](#inflateamount) | `number`\|`'auto'` | Yes | Yes | `'auto'`
 | [`maxBarThickness`](#maxbarthickness) | `number` | - | - | |
 | [`minBarLength`](#styling) | `number` | - | - | |
+| [`minBarThickness`](#minbarthickness) | `number` | - | - | |
 | [`label`](#general) | `string` | - | - | `''`
 | [`order`](#general) | `number` | - | - | `0`
 | [`pointStyle`](../configuration/elements.md#point-styles) | [`pointStyle`](../configuration/elements.md#types) | Yes | - | `'circle'`
@@ -107,6 +108,7 @@ data: {
         barPercentage: 0.5,
         barThickness: 6,
         maxBarThickness: 8,
+        minBarThickness: 1,
         minBarLength: 2,
         data: [10, 20, 30, 40, 50, 60, 70]
     }]
@@ -218,6 +220,12 @@ If not set (default), the base sample widths are calculated using the smallest i
 ### maxBarThickness
 
 Set this to ensure that bars are not sized thicker than this.
+
+### minBarThickness
+
+Set this to ensure that bars are not sized thinner than this. When `minBarThickness` is greater than `maxBarThickness`, `maxBarThickness` is used.
+
+The widened bars of a group are placed side by side, so set the same value on all datasets of the group. Bars of neighboring values overlap when there is not enough space between them.
 
 ## Scale Configuration
 

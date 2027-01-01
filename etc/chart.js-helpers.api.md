@@ -198,6 +198,7 @@ interface BarControllerDatasetOptions extends ControllerDatasetOptions, Scriptab
     grouped: boolean;
     maxBarThickness: number;
     minBarLength: number;
+    minBarThickness: number;
     pointStyle: PointStyle;
     skipNull?: boolean;
     xAxisID: string;
