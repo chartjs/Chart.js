@@ -167,7 +167,7 @@ chart.update(); // chart now renders with dataset hidden
 
 ## toggleDataVisibility(index)
 
-Toggles the visibility of an item in all datasets. A dataset needs to explicitly support this feature for it to have an effect. From internal chart types, doughnut / pie, polar area, and bar use this.
+Toggles the visibility of an item in all datasets. A dataset needs to explicitly support this feature for it to have an effect. From internal chart types, doughnut / pie, polar area, and bar use this. After a chart update, hidden bars are excluded from automatic value scale bounds and stack totals. Their categories remain on the index axis.
 
 ```javascript
 chart.toggleDataVisibility(2); // toggles the item in all datasets, at index 2
@@ -186,7 +186,7 @@ const visible = chart.getDataVisibility(2);
 
 If dataIndex is not specified, sets the visibility for the given dataset to false. Updates the chart and animates the dataset with `'hide'` mode. This animation can be configured under the `hide` key in animation options. Please see [animations](../configuration/animations.md) docs for more details.
 
-If dataIndex is specified, sets the hidden flag of that element to true and updates the chart.
+If dataIndex is specified, sets the hidden flag of that element to true and updates the chart. For bar charts, the hidden bar is excluded from automatic value scale bounds and stack totals.
 
 ```javascript
 chart.hide(1); // hides dataset at index 1 and does 'hide' animation.

@@ -1,4 +1,194 @@
 describe('Chart.controllers.bar', function() {
+  describe('value scale bounds with hidden bars', function() {
+    it('should exclude bars hidden by index and include them again when shown', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [10, 100]}]},
+        options: {animation: false}
+      });
+      const {x, y} = chart.scales;
+
+      expect(y.max).toBe(100);
+      chart.toggleDataVisibility(1);
+      chart.update();
+      expect(y.max).toBe(10);
+      expect(x.ticks.map(tick => tick.label)).toEqual(['a', 'b']);
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+      expect(y.max).toBe(100);
+    });
+
+    it('should exclude both ends of a hidden horizontal floating bar', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [[2, 8], [-50, 100]]}]},
+        options: {indexAxis: 'y', animation: false}
+      });
+      const {x} = chart.scales;
+
+      chart.hide(0, 1);
+      expect(x.min).toBe(0);
+      expect(x.max).toBe(8);
+      expect(chart.getDatasetMeta(0).data[1].width).toBe(0);
+
+      chart.show(0, 1);
+      expect(x.min).toBeLessThanOrEqual(-50);
+      expect(x.max).toBeGreaterThanOrEqual(100);
+    });
+
+    it.each([
+      ['above', [200, 210], 'top'],
+      ['below', [-60, -50], 'bottom']
+    ])('should keep a hidden floating bar %s the scale inside the chart area', function(_position, hidden, edge) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b'], datasets: [{data: [[10, 90], hidden]}]},
+        options: {animation: false}
+      });
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data[1].base).toBeCloseToPixel(chart.chartArea[edge]);
+    });
+
+    it.each([true, false])('should keep hidden bars out of the stack when data grows (parsing: %s)', function(parsing) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [
+          {data: [{x: 0, y: 5}, {x: 1, y: 100}, {x: 7, y: 2}]},
+          {data: [{x: 0, y: 1}, {x: 1, y: 10}]}
+        ]},
+        options: {animation: false, parsing, scales: {x: {type: 'linear'}, y: {stacked: true}}}
+      });
+      const [first, second] = chart.data.datasets;
+
+      chart.toggleDataVisibility(0);
+      chart.update();
+      first.data = first.data.concat({x: 2, y: 500});
+      second.data = second.data.concat({x: 2, y: 20});
+      chart.update();
+
+      const {y} = chart.scales;
+      const bars = chart.getDatasetMeta(1).data;
+      expect(bars[2].y).toBeCloseToPixel(y.getPixelForValue(520));
+      expect(bars[0].y).toBeCloseToPixel(y.getPixelForValue(1));
+    });
+
+    it('should keep the linear index axis range', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [{data: [{x: 0, y: 1}, {x: 1, y: 2}, {x: 7, y: 3}]}]},
+        options: {animation: false, scales: {x: {type: 'linear'}}}
+      });
+      const max = chart.scales.x.max;
+
+      chart.toggleDataVisibility(2);
+      chart.update();
+
+      expect(chart.scales.x.max).toBe(max);
+    });
+
+    it.each([
+      ['toggleDataVisibility', (chart) => {
+        chart.toggleDataVisibility(0);
+        chart.update();
+      }],
+      ['hide', (chart) => chart.hide(0, 0)]
+    ])('should exclude a zero hidden with %s from a logarithmic scale', function(_method, hideZero) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['a', 'b', 'c'], datasets: [{data: [0, 10, 100]}]},
+        options: {animation: false, scales: {y: {type: 'logarithmic', beginAtZero: false}}}
+      });
+      const {y} = chart.scales;
+
+      expect(y.min).toBe(1);
+      hideZero(chart);
+      expect(y.min).toBe(10);
+    });
+
+    it('should keep a hidden zero on a logarithmic index axis', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {datasets: [{data: [{x: 0, y: 1}, {x: 10, y: 2}, {x: 100, y: 3}]}]},
+        options: {animation: false, scales: {x: {type: 'logarithmic'}}}
+      });
+      const {x} = chart.scales;
+
+      expect(x.min).toBe(1);
+      chart.hide(0, 0);
+      expect(x.min).toBe(1);
+    });
+
+    it.each([true, false])('should remove a hidden bar from the stack and scale bounds (parsing: %s)', function(parsing) {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [{x: 0, y: 5}, {x: 1, y: 100}], minBarLength: 8},
+            {data: [{x: 1, y: 10}]}
+          ]
+        },
+        options: {animation: false, parsing, scales: {x: {type: 'linear'}, y: {stacked: true}}}
+      });
+      const {y} = chart.scales;
+      const bar = chart.getDatasetMeta(1).data[0];
+
+      expect(y.max).toBeGreaterThanOrEqual(110);
+      chart.toggleDataVisibility(1);
+      chart.update();
+      expect(y.max).toBe(10);
+      expect(bar.y).toBeCloseToPixel(y.getPixelForValue(10));
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+      expect(bar.y).toBeCloseToPixel(y.getPixelForValue(110));
+
+      chart.hide(0, 1);
+      expect(y.max).toBe(10);
+      expect(bar.y).toBeCloseToPixel(y.getPixelForValue(10));
+      chart.show(0, 1);
+      expect(bar.y).toBeCloseToPixel(y.getPixelForValue(110));
+    });
+
+    it('should stack a line without a hidden bar', function() {
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {data: [10, 100], stack: 's'},
+            {type: 'line', data: [5, 30], stack: 's'}
+          ]
+        },
+        options: {animation: false, scales: {y: {stacked: true}}}
+      });
+      const {y} = chart.scales;
+      const point = chart.getDatasetMeta(1).data[1];
+
+      expect(point.y).toBeCloseToPixel(y.getPixelForValue(130));
+      chart.hide(0, 1);
+      expect(y.max).toBe(30);
+      expect(point.y).toBeCloseToPixel(y.getPixelForValue(30));
+    });
+
+    it('should keep line chart bounds when individual data are hidden', function() {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a', 'b'], datasets: [{data: [10, 100]}]},
+        options: {animation: false}
+      });
+
+      chart.toggleDataVisibility(1);
+      chart.update();
+      chart.hide(0, 1);
+      expect(chart.scales.y.max).toBe(100);
+    });
+  });
+
   describe('per-bar base', function() {
     it('should avoid creating per-bar resolvers for default and scalar bases', function() {
       [undefined, -3].forEach(function(base) {

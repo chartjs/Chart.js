@@ -1,7 +1,7 @@
 import DatasetController from '../core/core.datasetController.js';
 import {getPixelLimit} from '../core/core.scale.js';
 import {
-  _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
+  _arrayUnique, _limitValue, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
@@ -299,6 +299,12 @@ function isFloatBar(custom: BarCustom | undefined) {
   return custom && custom.barStart !== undefined && custom.barEnd !== undefined;
 }
 
+function limitToScale(pixel: number, scale: BarScale): number {
+  const start = scale.getPixelForDecimal(0);
+  const end = scale.getPixelForDecimal(1);
+  return _limitValue(pixel, Math.min(start, end), Math.max(start, end));
+}
+
 function barSign(size: number, vScale: BarScale, actualBase: number) {
   if (size !== 0) {
     return sign(size);
@@ -489,10 +495,15 @@ export default class BarController extends DatasetController {
   }
 
   /**
-   * A bar hidden by `chart.toggleDataVisibility` collapses to its base.
+   * A bar hidden by `chart.toggleDataVisibility(index)` or `chart.hide(datasetIndex, dataIndex)`
+   * collapses to its base, kept inside the scale.
    */
   protected override _isDataVisible(index: number): boolean {
     return this.chart.getDataVisibility(index) && super._isDataVisible(index);
+  }
+
+  protected override _isDataVisibleForValueScale(index: number): boolean {
+    return this._isDataVisible(index);
   }
 
   override initialize(): void {
@@ -741,25 +752,23 @@ export default class BarController extends DatasetController {
     const startValue = !isNullOrUndef(baseValue) && !floating ? baseValue : start;
     let base = vScale.getPixelForValue(startValue);
 
-    if (this.chart.getDataVisibility(index)) {
+    const visible = this._isDataVisible(index);
+    if (visible) {
       head = vScale.getPixelForValue(start + length);
     } else {
-      // When not visible, no height
+      // When not visible, collapse at the nearest end of the scale.
+      base = limitToScale(base, vScale);
       head = base;
     }
 
     size = head - base;
 
-    if (Math.abs(size) < minBarLength) {
+    if (visible && Math.abs(size) < minBarLength) {
       size = barSign(size, vScale, actualBase) * minBarLength;
       if (value === actualBase) {
         base -= size / 2;
       }
-      const startPixel = vScale.getPixelForDecimal(0);
-      const endPixel = vScale.getPixelForDecimal(1);
-      const min = Math.min(startPixel, endPixel);
-      const max = Math.max(startPixel, endPixel);
-      base = Math.max(Math.min(base, max), min);
+      base = limitToScale(base, vScale);
       head = base + size;
 
       if (_stacked && !floating) {
@@ -824,7 +833,7 @@ export default class BarController extends DatasetController {
   override draw(): void {
     const meta: BarMeta = this._cachedMeta;
     const vScale = meta.vScale;
-    // `hidden` is set on a data element by `chart.toggleDataVisibility` (core.controller.js).
+    // `hidden` is set on a data element by `chart.hide(datasetIndex, dataIndex)` (core.controller.js).
     const rects: (BarElement & {hidden?: boolean})[] = meta.data;
     const ilen = rects.length;
     let i = 0;
