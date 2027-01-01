@@ -59,6 +59,75 @@ describe('Chart.DatasetController', function() {
     expect(data.length).toBe(0);
   });
 
+  describe('data changed after the datasets and before the update', function() {
+    function createChart(options) {
+      return acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b', 'c', 'd'],
+          datasets: [
+            {data: [{x: 0, y: 1}, {x: 1, y: 2}]},
+            {data: [{x: 0, y: 4}, {x: 1, y: 5}, {x: 2, y: 6}]}
+          ]
+        },
+        options
+      });
+    }
+
+    const getValues = (chart) => chart.getSortedVisibleDatasetMetas().map((meta) => meta._parsed.map((item) => item.y));
+
+    [undefined, false].forEach(function(parsing) {
+      describe(`with parsing: ${parsing}`, function() {
+        it('should add data to the datasets left after removing the first one', function() {
+          const chart = createChart({parsing});
+          const {datasets} = chart.data;
+
+          datasets.shift();
+          datasets[0].data.push({x: 3, y: 7});
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[4, 5, 6, 7]]);
+          expect(chart.getDatasetMeta(0).data.length).toBe(4);
+        });
+
+        it('should remove data from the datasets left after removing the first one', function() {
+          const chart = createChart({parsing});
+          const {datasets} = chart.data;
+
+          datasets.shift();
+          datasets[0].data.pop();
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[4, 5]]);
+          expect(chart.getDatasetMeta(0).data.length).toBe(2);
+        });
+
+        it('should not throw when data is added to a removed dataset', function() {
+          const chart = createChart({parsing});
+          const removed = chart.data.datasets.pop();
+
+          expect(() => removed.data.push({x: 3, y: 7})).not.toThrow();
+          chart.update();
+
+          expect(getValues(chart)).toEqual([[1, 2]]);
+        });
+      });
+    });
+
+    it('should insert the new element at its own index after the datasets are reordered', function() {
+      const chart = createChart();
+      const {datasets} = chart.data;
+      const elements = chart.getDatasetMeta(1).data.slice();
+
+      datasets.reverse();
+      datasets[0].data.push({x: 3, y: 7});
+      chart.update();
+
+      expect(chart.getDatasetMeta(0).data.length).toBe(4);
+      chart.getDatasetMeta(0).data.slice(0, 3).forEach((element, i) => expect(element).toBe(elements[i]));
+    });
+  });
+
   it('should not try to delete non existent stacks', function() {
     function createAndUpdateChart() {
       var chart = acquireChart({
