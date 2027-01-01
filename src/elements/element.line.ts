@@ -328,7 +328,7 @@ export default class LineElement<
     }
   }
 
-  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void {
+  updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void {
     const options = this.options;
     if ((options.tension || options.cubicInterpolationMode === 'monotone') && !options.stepped && !this._pointsUpdated) {
       const loop = options.spanGaps ? this._loop : this._fullLoop;

@@ -4,6 +4,12 @@ import defaults from './core.defaults.js';
 import {isArray, isFunction, isObject} from '../helpers/helpers.core.js';
 import {_descriptors} from '../helpers/helpers.config.js';
 
+// Not the keys of `defaults.animation`, which the user can replace with fewer options.
+// `false` there reads none, which keeps animations off, the tooltip's too.
+const animationOptions = () => isObject(defaults.animation)
+  ? ['delay', 'duration', 'easing', 'fn', 'from', 'loop', 'to', 'type']
+  : [];
+
 export default class Animations {
   constructor(chart, config) {
     this._chart = chart;
@@ -16,7 +22,7 @@ export default class Animations {
       return;
     }
 
-    const animationOptions = Object.keys(defaults.animation);
+    const options = animationOptions();
     const animatedProps = this._properties;
 
     Object.getOwnPropertyNames(config).forEach(key => {
@@ -25,7 +31,7 @@ export default class Animations {
         return;
       }
       const resolved = {};
-      for (const option of animationOptions) {
+      for (const option of options) {
         resolved[option] = cfg[option];
       }
 
@@ -161,7 +167,7 @@ export function _animationsNeedContext(resolver) {
   }
 
   const configDescriptors = _descriptors(/** @type {any} */ (config), descriptors);
-  const options = [...Object.keys(defaults.animation), 'properties'];
+  const options = [...animationOptions(), 'properties'];
   for (const key of Object.getOwnPropertyNames(config)) {
     const cfg = config[key];
     if (readsContext(configDescriptors, key, cfg)) {

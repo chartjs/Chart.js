@@ -16,10 +16,19 @@ describe('Chart.helpers.options', function() {
     it ('should support percentage values', function() {
       expect(toLineHeight('140%', 16)).toBe(16 * 1.4);
     });
+    it.each([
+      ['.75', 12],
+      ['.75em', 12],
+      ['.75px', 0.75],
+      ['.75%', 0.12],
+    ])('should support %s without a leading zero', function(value, expected) {
+      expect(toLineHeight(value, 16)).toBe(expected);
+    });
     it ('should fallback to default (1.2) for invalid values', function() {
       expect(toLineHeight(null, 16)).toBe(16 * 1.2);
       expect(toLineHeight(undefined, 16)).toBe(16 * 1.2);
       expect(toLineHeight('foobar', 16)).toBe(16 * 1.2);
+      expect(toLineHeight('.em', 16)).toBe(16 * 1.2);
     });
   });
 

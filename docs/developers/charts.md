@@ -87,7 +87,7 @@ These controllers are also available in the UMD package, directly under `Chart`.
 For example, to derive a new chart type that extends from a bubble chart, you would do the following.
 
 ```javascript
-import {BubbleController} from 'chart.js';
+import {Chart, BubbleController} from 'chart.js';
 class Custom extends BubbleController {
     draw() {
         // Call bubble controller method to draw all the points
@@ -121,6 +121,8 @@ new Chart(ctx, {
     options: options
 });
 ```
+
+The new chart type also needs the elements and scales that the bubble chart uses. If you import from `chart.js`, register `PointElement` and `LinearScale` along with `Custom` before creating the chart. If you import `Chart` from `chart.js/auto`, they are already registered. See [Component registration](../samples/advanced/derived-chart-type.md#component-registration) in the derived chart sample for the optional plugins.
 
 ## TypeScript Typings
 
