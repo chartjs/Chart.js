@@ -57,6 +57,16 @@ function toClip(value) {
   };
 }
 
+function getElementArea(chart, clip) {
+  if (clip !== false) {
+    return chart.chartArea;
+  }
+
+  // Unclipped points can extend past the scales, but not past the canvas.
+  const {width, height} = chart;
+  return {left: 0, top: 0, right: width, bottom: height, width, height};
+}
+
 function getSortedDatasetIndices(chart, filterVisible) {
   const keys = [];
   const metasets = chart._getSortedDatasetMetas(filterVisible);
@@ -819,7 +829,7 @@ export default class DatasetController {
     const chart = this.chart;
     const meta = this._cachedMeta;
     const elements = meta.data || [];
-    const area = chart.chartArea;
+    const area = getElementArea(chart, this.options.clip);
     const active = [];
     const start = this._drawStart || 0;
     const count = this._drawCount || (elements.length - start);
@@ -827,7 +837,7 @@ export default class DatasetController {
     let i;
 
     if (meta.dataset) {
-      meta.dataset.draw(ctx, area, start, count);
+      meta.dataset.draw(ctx, chart.chartArea, start, count);
     }
 
     for (i = start; i < start + count; ++i) {
