@@ -42,6 +42,21 @@ Options read from a chart SHALL be usable as values in the options of that chart
 - **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, the chart type is changed to line, the chart is updated, and `x.grid = g` is followed by an update
 - **THEN** the grid of `x` has the line chart's `offset: false`, and the stored config gets no new object
 
+#### Scenario: Assigned back inside a plain object
+
+- **WHEN** `const g = x.grid` is read on a bar chart that did not set `grid`, the chart type is changed to line, the chart is updated, and `chart.options.scales.x = {grid: g}` is followed by an update
+- **THEN** the grid of `x` has the line chart's `offset: false`
+
+#### Scenario: Replaced options put back
+
+- **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, `y.grid = {color: 'blue'}` and then `y.grid = g` are run, and the chart is updated
+- **THEN** the grid has line width 3 and the default colour, and its other options follow the defaults
+
+#### Scenario: Set options assigned back after a default was removed
+
+- **WHEN** `Chart.defaults.scales.linear.grid` is `{tickLength: 5}`, the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, that default is deleted, the chart is updated, and `y.grid = g; g.color = 'red'` is followed by an update
+- **THEN** the grid of `y` is red with line width 3 and tick length 8
+
 #### Scenario: Set options assigned back after a default was added
 
 - **WHEN** the chart set `y.grid.lineWidth` to 3, `const g = y.grid` is read, `Chart.defaults.scales.linear.grid` is set to `{tickLength: 5}`, the chart is updated, and `y.grid = g; g.color = 'red'` is followed by an update
@@ -76,6 +91,11 @@ Options read from a chart SHALL be usable as values in the options of that chart
 
 - **WHEN** the chart set `elements.point.radius` to 5, and `chart.options.plugins.foo = chart.options.elements.point` is followed by `chart.options.elements.point.radius = 9`
 - **THEN** `chart.options.plugins.foo.radius` is 5
+
+#### Scenario: To a place with a default of its own
+
+- **WHEN** the chart set `options.font` to `{weight: 'normal', size: 20}`, and `chart.options.plugins.title.font = chart.options.font` is followed by an update
+- **THEN** the title has weight `normal` and size 20
 
 #### Scenario: Written and then assigned
 

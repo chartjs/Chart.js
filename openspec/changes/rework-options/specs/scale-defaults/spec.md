@@ -60,7 +60,7 @@ A scale option that the chart does not set SHALL take its value from the default
 
 ### Requirement: An update resolves scale defaults as a new chart would
 
-The defaults a scale takes from the chart type and from the types of the datasets that use it SHALL be decided again at every update. A scale that no dataset uses SHALL keep the defaults it had until a dataset uses it.
+The defaults a scale takes from the chart type and from the types of the datasets that use it SHALL be decided again at every update. A scale that no dataset uses SHALL keep the defaults it had until a dataset uses it or its options are replaced.
 
 #### Scenario: The chart type changes
 
@@ -87,10 +87,15 @@ The defaults a scale takes from the chart type and from the types of the dataset
 - **WHEN** a bar chart is given `y: {}` and a linear scale `y2` that no dataset uses, its type is changed to line, and it is updated
 - **THEN** `y` takes the line chart's `beginAtZero: false`, and `y2` keeps `beginAtZero: true`
 
+#### Scenario: The options of an unused scale are replaced
+
+- **WHEN** `chart.options.scales.y2 = {type: 'linear'}`, or a new `chart.options` with such a `y2`, is then given to that chart and it is updated
+- **THEN** `y2` has the line chart's `beginAtZero: false`
+
 #### Scenario: A radar chart becomes a line chart
 
 - **WHEN** the type of a radar chart that has datasets, options for its scale `r`, or both, is changed to line and the chart is updated
-- **THEN** the radial scale stays radial, and the scales `x` and `y` are added
+- **THEN** the radial scale stays radial, and the scales `x` and `y` are added when the chart has datasets
 
 ### Requirement: A scale's id does not choose its defaults
 
@@ -193,6 +198,11 @@ The scale options a chart stores SHALL hold what the chart was given, and the ob
 
 - **WHEN** no dataset names `second`, and `chart.config.options.scales.second = chart.config.options.scales.y` is followed by an update
 - **THEN** `second` is a vertical scale
+
+#### Scenario: A stored scale that only a dataset implied
+
+- **WHEN** a bar chart has no scale options, and `chart.config.options.scales.y2 = chart.config.options.scales.y` is followed by an update
+- **THEN** `y2` has the bar chart's `beginAtZero: true`
 
 #### Scenario: A stored scale with an axis of its own
 
