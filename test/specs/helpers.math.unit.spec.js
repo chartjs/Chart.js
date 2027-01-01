@@ -121,6 +121,8 @@ describe('Chart.helpers.math', function() {
     expect(math._angleDiff(4 * Math.PI, -3 * Math.PI)).toBeCloseTo(-3.14, 2);
     expect(math._angleDiff(6.28, 3.1)).toBeCloseTo(-3.1, 2);
     expect(math._angleDiff(6.28, 3.2)).toBeCloseTo(3.08, 2);
+    expect(math._angleDiff(-4 * Math.PI, 0)).toBeCloseTo(0, 4);
+    expect(math._angleDiff(-3.5 * Math.PI, 0)).toBeCloseTo(Math.PI / 2, 4);
   });
 
   it('should normalize angles correctly', function() {
