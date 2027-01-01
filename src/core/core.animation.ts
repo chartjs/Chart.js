@@ -84,6 +84,12 @@ export default class Animation {
       this._loop = !!cfg.loop;
       this._to = resolve([cfg.to, to, currentValue, cfg.from]);
       this._from = resolve([cfg.from, currentValue, to]);
+      if ('fn' in cfg || 'type' in cfg) {
+        this._fn = cfg.fn || interpolators[cfg.type || typeof this._from] || this._fn;
+      }
+      if ('easing' in cfg) {
+        this._easing = effects[cfg.easing] || effects.linear;
+      }
     }
   }
 
