@@ -1748,6 +1748,7 @@ class DatasetController_2 {
     constructor(chart: Chart_2, datasetIndex: number);
     // (undocumented)
     addElements(): void;
+    protected _applyShowLine(options: object): void;
     // (undocumented)
     protected applyStack(scale: any, parsed: any, mode: any): any;
     // (undocumented)

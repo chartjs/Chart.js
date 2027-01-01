@@ -1048,6 +1048,18 @@ export default class DatasetController {
   }
 
   /**
+   * Hides the line of a dataset with `showLine: false`. Not part of `getStyle`,
+   * because the legend uses that for the border of its box.
+   * @param {object} options - resolved options of the dataset element
+   * @protected
+   */
+  _applyShowLine(options) {
+    if (!this.options.showLine) {
+      options.borderWidth = 0;
+    }
+  }
+
+  /**
 	 * @private
 	 */
   _setStyle(element, index, mode, active) {
@@ -1058,6 +1070,9 @@ export default class DatasetController {
       return;
     }
     const options = this.getStyle(index, active);
+    if (element === this._cachedMeta.dataset) {
+      this._applyShowLine(options);
+    }
     this._resolveAnimations(index, mode, active).update(element, {
       // When going from active to inactive, we need to update to the shared options.
       // This way the once hovered element will end up with the same original shared options instance, after animation.

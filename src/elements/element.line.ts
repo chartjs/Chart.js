@@ -269,6 +269,7 @@ export default class LineElement<
     capBezierPoints: true,
     cubicInterpolationMode: 'default',
     fill: false,
+    segment: undefined,
     spanGaps: false,
     stepped: false,
     tension: 0,

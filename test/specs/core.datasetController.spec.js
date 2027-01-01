@@ -1389,6 +1389,73 @@ describe('Chart.DatasetController', function() {
 
   });
 
+  describe('hover style of the dataset', function() {
+    const createChart = (type, dataset, elements) => window.acquireChart({
+      type,
+      data: {
+        labels: ['a', 'b', 'c', 'd'],
+        datasets: [{data: [{x: 0, y: 1, r: 1}, {x: 1, y: 3, r: 3}, {x: 2, y: 2, r: 2}, {x: 3, y: 4, r: 4}], borderColor: 'red', ...dataset}]
+      },
+      options: {
+        interaction: {mode: 'dataset', intersect: false},
+        elements
+      }
+    });
+    const getColors = (line, points) => {
+      line.points = points; // so that the segments are computed again
+      return line.segments.map(({style}) => style && style.borderColor || line.options.borderColor);
+    };
+
+    it.each(['line', 'scatter'])('should keep the segment styles of a %s chart', async function(type) {
+      const chart = createChart(type, {
+        showLine: true,
+        hoverBorderColor: 'blue',
+        segment: {borderColor: ({p1DataIndex}) => p1DataIndex === 2 ? 'gray' : undefined}
+      });
+      const {dataset: line, data: points} = chart.getDatasetMeta(0);
+      expect(getColors(line, points)).toEqual(['red', 'gray', 'red']);
+
+      await triggerMouseEvent(chart, 'mousemove', points[0]);
+      expect(getColors(line, points)).toEqual(['blue', 'gray', 'blue']);
+
+      await triggerMouseEvent(chart, 'mouseout', points[0]);
+      expect(getColors(line, points)).toEqual(['red', 'gray', 'red']);
+    });
+
+    it.each(['line', 'scatter'])('should use the segment styles of the line element in a %s chart', async function(type) {
+      const chart = createChart(type, {showLine: true, hoverBorderColor: 'blue'}, {
+        line: {segment: {borderColor: ({p0}) => p0.parsed.y === 3 ? 'gray' : undefined}}
+      });
+      const {dataset: line, data: points} = chart.getDatasetMeta(0);
+      expect(getColors(line, points)).toEqual(['red', 'gray', 'red']);
+
+      await triggerMouseEvent(chart, 'mousemove', points[0]);
+      expect(getColors(line, points)).toEqual(['blue', 'gray', 'blue']);
+
+      await triggerMouseEvent(chart, 'mouseout', points[0]);
+      expect(getColors(line, points)).toEqual(['red', 'gray', 'red']);
+    });
+
+    it.each([
+      ['line', false],
+      ['line', null],
+      ['radar', false],
+      ['radar', null]
+    ])('should not show the line of a %s chart with showLine: %s', async function(type, showLine) {
+      const chart = createChart(type, {showLine, borderWidth: 3, hoverBorderWidth: 5});
+      const {dataset: line, data: [point]} = chart.getDatasetMeta(0);
+      expect(line.options.borderWidth).toBe(0);
+
+      await triggerMouseEvent(chart, 'mousemove', point);
+      expect(line.active).toBe(true);
+      expect(line.options.borderWidth).toBe(0);
+
+      await triggerMouseEvent(chart, 'mouseout', point);
+      expect(line.active).toBe(false);
+      expect(line.options.borderWidth).toBe(0);
+    });
+  });
+
   describe('_resolveAnimations', function() {
     function animationsExpectations(anims, props) {
       for (const [prop, opts] of Object.entries(props)) {

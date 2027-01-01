@@ -280,7 +280,8 @@ export function _computeSegments(line: LineElement, segmentOptions?: object): Se
 }
 
 function splitByStyles(line: LineElement, segments: Segment[], points: PointElement[], segmentOptions?: AnyObject): Segment[] {
-  if (!segmentOptions || !segmentOptions.setContext || !points) {
+  // Only a controller that supports `segment` sets `_chart`; radar does not
+  if (!segmentOptions || !points || !line._chart) {
     return segments;
   }
   return doSplitByStyles(line, segments, points, segmentOptions);
@@ -325,14 +326,16 @@ function doSplitByStyles(line: LineElement, segments: Segment[], points: PointEl
     let style: AnyObject;
     for (i = start + 1; i <= segment.end; i++) {
       const pt = points[i % count];
-      style = readStyle(segmentOptions.setContext(createContext(chartContext, {
+      const context = createContext(chartContext, {
         type: 'segment',
         p0: prev,
         p1: pt,
         p0DataIndex: (i - 1) % count,
         p1DataIndex: i % count,
         datasetIndex
-      })));
+      });
+      // Options without functions are resolved without a context
+      style = readStyle(segmentOptions.setContext ? segmentOptions.setContext(context) : segmentOptions);
       if (styleChanged(style, prevStyle)) {
         addStyle(start, i - 1, segment.loop, prevStyle);
       }
