@@ -261,6 +261,15 @@ function getTooltipSize(tooltip, options) {
   return {width, height};
 }
 
+/**
+ * Whether the tooltip has to be hidden when it gets no items. The opacity alone does not
+ * tell: it is still 0 during the delay of a fade in, and until the first frame of it.
+ */
+function isShownOrFadingIn(tooltip) {
+  const fade = tooltip.$animations && tooltip.$animations.opacity;
+  return tooltip.opacity !== 0 || !!(fade && fade.active());
+}
+
 function determineYAlign(chart, size) {
   const {y, height} = size;
 
@@ -707,7 +716,7 @@ export class Tooltip extends Element {
           this.caretY = position.y;
         }
       }
-      if (this.opacity !== 0) {
+      if (isShownOrFadingIn(this)) {
         properties = {
           opacity: 0
         };
