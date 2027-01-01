@@ -534,6 +534,22 @@ describe('Core.Interaction', function() {
           expect(elements).toEqual([meta0.data[0]]);
         });
 
+        it.each([
+          {axis: 'x', expected: 2},
+          {axis: 'y', expected: 0}
+        ])('should use the final $axis coordinate of the arc center when requested', function({axis, expected}) {
+          const arcs = polarChart.getDatasetMeta(0).data;
+          const evt = {native: true, x: arcs[0].x + 10, y: arcs[0].y + 10};
+          const options = {axis: 'r', intersect: false};
+          for (const arc of arcs) {
+            arc.$animations = {[axis]: {active: () => true, _to: arc[axis] + 40}};
+          }
+
+          const nearest = Chart.Interaction.modes.nearest;
+          expect(nearest(polarChart, evt, options, false).map(item => item.index)).toEqual([1]);
+          expect(nearest(polarChart, evt, options, true).map(item => item.index)).toEqual([expected]);
+        });
+
         it ('should return an arc that covers the full circle', function() {
           var chart = window.acquireChart({
             type: 'polarArea',
@@ -1073,6 +1089,27 @@ describe('Core.Interaction', function() {
     });
   });
 
+  it('should find an arc inside the chart area when the centre of its doughnut is outside', function() {
+    const chart = acquireChart({
+      type: 'doughnut',
+      data: {labels: ['a', 'b'], datasets: [{data: [1, 2]}, {data: [3, 4]}]},
+      options: {rotation: -45, circumference: 90}
+    });
+    const outer = chart.getDatasetMeta(0).data;
+    const inner = chart.getDatasetMeta(1).data;
+    expect(outer[1].y).toBeGreaterThan(chart.chartArea.bottom);
+
+    const find = (mode) => Chart.Interaction.modes[mode](
+      chart,
+      {type: 'click', chart, native: true, ...outer[1].getCenterPoint()},
+      {intersect: true}
+    ).map(item => item.element);
+    expect(find('nearest')).toEqual([outer[1]]);
+    expect(find('point')).toEqual([outer[1]]);
+    expect(find('index').sort((a, b) => b.outerRadius - a.outerRadius)).toEqual([outer[1], inner[1]]);
+    expect(find('dataset')).toEqual(outer);
+  });
+
   describe('bars cut off by the chart area', function() {
     function acquireBarChart(data, y, interaction) {
       return window.acquireChart({
@@ -1417,5 +1454,60 @@ describe('Core.Interaction', function() {
 
     const elements = Chart.Interaction.modes.nearest(chart, evt, {axis: 'x', intersect: false}).map(item => item.element);
     expect(elements).toEqual([meta.data[expectedNearestPointIndex]]);
+  });
+});
+
+describe('Core.Interaction lookup over gaps with spanGaps', function() {
+  function createChart(data) {
+    return window.acquireChart({
+      type: 'line',
+      data: {
+        labels: data.map((_, i) => i),
+        datasets: [{data, spanGaps: true}]
+      }
+    });
+  }
+
+  function getIndices(chart, mode, pointIndex) {
+    const {x, y} = chart.getDatasetMeta(0).data[pointIndex];
+    const evt = {type: 'click', chart, native: true, x, y};
+    return Chart.Interaction.modes[mode](chart, evt, {axis: 'x', intersect: false}).map(item => item.index);
+  }
+
+  it('should only read the parsed values around the position', function() {
+    const data = Array.from({length: 1000}, (_, i) => i % 10);
+    data.fill(null, 498, 503);
+    const chart = createChart(data);
+    const meta = chart.getDatasetMeta(0);
+    let reads = 0;
+    meta._parsed = new Proxy(meta._parsed, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && (/^\d+$/).test(key)) {
+          reads++;
+        }
+        return Reflect.get(target, key, receiver);
+      }
+    });
+
+    expect(getIndices(chart, 'nearest', 499)).toEqual([497]);
+    expect(getIndices(chart, 'nearest', 501)).toEqual([503]);
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThan(50);
+  });
+
+  it('should find the points on both sides of a gap at the same distance', function() {
+    expect(getIndices(createChart([1, 1, null, null, null, 1, 1]), 'nearest', 3)).toEqual([1, 5]);
+  });
+
+  it('should find the last point before a gap that reaches the end of the data', function() {
+    expect(getIndices(createChart([1, 2, null, null, null, null]), 'index', 4)).toEqual([1]);
+  });
+
+  it('should find the first point after a gap that starts at the beginning of the data', function() {
+    expect(getIndices(createChart([null, null, null, null, 1, 2]), 'index', 1)).toEqual([4]);
+  });
+
+  it('should find nothing when all values are null', function() {
+    expect(getIndices(createChart([null, null, null, null]), 'index', 1)).toEqual([]);
   });
 });

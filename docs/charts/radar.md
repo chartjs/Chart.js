@@ -89,7 +89,7 @@ The radar chart allows a number of properties to be specified for each dataset. 
 | [`hoverBorderJoinStyle`](#line-styling) | `'round'`\|`'bevel'`\|`'miter'` | Yes | - | `undefined`
 | [`hoverBorderWidth`](#line-styling) | `number` | Yes | - | `undefined`
 | [`clip`](#general) | `number`\|`object`\|`false` | - | - | `undefined`
-| [`data`](#data-structure) | `number[]` | - | - | **required**
+| [`data`](#data-structure) | `object`\|`object[]`\|`number[]` | - | - | **required**
 | [`fill`](#line-styling) | `boolean`\|`string` | Yes | - | `false`
 | [`label`](#general) | `string` | - | - | `''`
 | [`order`](#general) | `number` | - | - | `0`
@@ -200,11 +200,13 @@ It is common to want to apply a configuration setting to all created radar chart
 
 ## Data Structure
 
-The `data` property of a dataset for a radar chart is specified as an array of numbers. Each point in the data array corresponds to the label at the same index.
+For a radar chart, each data point is a number. It corresponds to the label at the same index.
 
 ```javascript
 data: [20, 10]
 ```
+
+The numbers can be given in an array or in an object. They can also be a property of the objects in an array, with `parsing.key` set to its name. See [data structures](../general/data-structures.md).
 
 For a radar chart, to provide context of what each point means, we include an array of strings that show around each point in the chart.
 
@@ -244,4 +246,4 @@ const stackedRadar = new Chart(ctx, {
 
 ## Internal data format
 
-`{x, y}`
+`{r}`

@@ -686,6 +686,90 @@ describe('Chart.helpers.config', function() {
       }).toThrowError('Recursion detected: foo->bar->xyz->foo');
     });
 
+    it('should retry a scriptable option after it throws once', function() {
+      const error = new Error('boom');
+      const fn = vi.fn()
+        .mockImplementationOnce(() => {
+          throw error;
+        })
+        .mockReturnValueOnce('red');
+      const opts = _attachContext(_createResolver([{color: fn}]), {index: 0});
+
+      expect(() => opts.color).toThrow(error);
+      expect(opts.color).toBe('red');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it('should re-throw the scriptable option error on repeated reads', function() {
+      const first = new Error('first failure');
+      const second = new Error('second failure');
+      const fn = vi.fn()
+        .mockImplementationOnce(() => {
+          throw first;
+        })
+        .mockImplementationOnce(() => {
+          throw second;
+        });
+      const opts = _attachContext(_createResolver([{color: fn}]), {index: 0});
+
+      expect(() => opts.color).toThrow(first);
+      expect(() => opts.color).toThrow(second);
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it('should clear the recursion stack for callers when a nested scriptable option throws', function() {
+      const error = new Error('inner failure');
+      let shouldThrow = true;
+      const bar = vi.fn(() => {
+        if (shouldThrow) {
+          throw error;
+        }
+        return 'ok';
+      });
+      const foo = vi.fn((ctx, opts) => 'foo:' + opts.bar);
+      const opts = _attachContext(_createResolver([{foo, bar}]), {index: 0});
+
+      expect(() => opts.foo).toThrow(error);
+      shouldThrow = false;
+      expect(opts.foo).toBe('foo:ok');
+      expect(foo).toHaveBeenCalledTimes(2);
+      expect(bar).toHaveBeenCalledTimes(2);
+    });
+
+    it('should retry a nested scriptable option on an object returned from a scriptable option', function() {
+      const error = new Error('nested failure');
+      const child = vi.fn()
+        .mockImplementationOnce(() => {
+          throw error;
+        })
+        .mockReturnValueOnce('value');
+      const opts = _attachContext(_createResolver([{
+        sub: () => ({child})
+      }]), {index: 0});
+
+      expect(() => opts.sub.child).toThrow(error);
+      expect(opts.sub.child).toBe('value');
+      expect(child).toHaveBeenCalledTimes(2);
+    });
+
+    it('should keep a parent option on the recursion stack when it catches a child throw', function() {
+      const error = new Error('inner failure');
+      const bar = vi.fn(() => {
+        throw error;
+      });
+      const foo = vi.fn((ctx, opts) => {
+        try {
+          return opts.bar;
+        } catch (err) {
+          expect(err).toBe(error);
+          return opts.foo;
+        }
+      });
+      const opts = _attachContext(_createResolver([{foo, bar}]), {index: 0});
+
+      expect(() => opts.foo).toThrowError('Recursion detected: foo->foo');
+    });
+
     it('should support scriptable options in subscopes', function() {
       const defaults = {
         elements: {

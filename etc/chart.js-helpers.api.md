@@ -2242,7 +2242,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     // @internal (undocumented)
     _segments: Segment[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3332,6 +3332,7 @@ class Scale_3 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    protected _ticksAreSlots: boolean;
     // (undocumented)
     _ticksLength: number;
     top: number;
@@ -3995,7 +3996,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 export function unlistenArrayEvents<T>(array: T[], listener: ArrayListener<T>): void;
 
 // @public (undocumented)
-export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y'): void;
+export function _updateBezierControlPoints(points: SplinePoint[], options: any, area: ChartArea, loop: boolean, indexAxis: 'x' | 'y' | 'r'): void;
 
 // @public (undocumented)
 type UpdateMode = Extract<keyof UpdateModeRegistry | keyof typeof UpdateModeEnum, string>;

@@ -1,4 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
+import {getPixelLimit} from '../core/core.scale.js';
 import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
@@ -55,6 +56,9 @@ export interface BarRuler {
   start: number;
   end: number;
   stackCount: number;
+  stackIndex: number;
+  axisCount: number;
+  axisIndex: number;
   scale: BarScale;
   grouped: boolean;
   ratio: number;
@@ -149,10 +153,17 @@ function findParsed(meta: BarMeta, axis: BarAxis, value: number, dataIndex: numb
 function computeMinSampleSize(meta: BarMeta): number {
   const scale = meta.iScale;
   const values = getAllScaleValues(scale, meta.type);
+  const limit = getPixelLimit(scale._endPixel);
   let min = scale._length;
+
+  // Skipping tick labels doesn't change the space available to each category.
+  if (scale.type === 'category' && scale.max > scale.min) {
+    min = Math.abs(scale.getPixelForValue(scale.min + 1) - scale.getPixelForValue(scale.min)) || min;
+  }
+
   let i: number, ilen: number, curr: number, prev: number | undefined;
   const updateMinAndPrev = () => {
-    if (curr === 32767 || curr === -32768) {
+    if (curr === limit || curr === -32768) {
       // Ignore truncated pixels
       return;
     }
@@ -671,13 +682,19 @@ export default class BarController extends DatasetController {
 
     const barThickness = opts.barThickness;
     const min = barThickness || computeMinSampleSize(meta);
+    const {xAxisID, yAxisID} = this.getDataset();
+    const axisID = meta.indexAxis === 'x' ? xAxisID : yAxisID;
 
     return {
       min,
       pixels,
       start: iScale._startPixel,
       end: iScale._endPixel,
+      // Looked up here and not for each bar: every lookup goes through all the datasets
       stackCount: this._getStackCount(),
+      stackIndex: this._getStackIndex(this.index, meta.stack),
+      axisCount: this._getAxisCount(),
+      axisIndex: this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis())),
       scale: iScale,
       grouped: opts.grouped,
       // bar thickness ratio used for non-grouped bars
@@ -788,15 +805,15 @@ export default class BarController extends DatasetController {
     const skipNull = options.skipNull;
     const maxBarThickness = valueOrDefault(options.maxBarThickness, Infinity);
     let center: number, size: number;
-    const axisCount = this._getAxisCount();
     if (ruler.grouped) {
+      const {axisCount, axisIndex} = ruler;
       const stackCount = skipNull ? this._getStackCount(index) : ruler.stackCount;
       const range = options.barThickness === 'flex'
         ? computeFlexCategoryTraits(index, ruler, options, stackCount * axisCount)
         : computeFitCategoryTraits(index, ruler, options, stackCount * axisCount);
-      const axisID = this._cachedMeta.indexAxis === 'x' ? this.getDataset().xAxisID : this.getDataset().yAxisID;
-      const axisNumber = this._getAxis().indexOf(valueOrDefault(axisID, this.getFirstScaleIdForIndexAxis()));
-      const stackIndex = this._getStackIndex(this.index, this._cachedMeta.stack, skipNull ? index : undefined) + axisNumber;
+      const stackIndex = axisIndex + (skipNull
+        ? this._getStackIndex(this.index, this._cachedMeta.stack, index)
+        : ruler.stackIndex);
       center = range.start + (range.chunk * stackIndex) + (range.chunk / 2);
       size = Math.min(maxBarThickness, range.chunk * range.ratio);
     } else if (options.barThickness === 'flex') {

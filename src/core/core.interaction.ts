@@ -34,6 +34,16 @@ function getAreaCenter(element: InteractionElement, area: ChartArea, useFinalPos
 /** The data elements, read by the lookup helpers through their axis keys. */
 type LookupTable = Record<string, number>[];
 
+/** Steps from `start` to the closest defined value in the direction of `step`, 0 when there is none. */
+function distanceToDefined(parsed: Record<string, unknown>[], axis: string, start: number, step: 1 | -1): number {
+  for (let i = start; i >= 0 && i < parsed.length; i += step) {
+    if (!isNullOrUndef(parsed[i][axis])) {
+      return Math.abs(i - start);
+    }
+  }
+  return 0;
+}
+
 /**
  * Helper function to do binary search when possible
  * @param metaset - the dataset meta
@@ -55,18 +65,9 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
         const {vScale} = controller._cachedMeta;
         const {_parsed} = metaset as {_parsed: Record<string, unknown>[]};
 
-        const distanceToDefinedLo = (_parsed
-          .slice(0, result.lo + 1)
-          .reverse()
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.lo -= Math.max(0, distanceToDefinedLo);
-
-        const distanceToDefinedHi = (_parsed
-          .slice(result.hi)
-          .findIndex(
-            point => !isNullOrUndef(point[vScale.axis])));
-        result.hi += Math.max(0, distanceToDefinedHi);
+        // With `parsing: false`, `_parsed` is the user's array and can be shorter than `data` until the next update
+        result.lo -= distanceToDefined(_parsed, vScale.axis, Math.min(result.lo, _parsed.length - 1), -1);
+        result.hi += distanceToDefined(_parsed, vScale.axis, result.hi, 1);
       }
       return result;
     } else if ((controller as {_sharedOptions?: unknown})._sharedOptions) {
@@ -161,7 +162,11 @@ function getIntersectItems(
     }
     if (!includeInvisible) {
       const areaCenter = getAreaCenter(element, chart.chartArea, useFinalPosition);
-      const visible = areaCenter === undefined ? _isPointInArea(element, chart.chartArea, 0) : areaCenter !== null;
+      // The x/y of an arc is the centre of the whole circle. On a doughnut with a small circumference
+      // that is outside the chart area while the arc is inside, so its own centre point counts too.
+      const visible = areaCenter === undefined
+        ? _isPointInArea(element, chart.chartArea, 0) || _isPointInArea(element.getCenterPoint(useFinalPosition), chart.chartArea, 0)
+        : areaCenter !== null;
       if (!visible) {
         return;
       }
@@ -185,12 +190,13 @@ function getNearestRadialItems(chart: Chart, position: Point, axis: string, useF
   let items: InteractionItem[] = [];
 
   function evaluationFunc(element: InteractionElement, datasetIndex: number, index: number) {
-    const {startAngle, endAngle, circumference} = element.getProps(['startAngle', 'endAngle', 'circumference'], useFinalPosition) as {
+    const arc = element.getProps(['x', 'y', 'startAngle', 'endAngle', 'circumference'], useFinalPosition) as Point & {
       startAngle: number;
       endAngle: number;
       circumference?: number;
     };
-    const {angle} = getAngleFromPoint(element, {x: position.x, y: position.y});
+    const {startAngle, endAngle, circumference} = arc;
+    const {angle} = getAngleFromPoint(arc, position);
     // A full circle starts and ends at the same angle, which _angleBetween would only match at that angle
     const fullCircle = valueOrDefault(circumference, endAngle - startAngle) >= TAU;
 

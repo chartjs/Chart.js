@@ -70,22 +70,37 @@ const getChart = (key) => {
 };
 
 /**
+ * The datasets can be removed or moved after an item became active, so its
+ * `datasetIndex` may name another dataset. Find the meta that owns the element.
+ * @private
+ */
+function getActiveMeta(chart, {datasetIndex, index, element}) {
+  const metasets = chart._metasets;
+  const meta = metasets[datasetIndex];
+  if (meta && meta.data[index] === element) {
+    return meta;
+  }
+  return metasets.find((m) => m && m.data.includes(element)) || meta;
+}
+
+/**
  * An update can move a point while another takes its index. Once the event
  * has replayed, clear hover only on elements no longer under the pointer.
  * @private
  */
 function deactivateMoved(chart, active, lastActive) {
   const elements = new Set(active.map(({element}) => element));
-  for (const {datasetIndex, element} of lastActive) {
+  for (const item of lastActive) {
+    const {datasetIndex, element} = item;
     if (!element || !element.active || elements.has(element)) {
       continue;
     }
-    const {controller, data} = chart.getDatasetMeta(datasetIndex);
-    const index = data.indexOf(element);
+    const meta = getActiveMeta(chart, item);
+    const index = meta ? meta.data.indexOf(element) : -1;
     if (index === -1) {
       element.active = false;
     } else {
-      controller.removeHoverStyle(element, datasetIndex, index);
+      meta.controller.removeHoverStyle(element, datasetIndex, index);
     }
   }
 }
@@ -241,8 +256,7 @@ class Chart {
     // Add the chart instance to the global namespace
     instances[this.id] = this;
 
-    animator.listen(this, 'complete', onAnimationsComplete);
-    animator.listen(this, 'progress', onAnimationProgress);
+    this._listenAnimations();
 
     this._initialize();
     if (this.attached) {
@@ -523,7 +537,10 @@ class Chart {
 	 */
   _resetElements() {
     each(this.data.datasets, (dataset, datasetIndex) => {
-      this.getDatasetMeta(datasetIndex).controller.reset();
+      const {controller} = this.getDatasetMeta(datasetIndex);
+      if (controller) {
+        controller.reset();
+      }
     }, this);
   }
 
@@ -621,9 +638,11 @@ class Chart {
       }
       if (item.datasetIndex !== datasetIndex) {
         datasetIndex = item.datasetIndex;
-        dropped.add(datasetIndex);
-        // A removed dataset has no meta left, and getDatasetMeta would make one.
-        controller = this.data.datasets[datasetIndex] && this.getDatasetMeta(datasetIndex).controller;
+        const meta = getActiveMeta(this, item);
+        controller = meta && meta.controller;
+        if (meta) {
+          dropped.add(meta.index);
+        }
       }
       if (controller) {
         controller._clearHoverStyle(item.element, item.index);
@@ -1040,6 +1059,13 @@ class Chart {
   _updateVisibility(datasetIndex, dataIndex, visible) {
     const mode = visible ? 'show' : 'hide';
     const meta = this.getDatasetMeta(datasetIndex);
+    // Detach removes controllers and elements, but dataset visibility can still be set.
+    if (!meta.controller) {
+      if (!defined(dataIndex)) {
+        this.setDatasetVisibility(datasetIndex, visible);
+      }
+      return;
+    }
     const anims = meta.controller._resolveAnimations(undefined, mode);
 
     if (defined(dataIndex)) {
@@ -1049,7 +1075,16 @@ class Chart {
       this.setDatasetVisibility(datasetIndex, visible);
       // Animate visible state, so hide animation can be seen. This could be handled better if update / updateDataset returned a Promise.
       anims.update(meta, {visible});
-      this.update((ctx) => ctx.datasetIndex === datasetIndex ? mode : undefined);
+      this.update(({datasetIndex: index}) => {
+        if (index === datasetIndex) {
+          return mode;
+        }
+        // Another dataset may still be fading out. The default mode would
+        // animate its colours back to their original values.
+        const other = this.getDatasetMeta(index);
+        const animation = other.$animations && other.$animations.visible;
+        return !other.visible && animation && animation.active() ? 'hide' : undefined;
+      });
     }
   }
 
@@ -1073,6 +1108,15 @@ class Chart {
       this._metasetByDataset.delete(meta._dataset);
     }
     delete this._metasets[datasetIndex];
+  }
+
+  /**
+   * Adds the chart to the animator. `_stop` removes it, along with these listeners.
+   * @private
+   */
+  _listenAnimations() {
+    animator.listen(this, 'complete', onAnimationsComplete);
+    animator.listen(this, 'progress', onAnimationProgress);
   }
 
   _stop() {
@@ -1190,6 +1234,7 @@ class Chart {
       // Stop animating and remove metasets, so when re-attached, the animations start from beginning.
       this._stop();
       this._resize(0, 0);
+      this._listenAnimations();
 
       _add('attach', attached);
     };
@@ -1218,20 +1263,18 @@ class Chart {
 
   updateHoverStyle(items, mode, enabled) {
     const prefix = enabled ? 'set' : 'remove';
-    let meta, item, i, ilen;
 
-    if (mode === 'dataset') {
-      meta = this.getDatasetMeta(items[0].datasetIndex);
-      meta.controller['_' + prefix + 'DatasetHoverStyle']();
-    }
-
-    for (i = 0, ilen = items.length; i < ilen; ++i) {
-      item = items[i];
-      const controller = item && this.getDatasetMeta(item.datasetIndex).controller;
-      if (controller) {
-        controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    items.forEach((item, i) => {
+      const meta = item && getActiveMeta(this, item);
+      const controller = meta && meta.controller;
+      if (!controller) {
+        return;
       }
-    }
+      if (mode === 'dataset' && i === 0) {
+        controller['_' + prefix + 'DatasetHoverStyle']();
+      }
+      controller[prefix + 'HoverStyle'](item.element, item.datasetIndex, item.index);
+    });
   }
 
   /**

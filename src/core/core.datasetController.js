@@ -100,10 +100,37 @@ function applyStack(stack, value, dsIndex, options = {}) {
   return value;
 }
 
+/**
+ * @param {DatasetController} controller - Controller owning the data elements
+ * @param {number} index - Element index, not necessarily an object key
+ * @return The original value before parsing.
+ */
+export function getRaw(controller, index) {
+  // 1. Array entries are already in element order, including arrays of points.
+  const data = controller.getDataset().data;
+  if (data === controller._data || !isObject(data)) {
+    return data[index];
+  }
+
+  // 2. Object keys need not match indices. Read the unparsed value stored
+  // by convertObjectDataToArray rather than enumerating the keys again.
+  const point = controller._data[index];
+  const meta = controller._cachedMeta;
+  return meta.iScale === meta.vScale ? point : point && point[valueAxisKey(meta)];
+}
+
+/** The property holding the original value in a converted object entry. */
+function valueAxisKey(meta) {
+  return meta.vScale.axis === 'x' ? 'x' : 'y';
+}
+
 function convertObjectDataToArray(data, meta) {
-  const {iScale, vScale} = meta;
-  const iAxisKey = iScale.axis === 'x' ? 'x' : 'y';
-  const vAxisKey = vScale.axis === 'x' ? 'x' : 'y';
+  // Radial charts share one scale or have no scales (doughnut and pie).
+  if (meta.iScale === meta.vScale) {
+    return Object.values(data);
+  }
+  const iAxisKey = meta.iScale.axis === 'x' ? 'x' : 'y';
+  const vAxisKey = valueAxisKey(meta);
   const keys = Object.keys(data);
   const adata = new Array(keys.length);
   let i, ilen, key;
@@ -366,7 +393,19 @@ export default class DatasetController {
   }
 
   getDataset() {
-    return this.chart.data.datasets[this.index];
+    return this.chart.data.datasets[this._getDatasetIndex()];
+  }
+
+  /**
+   * The current index of the dataset, also when it moved since the last update.
+   * When it is gone, its old index, where another dataset or none can be now.
+   * @private
+   */
+  _getDatasetIndex() {
+    const {datasets} = this.chart.data;
+    const dataset = this._cachedMeta._dataset;
+    const moved = datasets[this.index] !== dataset && datasets.includes(dataset);
+    return moved ? datasets.indexOf(dataset) : this.index;
   }
 
   getMeta() {
@@ -499,7 +538,7 @@ export default class DatasetController {
 	 */
   parse(start, count) {
     const {_cachedMeta: meta, _data: data} = this;
-    const {iScale, _stacked} = meta;
+    const {iScale, vScale, _stacked} = meta;
     const iAxis = iScale.axis;
 
     let sorted = start === 0 && count === data.length ? true : meta._sorted;
@@ -508,7 +547,8 @@ export default class DatasetController {
 
     if (this._parsing === false) {
       meta._parsed = data;
-      meta._sorted = true;
+      // With a single scale (radar), the data has values but no index values to sort by
+      meta._sorted = iScale !== vScale;
       parsed = data;
     } else {
       const sample = isNullOrUndef(data[start])
@@ -863,14 +903,17 @@ export default class DatasetController {
       context = element.$context ||
         (element.$context = createDataContext(this.getContext(), index, element));
       context.parsed = this.getParsed(index);
-      context.raw = dataset.data[index];
+      context.raw = getRaw(this, index);
       context.index = context.dataIndex = index;
     } else {
       context = this.$context ||
         (this.$context = createDatasetContext(this.chart.getContext(), this.index));
       context.dataset = dataset;
-      context.index = context.datasetIndex = this.index;
     }
+    // Point contexts inherit the dataset index. Keep it in sync even if the
+    // datasets moved before update() could change the controller's index.
+    const datasetContext = this.$context;
+    datasetContext.index = datasetContext.datasetIndex = this._getDatasetIndex();
 
     context.active = !!active;
     context.mode = mode;
@@ -1028,6 +1071,11 @@ export default class DatasetController {
 	 */
   _setStyle(element, index, mode, active) {
     element.active = active;
+    // A scriptable option may look up the dataset by index. Once removed, another
+    // dataset or none is at its index, and only the active flag needs clearing.
+    if (!active && !this.chart.data.datasets.includes(this._cachedMeta._dataset)) {
+      return;
+    }
     const options = this.getStyle(index, active);
     this._resolveAnimations(index, mode, active).update(element, {
       // When going from active to inactive, we need to update to the shared options.
@@ -1220,14 +1268,16 @@ export default class DatasetController {
   }
 
   _onDataPush() {
+    // Use the array that was changed: until the next update, `this.index` can point
+    // to another dataset or to none, when datasets were added, removed or moved.
     const count = arguments.length;
-    this._sync(['_insertElements', this.getDataset().data.length - count, count]);
+    this._sync(['_insertElements', this._data.length - count, count]);
   }
 
   _onDataPop() {
     // The listener runs after the pop, so the length is the index of the removed item.
     // The elements may not be synced yet, when earlier changes are still queued.
-    this._sync(['_removeElements', this.getDataset().data.length, 1]);
+    this._sync(['_removeElements', this._data.length, 1]);
   }
 
   _onDataShift() {

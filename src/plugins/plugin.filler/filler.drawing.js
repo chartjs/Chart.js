@@ -4,12 +4,11 @@ import {_getTarget} from './filler.target.js';
 
 export function _drawfill(ctx, source, area) {
   const target = _getTarget(source);
-  const {chart, index, line, scale, axis} = source;
+  const {chart, meta, line, scale, axis} = source;
   const lineOpts = line.options;
   const fillOption = lineOpts.fill;
   const color = lineOpts.backgroundColor;
   const {above = color, below = color} = fillOption || {};
-  const meta = chart.getDatasetMeta(index);
   const clip = getDatasetClipArea(chart, meta);
   if (target && line.points.length) {
     clipArea(ctx, clipToIndexBounds(area, meta.iScale));
