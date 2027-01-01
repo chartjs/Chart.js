@@ -127,6 +127,53 @@ function measureLabel(ctx, caches, label, font) {
   return {width, height};
 }
 
+function getFontFaceSet(ctx) {
+  const doc = ctx && ctx.canvas && ctx.canvas.ownerDocument;
+  if (doc && doc.fonts) {
+    return doc.fonts;
+  }
+  if (typeof document !== 'undefined' && document.fonts) {
+    return document.fonts;
+  }
+  return typeof self !== 'undefined' && 'fonts' in self ? /** @type {any} */ (self).fonts : undefined;
+}
+
+function loadedFontsChanged(fonts, previous) {
+  let count = 0;
+  for (const face of fonts) {
+    if (face.status === 'loaded') {
+      count++;
+      if (!previous || !previous.has(face)) {
+        return true;
+      }
+    }
+  }
+  return previous ? count !== previous.size : false;
+}
+
+function collectLoadedFonts(fonts) {
+  let loaded = null;
+  for (const face of fonts) {
+    if (face.status === 'loaded') {
+      if (!loaded) {
+        loaded = new Set();
+      }
+      loaded.add(face);
+    }
+  }
+  return loaded;
+}
+
+// Text widths depend on which FontFace instances are currently loaded, not only on the CSS font string.
+function syncLoadedFonts(scale) {
+  const fonts = getFontFaceSet(scale.ctx);
+  if (fonts && typeof fonts[Symbol.iterator] === 'function' && loadedFontsChanged(fonts, scale._loadedFonts)) {
+    scale._longestTextCache = {};
+    scale._loadedFonts = collectLoadedFonts(fonts);
+  }
+  return scale;
+}
+
 /**
  * @param {object} options
  */
@@ -281,6 +328,8 @@ export default class Scale extends Element {
     this._length = 0;
     this._maxLength = 0;
     this._longestTextCache = {};
+    /** @type {Set<FontFace>|null} @private */
+    this._loadedFonts = null;
     /** @type {number} */
     this._startPixel = undefined;
     /** @type {number} */
@@ -882,7 +931,7 @@ export default class Scale extends Element {
 	 * @private
 	 */
   _computeLabelSizes(ticks, length, maxTicksLimit) {
-    const {ctx, _longestTextCache: caches} = this;
+    const {ctx, _longestTextCache: caches} = syncLoadedFonts(this);
     const widths = [];
     const heights = [];
     const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
@@ -1332,7 +1381,7 @@ export default class Scale extends Element {
       if (optsAtIndex.showLabelBackdrop) {
         const labelPadding = toPadding(optsAtIndex.backdropPadding);
         // The layout can measure a sample of ticks, so measure the displayed label.
-        const {height, width} = measureLabel(this.ctx, this._longestTextCache, label, font);
+        const {height, width} = measureLabel(this.ctx, syncLoadedFonts(this)._longestTextCache, label, font);
 
         let top = textOffset - labelPadding.top;
         let left = 0 - labelPadding.left;

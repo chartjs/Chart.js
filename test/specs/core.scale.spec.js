@@ -1287,4 +1287,119 @@ describe('Core.scale', function() {
       expect(scales.x.options.title.strokeWidth).toBeUndefined();
     });
   });
+
+  describe('Label width cache when web fonts change', function() {
+    afterEach(function() {
+      vi.restoreAllMocks();
+    });
+
+    function createChart() {
+      return window.acquireChart({
+        type: 'bar',
+        data: {
+          labels: ['Alpha', 'Beta', 'Gamma'],
+          datasets: [{data: [10, 20, 30]}]
+        },
+        options: {
+          animation: false,
+          plugins: {
+            legend: {display: false}
+          },
+          scales: {
+            x: {
+              ticks: {
+                font: {family: '"WebFont", sans-serif', size: 12}
+              }
+            },
+            y: {
+              ticks: {
+                font: {family: '"WebFont", sans-serif', size: 12}
+              }
+            }
+          }
+        }
+      });
+    }
+
+    it.each([
+      {
+        name: 'a loading font finishes loading',
+        initial: () => [{status: 'loading'}],
+        mutate: (fonts) => {
+          [...fonts][0].status = 'loaded';
+        }
+      },
+      {
+        name: 'a loaded font is added',
+        initial: () => [],
+        mutate: (fonts) => {
+          fonts.add({status: 'loaded'});
+        }
+      },
+      {
+        name: 'a loaded font is removed',
+        initial: () => [{status: 'loaded'}],
+        mutate: (fonts) => {
+          fonts.clear();
+        }
+      },
+      {
+        name: 'a loaded font is replaced by another',
+        initial: () => [{status: 'loaded'}],
+        mutate: (fonts) => {
+          fonts.clear();
+          fonts.add({status: 'loaded'});
+        }
+      }
+    ])('should re-measure tick labels on update when $name', function({initial, mutate}) {
+      const fonts = new Set(initial());
+      vi.spyOn(document, 'fonts', 'get').mockReturnValue(fonts);
+
+      let width = 20;
+      const measureSpy = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText').mockImplementation(() => ({width}));
+
+      const chart = createChart();
+      const initialLeft = chart.chartArea.left;
+      measureSpy.mockClear();
+
+      // Unchanged fonts keep the cache warm across updates
+      chart.update('none');
+      expect(measureSpy).not.toHaveBeenCalled();
+
+      // Font metrics change once the loaded FontFaceSet changes
+      width = 120;
+      mutate(fonts);
+      chart.update('none');
+
+      expect(measureSpy).toHaveBeenCalled();
+      expect(chart.chartArea.left).toBeGreaterThan(initialLeft);
+
+      const freshChart = createChart();
+      expect(chart.chartArea).toEqual(freshChart.chartArea);
+
+      // Subsequent updates with no further font changes reuse the new cache
+      measureSpy.mockClear();
+      chart.update('none');
+      expect(measureSpy).not.toHaveBeenCalled();
+    });
+
+    it('should keep the cache when non-loaded font statuses change', function() {
+      const face = {status: 'unloaded'};
+      const fonts = new Set([face]);
+      vi.spyOn(document, 'fonts', 'get').mockReturnValue(fonts);
+
+      const measureSpy = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText').mockImplementation(() => ({width: 20}));
+
+      const chart = createChart();
+      measureSpy.mockClear();
+
+      face.status = 'loading';
+      chart.update('none');
+      expect(measureSpy).not.toHaveBeenCalled();
+
+      face.status = 'error';
+      chart.update('none');
+      expect(measureSpy).not.toHaveBeenCalled();
+    });
+  });
 });
