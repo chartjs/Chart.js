@@ -2508,6 +2508,26 @@ describe('Plugin.Tooltip', function() {
       expect(chart.tooltip.getActiveElements().map(({datasetIndex}) => datasetIndex)).toEqual([1]);
     });
 
+    it('notifies an external tooltip after the canvas caret catches up', function() {
+      const external = vi.fn();
+      const chart = window.acquireChart({
+        type: 'bar',
+        data: {labels: ['A'], datasets: [{data: [2]}]},
+        options: {animation: false, plugins: {tooltip: {external}}},
+      });
+      const point = chart.getDatasetMeta(0).data[0];
+      const tooltip = chart.tooltip;
+      tooltip.setActiveElements([{datasetIndex: 0, index: 0}], point);
+      external.mockClear();
+
+      point.y += 10;
+      tooltip.caretY = point.y;
+      tooltip.setActiveElements([{datasetIndex: 0, index: 0}], point);
+      tooltip.setActiveElements([{datasetIndex: 0, index: 0}], point);
+
+      expect(external).toHaveBeenCalledTimes(1);
+    });
+
     it('should tell an external tooltip when the update drops its elements', function() {
       const opacities = [];
       const chart = window.acquireChart({

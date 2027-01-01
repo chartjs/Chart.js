@@ -511,6 +511,7 @@ export class Tooltip extends Element {
     // Whether `_active` was set by `setActiveElements`: such a set stays outside chartArea.
     this._activeSetByCode = false;
     this._eventPosition = undefined;
+    this._externalCaret = undefined;
     this._size = undefined;
     this._cachedAnimations = undefined;
     this._tooltipItems = [];
@@ -748,6 +749,7 @@ export class Tooltip extends Element {
     }
 
     if (changed && options.external) {
+      this._externalCaret = {x: this.caretX, y: this.caretY};
       options.external.call(this, {chart: this.chart, tooltip: this, replay});
     }
   }
@@ -1303,7 +1305,12 @@ export class Tooltip extends Element {
   _positionChanged(active, e) {
     const {caretX, caretY, options} = this;
     const position = positioners[options.position].call(this, active, e);
-    return position !== false && (caretX !== position.x || caretY !== position.y);
+    if (position === false) {
+      return false;
+    }
+    const externalCaret = options.external && this._externalCaret;
+    return caretX !== position.x || caretY !== position.y ||
+      (externalCaret && (externalCaret.x !== position.x || externalCaret.y !== position.y)) || false;
   }
 }
 
