@@ -1,7 +1,7 @@
 import {finiteOrDefault, isFinite, isNullOrUndef} from '../helpers/helpers.core.js';
 import {almostEquals, almostWhole, niceNum, _decimalPlaces, _setMinAndMaxByKey, sign, toRadians} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
-import {formatNumber} from '../helpers/helpers.intl.js';
+import {formatValue} from '../core/core.ticks.js';
 
 /**
  * Whether (hi - lo) / step is a whole number within floating point precision.
@@ -370,6 +370,6 @@ export default class LinearScaleBase extends Scale {
   }
 
   getLabelForValue(value) {
-    return formatNumber(value, this.chart.options.locale, this.options.ticks.format);
+    return formatValue(value, this.chart.options.locale, this.options.ticks.format);
   }
 }

@@ -18,6 +18,51 @@ describe('Plugin.Tooltip', function() {
       expect(controller.getLabelAndValue(1).label).toBe('');
     });
 
+    it.each([
+      ...arcTypes.map((type) => ({name: type, type})),
+      {name: 'radar', type: 'radar'},
+      {name: 'line', type: 'line'},
+      {name: 'logarithmic bar', type: 'bar', options: {scales: {y: {type: 'logarithmic'}}}},
+    ])('should not round small values to 0 in $name tooltips', async function({type, options}) {
+      const chart = window.acquireChart({
+        type,
+        data: {
+          labels: ['a', 'b', 'c'],
+          datasets: [{label: 'Series', data: [0.0009, 0.0004, 0.0007]}]
+        },
+        options: {locale: 'en-US', ...options}
+      });
+
+      await triggerMouseEvent(chart, 'mousemove', chart.getDatasetMeta(0).data[1]);
+
+      expect(chart.tooltip.dataPoints[0].formattedValue).toBe('0.0004');
+    });
+
+    it.each([
+      {value: 0.012345, expected: '0.0123'},
+      {value: -0.00056789, expected: '-0.000568'},
+      {value: 0.000004, expected: '0.000004'},
+      // As before: three decimals from 0.1 on, and no floating point error
+      {value: 0.12345, expected: '0.123'},
+      {value: 1234.56789, expected: '1,234.568'},
+      {value: 0, expected: '0'},
+      {value: 0.1 + 0.2 - 0.3, expected: '0'},
+      {value: 15000.1 - 4999.95 - 10000.15, expected: '0'},
+      // Eight decimals are the most
+      {value: 0.0000000123, expected: '0.00000001'},
+      // ticks.format decides alone when it is set
+      {value: 0.012345, format: {maximumFractionDigits: 2}, expected: '0.01'},
+      {value: 0.012345, format: {style: 'percent'}, expected: '1%'},
+    ])('should format the value $value as $expected with ticks.format $format', function({value, format, expected}) {
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {labels: ['a'], datasets: [{data: [value]}]},
+        options: {locale: 'en-US', scales: {y: {ticks: {format}}}}
+      });
+
+      expect(chart.scales.y.getLabelForValue(value)).toBe(expected);
+    });
+
     it.each([...arcTypes, 'radar'])('should keep numeric zero labels in %s tooltips', async function(type) {
       const chart = window.acquireChart({
         type,
