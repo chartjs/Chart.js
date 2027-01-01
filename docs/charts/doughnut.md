@@ -112,7 +112,7 @@ The doughnut/pie chart allows a number of properties to be specified for each da
 | [`borderWidth`](#styling)                | `number`                        | Yes | Yes | `2`
 | [`circumference`](#general)              | `number`                        | - | - | `360`
 | [`clip`](#general)                       | `number`\|`object`\|`false`     | - | - | `undefined`
-| [`data`](#data-structure)                | `number[]`                      | - | - | **required**
+| [`data`](#data-structure)                | `object`\|`object[]`\|`number[]` | - | - | **required**
 | [`hoverBackgroundColor`](#interactions)  | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderColor`](#interactions)      | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderDash`](#interactions)       | `number[]`                      | Yes | - | `undefined`
@@ -165,7 +165,7 @@ When `'center'` is set, the borders of arcs next to each other will overlap. Whe
 
 ### Border Radius
 
-If this value is a number, it is applied to all corners of the arc (outerStart, outerEnd, innerStart, innerRight). If this value is an object, the `outerStart` property defines the outer-start corner's border radius. Similarly, the `outerEnd`, `innerStart`, and `innerEnd` properties can also be specified.
+If this value is a number, it is applied to all corners of the arc (outerStart, outerEnd, innerStart, innerEnd). If this value is an object, the `outerStart` property defines the outer-start corner's border radius. Similarly, the `outerEnd`, `innerStart`, and `innerEnd` properties can also be specified.
 
 ### Interactions
 
@@ -202,7 +202,9 @@ We can also change these default values for each Doughnut type that is created, 
 
 ## Data Structure
 
-For a pie chart, datasets need to contain an array of data points. The data points should be a number, Chart.js will total all the numbers and calculate the relative proportion of each.
+For a pie chart, each data point is a number. Chart.js will total all the numbers and calculate the relative proportion of each.
+
+The numbers can be given in an array or in an object. They can also be a property of the objects in an array, with `parsing.key` set to its name. See [data structures](../general/data-structures.md).
 
 You also need to specify an array of labels so that tooltips appear correctly.
 
