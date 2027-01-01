@@ -709,7 +709,7 @@ describe('DOM helpers tests', function() {
     document.body.removeChild(container);
   });
 
-  it('should respect aspect ratio and skip container height', () => {
+  it('should respect aspect ratio and container height when dimensions are omitted', () => {
     const container = document.createElement('div');
     container.style.width = '500px';
     container.style.height = '200px';
@@ -721,7 +721,7 @@ describe('DOM helpers tests', function() {
     target.style.height = '500px';
     container.appendChild(target);
 
-    expect(helpers.getMaximumSize(target, undefined, undefined, 1)).toEqual(expect.objectContaining({width: 500, height: 500}));
+    expect(helpers.getMaximumSize(target, undefined, undefined, 1)).toEqual(expect.objectContaining({width: 200, height: 200}));
 
     document.body.removeChild(container);
   });
@@ -729,7 +729,7 @@ describe('DOM helpers tests', function() {
   it('should round non-integer container dimensions', () => {
     const container = document.createElement('div');
     container.style.width = '799.999px';
-    container.style.height = '299.999px';
+    container.style.height = '399.999px';
 
     document.body.appendChild(container);
 
