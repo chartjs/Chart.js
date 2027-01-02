@@ -222,7 +222,7 @@ export default class PolarAreaController extends DatasetController {
     let count = 0;
 
     meta.data.forEach((_element, index) => {
-      if (!isNaN(this.getParsed(index).r) && this.chart.getDataVisibility(index)) {
+      if (this.chart.getDataVisibility(index)) {
         count++;
       }
     });
