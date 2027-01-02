@@ -567,62 +567,58 @@ describe('Category scale tests', function() {
     expect(chart.scales.x.max).toEqual(3);
   });
 
-  ['x', 'y'].forEach(function(indexAxis) {
-    it('should apply numeric bounds to inferred labels on the ' + indexAxis + ' axis', function() {
-      var valueAxis = indexAxis === 'x' ? 'y' : 'x';
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: Array.from({length: 20}, (_, i) => ({
-              [indexAxis]: 'L' + i,
-              [valueAxis]: i === 0 || i === 19 ? 1000 : i
-            }))
-          }]
-        },
-        options: {
-          indexAxis,
-          scales: {
-            [indexAxis]: {type: 'category', min: 2, max: 17},
-            [valueAxis]: {type: 'linear', bounds: 'data'}
-          }
+  it.each(['x', 'y'])('should apply numeric bounds to inferred labels on the %s axis', function(indexAxis) {
+    var valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: Array.from({length: 20}, (_, i) => ({
+            [indexAxis]: 'L' + i,
+            [valueAxis]: i === 0 || i === 19 ? 1000 : i
+          }))
+        }]
+      },
+      options: {
+        indexAxis,
+        scales: {
+          [indexAxis]: {type: 'category', min: 2, max: 17},
+          [valueAxis]: {type: 'linear', bounds: 'data'}
         }
-      });
-
-      expect(chart.scales[indexAxis].min).toBe(2);
-      expect(chart.scales[indexAxis].max).toBe(17);
-      expect(chart.scales[valueAxis].min).toBe(2);
-      expect(chart.scales[valueAxis].max).toBe(17);
-
-      chart.update();
-      expect(chart.scales[indexAxis].min).toBe(2);
-      expect(chart.scales[indexAxis].max).toBe(17);
-
-      chart.options.scales[indexAxis].min = 4;
-      chart.options.scales[indexAxis].max = 9;
-      chart.update();
-      expect(chart.scales[indexAxis].min).toBe(4);
-      expect(chart.scales[indexAxis].max).toBe(9);
-      expect(chart.scales[valueAxis].min).toBe(4);
-      expect(chart.scales[valueAxis].max).toBe(9);
+      }
     });
+
+    expect(chart.scales[indexAxis].min).toBe(2);
+    expect(chart.scales[indexAxis].max).toBe(17);
+    expect(chart.scales[valueAxis].min).toBe(2);
+    expect(chart.scales[valueAxis].max).toBe(17);
+
+    chart.update();
+    expect(chart.scales[indexAxis].min).toBe(2);
+    expect(chart.scales[indexAxis].max).toBe(17);
+
+    chart.options.scales[indexAxis].min = 4;
+    chart.options.scales[indexAxis].max = 9;
+    chart.update();
+    expect(chart.scales[indexAxis].min).toBe(4);
+    expect(chart.scales[indexAxis].max).toBe(9);
+    expect(chart.scales[valueAxis].min).toBe(4);
+    expect(chart.scales[valueAxis].max).toBe(9);
   });
 
-  [{min: 2}, {max: 17}].forEach(function(bounds) {
-    it('should apply a single numeric bound to inferred labels: ' + JSON.stringify(bounds), function() {
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{data: Array.from({length: 20}, (_, i) => ({x: 'L' + i, y: i}))}]
-        },
-        options: {
-          scales: {x: bounds}
-        }
-      });
-
-      expect(chart.scales.x.min).toBe(bounds.min === undefined ? 0 : bounds.min);
-      expect(chart.scales.x.max).toBe(bounds.max === undefined ? 19 : bounds.max);
+  it.each([{min: 2}, {max: 17}])('should apply a single numeric bound to inferred labels: %j', function(bounds) {
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{data: Array.from({length: 20}, (_, i) => ({x: 'L' + i, y: i}))}]
+      },
+      options: {
+        scales: {x: bounds}
+      }
     });
+
+    expect(chart.scales.x.min).toBe(bounds.min === undefined ? 0 : bounds.min);
+    expect(chart.scales.x.max).toBe(bounds.max === undefined ? 19 : bounds.max);
   });
 
   it('should limit numeric bounds after inferred labels are added and removed', function() {
@@ -647,48 +643,46 @@ describe('Category scale tests', function() {
     expect(chart.scales.x.max).toBe(1);
   });
 
-  ['x', 'y'].forEach(function(indexAxis) {
-    it('should apply string bounds to inferred labels without reordering them on the ' + indexAxis + ' axis', function() {
-      var valueAxis = indexAxis === 'x' ? 'y' : 'x';
-      var labels = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5'];
-      var chart = window.acquireChart({
-        type: 'line',
-        data: {
-          datasets: [{
-            data: labels.map((label, i) => ({
-              [indexAxis]: label,
-              [valueAxis]: i === 0 || i === 5 ? 1000 : i
-            }))
-          }]
-        },
-        options: {
-          indexAxis,
-          scales: {
-            [indexAxis]: {type: 'category', min: 'L1', max: 'L3'},
-            [valueAxis]: {type: 'linear', bounds: 'data'}
-          }
+  it.each(['x', 'y'])('should apply string bounds to inferred labels without reordering them on the %s axis', function(indexAxis) {
+    var valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    var labels = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5'];
+    var chart = window.acquireChart({
+      type: 'line',
+      data: {
+        datasets: [{
+          data: labels.map((label, i) => ({
+            [indexAxis]: label,
+            [valueAxis]: i === 0 || i === 5 ? 1000 : i
+          }))
+        }]
+      },
+      options: {
+        indexAxis,
+        scales: {
+          [indexAxis]: {type: 'category', min: 'L1', max: 'L3'},
+          [valueAxis]: {type: 'linear', bounds: 'data'}
         }
-      });
-
-      var scale = chart.scales[indexAxis];
-      expect(scale.getLabels()).toEqual(labels);
-      expect(scale.min).toBe(1);
-      expect(scale.max).toBe(3);
-      expect(chart.scales[valueAxis].min).toBe(1);
-      expect(chart.scales[valueAxis].max).toBe(3);
-
-      chart.update();
-      expect(scale.getLabels()).toEqual(labels);
-      expect(scale.min).toBe(1);
-      expect(scale.max).toBe(3);
-
-      chart.options.scales[indexAxis].min = 'L2';
-      chart.options.scales[indexAxis].max = 'L4';
-      chart.update();
-      expect(scale.getLabels()).toEqual(labels);
-      expect(scale.min).toBe(2);
-      expect(scale.max).toBe(4);
+      }
     });
+
+    var scale = chart.scales[indexAxis];
+    expect(scale.getLabels()).toEqual(labels);
+    expect(scale.min).toBe(1);
+    expect(scale.max).toBe(3);
+    expect(chart.scales[valueAxis].min).toBe(1);
+    expect(chart.scales[valueAxis].max).toBe(3);
+
+    chart.update();
+    expect(scale.getLabels()).toEqual(labels);
+    expect(scale.min).toBe(1);
+    expect(scale.max).toBe(3);
+
+    chart.options.scales[indexAxis].min = 'L2';
+    chart.options.scales[indexAxis].max = 'L4';
+    chart.update();
+    expect(scale.getLabels()).toEqual(labels);
+    expect(scale.min).toBe(2);
+    expect(scale.max).toBe(4);
   });
 
   it('should not reorder inferred labels for string suggested bounds', function() {
@@ -1247,6 +1241,97 @@ describe('Category scale tests', function() {
 
       expect(chart.scales.x.getLabels()).toEqual(['a', [0]]);
       expect(parsedX(chart)).toEqual([0, 1]);
+    });
+  });
+
+  describe('many labels', function() {
+    function range(count, fn) {
+      return Array.from({length: count}, (_, i) => fn(i));
+    }
+
+    function createChart(labels, xs, plugin) {
+      return window.acquireChart({
+        type: 'line',
+        data: {
+          labels,
+          datasets: xs.map((values) => ({data: values.map((x) => ({x, y: 1}))}))
+        },
+        options: {
+          scales: {
+            x: {type: 'category'}
+          }
+        },
+        plugins: plugin ? [plugin] : []
+      });
+    }
+
+    function parsedX(chart, datasetIndex = 0) {
+      return chart.getDatasetMeta(datasetIndex)._parsed.map((item) => item.x);
+    }
+
+    it('should not scan all labels for every value', function() {
+      const names = range(500, (i) => 'label' + i);
+      let scans = 0;
+      const chart = createChart(undefined, [names, names.slice().reverse()], {
+        beforeElementsUpdate({scales: {x}}) {
+          const labels = x.getLabels();
+          ['indexOf', 'lastIndexOf'].forEach((method) => {
+            labels[method] = function(value) {
+              scans++;
+              return Array.prototype[method].call(this, value);
+            };
+          });
+        }
+      });
+
+      expect(chart.scales.x.getLabels().slice()).toEqual(names);
+      expect(parsedX(chart, 1)).toEqual(range(500, (i) => 499 - i));
+      expect(scans).toBeLessThan(100);
+
+      scans = 0;
+      chart.update();
+
+      expect(parsedX(chart, 1)).toEqual(range(500, (i) => 499 - i));
+      expect(scans).toBeLessThan(100);
+    });
+
+    it('should match labels by strict equality', function() {
+      const date = new Date(2020, 0, 1);
+      const names = range(40, (i) => 'label' + i);
+      const labels = names.concat([7, '7', NaN, date, 'twice', 'twice', null, ['a', 'b']]);
+      const chart = createChart(labels, [
+        names.slice().reverse().concat(['7', 7, NaN, date, new Date(2020, 0, 1), 'twice', null, ['a', 'b'], 'new', 'new'])
+      ]);
+
+      expect(parsedX(chart)).toEqual(range(40, (i) => 39 - i).concat([
+        41, 40, null, 43,
+        // another date is not that label: the index is used
+        44,
+        // a repeated label does not tell which one: the index is used
+        45,
+        null, 47, 48, 48
+      ]));
+      expect(chart.scales.x.getLabels()).toEqual(labels.concat(['new']));
+    });
+
+    it('should see labels changed through getLabels()', function() {
+      const names = range(40, (i) => 'label' + i);
+      const scale = createChart(names, [names.slice().reverse()]).scales.x;
+
+      const labels = scale.getLabels();
+      labels[3] = 'replaced';
+      expect(scale.parse('replaced')).toBe(3);
+
+      // while datasets are parsed
+      scale.init(scale.options);
+      names.slice().reverse().forEach((name, i) => scale.parse(name, i));
+      scale.getLabels().push('pushed');
+      expect(scale.parse('pushed', 0)).toBe(40);
+      scale.getLabels().reverse();
+      expect(scale.parse('label0', 0)).toBe(40);
+      scale.getLabels().length = 10;
+      expect(scale.parse('label0', 0)).toBe(10);
+      expect(scale.getLabels().length).toBe(11);
     });
   });
 

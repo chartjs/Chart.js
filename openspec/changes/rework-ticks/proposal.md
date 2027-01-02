@@ -16,7 +16,7 @@ Linear and logarithmic axes choose tick values that ignore `stepSize` (#12165, #
   - removing ticks whose label callback returns `null` takes one pass;
   - evenly spaced major ticks are recognised also when the first major is the first tick, and the ticks between uneven majors are evenly spaced in whole steps;
   - the number of labels that fit is counted over the part of the axis the ticks cover;
-  - with `grid.offset`, grid lines stay on the boundaries between the generated ticks after skipping or `null` labels.
+  - on a category axis with `grid.offset`, grid lines stay on the boundaries between the generated ticks after skipping or `null` labels.
 - New behaviour (minor release):
   - `ticks.precision` also caps the label's fraction digits;
   - the label callback runs once on every generated tick, with its index in the generated set; `sampleSize` only limits label measuring;
@@ -39,9 +39,9 @@ None.
 
 ## Impact
 
-- Code: `src/scales/scale.linearbase.js`, `src/scales/scale.logarithmic.js`, `src/core/core.ticks.js`, `src/helpers/helpers.math.ts`, `src/core/core.scale.autoskip.js`, `src/core/core.scale.js`, `src/core/core.scale.defaults.js`, `src/controllers/controller.bar.js`, `src/types/index.d.ts`.
+- Code: `src/scales/scale.linearbase.js`, `src/scales/scale.logarithmic.js`, `src/scales/scale.category.js`, `src/core/core.ticks.js`, `src/helpers/helpers.math.ts`, `src/core/core.scale.autoskip.js`, `src/core/core.scale.js`, `src/core/core.scale.defaults.js`, `src/controllers/controller.bar.js`, `src/types/index.d.ts`.
 - Docs: `docs/axes/_common_ticks.md`, `docs/axes/cartesian/_common_ticks.md`, `docs/axes/cartesian/linear.md`, `docs/axes/cartesian/index.md`, `docs/axes/styling.md`, `docs/general/performance.md`, the 5.0 migration guide.
 - Open pull requests taken in, with their authors credited: #12266, #12288, #12225, #12390, #12383 (with changes), #12401, #12287 (with changes), #12543 (with changes). Superseded: #12185, #12237.
-- Image baselines change in the pieces that say so: one logarithmic fixture, bar charts that skip labels with `grid.offset`, and one `bounds: 'data'` fixture; the majors pieces add a time fixture with uneven majors. Time and log axes with major ticks draw different ticks after the majors pieces, though no tick value changes.
+- Image baselines change in the pieces that say so: one logarithmic fixture, bar charts with a category axis that skip labels with `grid.offset`, and one `bounds: 'data'` fixture; the majors pieces add a time fixture with uneven majors. Time and log axes with major ticks draw different ticks after the majors pieces, though no tick value changes.
 - Radar and polar area charts use the linear rules through `radialLinear`.
 - Out of scope, for their own designs: time-scale tick generation (#11545, #12128, #11582, #11568; also week and weekday alignment between majors), tick label placement (crossAlign, padding, rotation, ellipsis, wrapping), and logarithmic tick density, given values and minor ticks (#11215, #5199, #5589, #10741, #11774). Also out: the formatter's locale default (#10982), `min` above `max` (#10745).

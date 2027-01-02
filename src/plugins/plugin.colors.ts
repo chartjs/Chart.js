@@ -2,7 +2,7 @@ import {DoughnutController, PolarAreaController, defaults} from '../index.js';
 import type Config from '../core/core.config.js';
 import {getRoutes, overrides} from '../core/core.defaults.js';
 import registry from '../core/core.registry.js';
-import {isArray, resolveObjectKey} from '../helpers/helpers.core.js';
+import {isArray, isObject, resolveObjectKey} from '../helpers/helpers.core.js';
 import type {Chart, ChartComponent, ChartDataset} from '../types.js';
 
 export interface ColorsPluginOptions {
@@ -49,14 +49,18 @@ function colorizeDefaultDataset(dataset: ChartDataset, i: number) {
 }
 
 // Use the array map for arc colors. A typed array's own map coerces color strings to numbers.
+function getArcColors({data}: ChartDataset, getColor: () => string) {
+  return Array.prototype.map.call(isObject(data) ? Object.values(data) : data, getColor);
+}
+
 function colorizeDoughnutDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBorderColor(i++));
+  dataset.backgroundColor = getArcColors(dataset, () => getBorderColor(i++));
 
   return i;
 }
 
 function colorizePolarAreaDataset(dataset: ChartDataset, i: number) {
-  dataset.backgroundColor = Array.prototype.map.call(dataset.data, () => getBackgroundColor(i++));
+  dataset.backgroundColor = getArcColors(dataset, () => getBackgroundColor(i++));
 
   return i;
 }
