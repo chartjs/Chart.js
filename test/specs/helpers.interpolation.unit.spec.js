@@ -24,6 +24,15 @@ describe('helpers.interpolation', function() {
     expect(_steppedInterpolation({x: 10, y: 10}, {x: 20, y: 20}, 1, 'after')).toEqual({x: 20, y: 20});
   });
 
+  it.each([
+    ['before', 0.4, {x: 20, y: 14}],
+    ['middle', 0.4, {x: 10, y: 14}],
+    ['middle', 0.5, {x: 20, y: 15}],
+    ['after', 0.9, {x: 10, y: 19}]
+  ])('should step along x in a line with index axis y, %s at %s', function(mode, t, expected) {
+    expect(_steppedInterpolation({x: 10, y: 10}, {x: 20, y: 20}, t, mode, 'y')).toEqual(expected);
+  });
+
   it('Should interpolate a point in curve', function() {
     const pt1 = {x: 10, y: 10, cp2x: 12, cp2y: 12};
     const pt2 = {x: 20, y: 30, cp1x: 18, cp1y: 28};

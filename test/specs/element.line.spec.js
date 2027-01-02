@@ -135,5 +135,16 @@ describe('Chart.elements.LineElement', function() {
         expect(corners(type, indexAxis, stepped, {reverse: true})).toEqual(expected.slice().reverse());
       });
     });
+
+    it.each(['x', 'y'])('should interpolate a point on the middle step along index axis %s', function(indexAxis) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const line = new Chart.elements.LineElement({
+        points: [{[indexAxis]: 0, [valueAxis]: 2}, {[indexAxis]: 4, [valueAxis]: 8}],
+        options: {stepped: 'middle'},
+        _indexAxis: indexAxis
+      });
+
+      expect([1, 3].map((index) => line.interpolate({[indexAxis]: index}, indexAxis)[valueAxis])).toEqual([2, 8]);
+    });
   });
 });

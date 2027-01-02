@@ -3543,7 +3543,7 @@ interface SplinePoint {
 export function _splitKey(key: string): string[];
 
 // @public (undocumented)
-export function _steppedInterpolation(p1: Point, p2: Point, t: number, mode: 'middle' | 'after' | unknown): {
+export function _steppedInterpolation(p1: Point, p2: Point, t: number, mode: 'middle' | 'after' | unknown, indexAxis?: 'x' | 'y'): {
     x: number;
     y: number;
 };

@@ -16,14 +16,19 @@ export function _pointInLine(p1: Point, p2: Point, t: number, _mode?) { // eslin
 export function _steppedInterpolation(
   p1: Point,
   p2: Point,
-  t: number, mode: 'middle' | 'after' | unknown
+  t: number, mode: 'middle' | 'after' | unknown,
+  indexAxis?: 'x' | 'y'
 ) {
-  return {
-    x: p1.x + t * (p2.x - p1.x),
-    y: mode === 'middle' ? t < 0.5 ? p1.y : p2.y
-      : mode === 'after' ? t < 1 ? p1.y : p2.y
-        : t > 0 ? p2.y : p1.y
-  };
+  let stepped = t > 0;
+  if (mode === 'middle') {
+    stepped = t >= 0.5;
+  } else if (mode === 'after') {
+    stepped = t >= 1;
+  }
+  const valueAxis = indexAxis === 'y' ? 'x' : 'y';
+  const point = _pointInLine(p1, p2, t);
+  point[valueAxis] = stepped ? p2[valueAxis] : p1[valueAxis];
+  return point;
 }
 
 /**

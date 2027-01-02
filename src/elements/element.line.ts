@@ -402,7 +402,7 @@ export default class LineElement<
         continue;
       }
       const t = Math.abs((value - p1[property]) / (p2[property] - p1[property]));
-      const interpolated = _interpolate(p1, p2, t, options.stepped);
+      const interpolated = _interpolate(p1, p2, t, options.stepped, this._indexAxis);
       interpolated[property] = point[property];
       result.push(interpolated);
     }
