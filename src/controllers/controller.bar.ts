@@ -258,7 +258,7 @@ function parseFloatBar(entry: unknown[], item: BarParsed, vScale: BarScale, i: n
   let barStart = min;
   let barEnd = max;
 
-  if (Math.abs(min) > Math.abs(max)) {
+  if (max < 0 || (max === 0 && startValue > endValue)) {
     barStart = max;
     barEnd = min;
   }
