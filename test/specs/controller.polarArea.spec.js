@@ -198,6 +198,22 @@ describe('Chart.controllers.polarArea', function() {
     expect(meta.data[0].outerRadius).toBeCloseToPixel(174);
   });
 
+  it.each([{r: NaN}, {}])('should reserve an equal angle for %o when parsing is disabled', function(gap) {
+    const chart = window.acquireChart({
+      type: 'polarArea',
+      data: {
+        labels: ['A', 'B', 'C', 'D'],
+        datasets: [{data: [{r: 8}, gap, {r: 10}, {r: 6}]}]
+      },
+      options: {parsing: false}
+    });
+
+    const arcs = chart.getDatasetMeta(0).data;
+    for (const arc of arcs) {
+      expect(arc.endAngle - arc.startAngle).toBeCloseTo(Math.PI / 2);
+    }
+  });
+
   it('should update elements with start angle from options', function() {
     var chart = window.acquireChart({
       type: 'polarArea',
