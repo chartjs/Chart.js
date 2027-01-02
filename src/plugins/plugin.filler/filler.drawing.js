@@ -8,7 +8,10 @@ export function _drawfill(ctx, source, area) {
   const lineOpts = line.options;
   const fillOption = lineOpts.fill;
   const color = lineOpts.backgroundColor;
-  const {above = color, below = color} = fillOption || {};
+  let {above = color, below = color} = fillOption || {};
+  if (scale && scale.options.reverse && !_isRadialScale(scale)) {
+    [above, below] = [below, above];
+  }
   const clip = getDatasetClipArea(chart, meta);
   if (target && line.points.length) {
     clipArea(ctx, clipToIndexBounds(area, meta.iScale));

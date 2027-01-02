@@ -492,6 +492,40 @@ describe('Plugin.filler', function() {
     });
   });
 
+  it.each([
+    {indexAxis: 'x', reverse: false},
+    {indexAxis: 'x', reverse: true},
+    {indexAxis: 'y', reverse: false},
+    {indexAxis: 'y', reverse: true},
+  ])('fills by value with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+    const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+    const chart = window.acquireChart({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c', 'd'],
+        datasets: [{data: [2, 2, -2, -2], fill: {target: 'origin', above: 'blue', below: 'red'}}]
+      },
+      options: {
+        indexAxis,
+        animation: false,
+        scales: {
+          [indexAxis]: {display: false},
+          [valueAxis]: {display: false, reverse, min: -3, max: 3}
+        }
+      }
+    });
+
+    function colorAt(index, value) {
+      const i = chart.scales[indexAxis].getPixelForValue(index);
+      const v = chart.scales[valueAxis].getPixelForValue(value);
+      const [x, y] = indexAxis === 'x' ? [i, v] : [v, i];
+      return Array.from(chart.ctx.getImageData(x, y, 1, 1).data);
+    }
+
+    expect(colorAt(1, 1)).toEqual([0, 0, 255, 255]);
+    expect(colorAt(2, -1)).toEqual([255, 0, 0, 255]);
+  });
+
   describe('stack fill', function() {
     it.each([false, true])('should fill a horizontal stack with reverse: %s', function(reverse) {
       const chart = window.acquireChart({
