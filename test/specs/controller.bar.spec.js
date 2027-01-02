@@ -2326,6 +2326,47 @@ describe('Chart.controllers.bar', function() {
 
       expect(chart.scales.y.getMinMax()).toEqual({min: -10, max: 10});
     });
+
+    describe('with an end of 0 on a logarithmic scale', function() {
+      function createChart(data, {indexAxis = 'x', ...scale} = {}) {
+        return window.acquireChart({
+          type: 'bar',
+          data: {labels: data.map((_, i) => '' + i), datasets: [{data}]},
+          options: {
+            animation: false,
+            indexAxis,
+            scales: {[indexAxis === 'x' ? 'y' : 'x']: {type: 'logarithmic', ...scale}}
+          }
+        });
+      }
+
+      it.each(['x', 'y'])('should draw the bar from the start of the scale with indexAxis %s', function(indexAxis) {
+        const chart = createChart([[0, 2], [5, 0]], {indexAxis, min: 0.1, max: 10});
+        const {data, vScale} = chart.getDatasetMeta(0);
+
+        [2, 5].forEach(function(value, i) {
+          expect(data[i].base).toBeCloseToPixel(vScale.getPixelForValue(0.1));
+          expect(data[i][vScale.axis]).toBeCloseToPixel(vScale.getPixelForValue(value));
+        });
+      });
+
+      it.each([
+        {floating: [[0, 2], [0, 5000]], scalar: [2, 5000]},
+        {floating: [[0, 0], [0, 20], [0, 100]], scalar: [0, 20, 100]}
+      ])('should have the same range for $floating as for $scalar', function({floating, scalar}) {
+        const {min, max} = createChart(scalar).scales.y;
+        const {y} = createChart(floating).scales;
+
+        expect({min: y.min, max: y.max}).toEqual({min, max});
+      });
+
+      it('should show the 0 in the tooltip', function() {
+        const chart = createChart([[0, 2]]);
+        chart.tooltip.setActiveElements([{datasetIndex: 0, index: 0}], {x: 0, y: 0});
+
+        expect(chart.tooltip.dataPoints[0].formattedValue).toBe('[0, 2]');
+      });
+    });
   });
 
   describe('clip', function() {
