@@ -104,7 +104,6 @@ export default class LogarithmicScale extends Scale {
   parse(raw, index) {
     const value = LinearScaleBase.prototype.parse.apply(this, [raw, index]);
     if (value === 0) {
-      this._zero = true;
       return undefined;
     }
     return isFinite(value) && value > 0 ? value : null;
@@ -116,13 +115,17 @@ export default class LogarithmicScale extends Scale {
     this.min = isFinite(min) ? Math.max(0, min) : null;
     this.max = isFinite(max) ? Math.max(0, max) : null;
 
-    if (this.options.beginAtZero) {
-      this._zero = true;
-    }
+    // `_userMin` and `_suggestedMin` are `undefined` when the option is 0, and `null` when it is not set.
+    const hasZero = !isFinite(this._userMin) && (
+      this.options.beginAtZero
+      || this._userMin === undefined
+      || this._suggestedMin === undefined
+      || this.getMatchingVisibleMetas().some(({controller}) => controller._hasParsedZero(this))
+    );
 
     // if data has `0` in it or `beginAtZero` is true, min (non zero) value is at bottom
     // of scale, and it does not equal suggestedMin, lower the min bound by one exp.
-    if (this._zero && this.min !== this._suggestedMin && !isFinite(this._userMin)) {
+    if (hasZero && this.min !== this._suggestedMin) {
       this.min = min === changeExponent(this.min, 0) ? changeExponent(this.min, -1) : changeExponent(this.min, 0);
     }
 

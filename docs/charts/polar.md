@@ -63,7 +63,7 @@ The following options can be included in a polar area chart dataset to configure
 | [`borderJoinStyle`](#styling) | `'round'`\|`'bevel'`\|`'miter'` | Yes | Yes | `undefined`
 | [`borderWidth`](#styling) | `number` | Yes | Yes | `2`
 | [`clip`](#general) | `number`\|`object`\|`false` | - | - | `undefined`
-| [`data`](#data-structure) | `number[]` | - | - | **required**
+| [`data`](#data-structure) | `object`\|`object[]`\|`number[]` | - | - | **required**
 | [`hoverBackgroundColor`](#interactions) | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderColor`](#interactions) | [`Color`](../general/colors.md) | Yes | Yes | `undefined`
 | [`hoverBorderDash`](#interactions) | `number[]` | Yes | - | `undefined`
@@ -145,7 +145,9 @@ Chart.overrides.polarArea.animation.animateScale = false;
 
 ## Data Structure
 
-For a polar area chart, datasets need to contain an array of data points. The data points should be a number, Chart.js will total all of the numbers and calculate the relative proportion of each.
+For a polar area chart, each data point is a number, which sets the radius of its segment.
+
+The numbers can be given in an array or in an object. They can also be a property of the objects in an array, with `parsing.key` set to its name. See [data structures](../general/data-structures.md).
 
 You also need to specify an array of labels so that tooltips appear correctly for each slice.
 

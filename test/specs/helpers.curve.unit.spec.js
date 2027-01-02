@@ -47,6 +47,32 @@ describe('Curve helper tests', function() {
     });
   });
 
+  it('should cap both control points of the closing segment of a loop', function() {
+    const points = [{x: 50, y: 0}, {x: 90, y: 80}, {x: 5, y: 70}];
+    const area = {left: 0, top: 0, right: 100, bottom: 100};
+    const options = {tension: 0.4, capBezierPoints: true};
+
+    helpers._updateBezierControlPoints(points, options, area, true, 'x');
+
+    expect(points[2].cp2x).toBe(area.left);
+    expect(points[0].cp1y).toBe(area.top);
+  });
+
+  it.each([
+    {outside: 'last', index: 2, point: {x: -20, y: 70}, free: [0, 'cp1y']},
+    {outside: 'first', index: 0, point: {x: 50, y: -20}, free: [2, 'cp2x']}
+  ])('should not cap the closing segment of a loop when the $outside point is outside the area', function({index, point, free}) {
+    const points = [{x: 50, y: 0}, {x: 90, y: 80}, {x: 5, y: 70}];
+    points[index] = point;
+    const area = {left: 0, top: 0, right: 100, bottom: 100};
+    const options = {tension: 1, capBezierPoints: true};
+
+    helpers._updateBezierControlPoints(points, options, area, true, 'x');
+
+    const [freeIndex, property] = free;
+    expect(points[freeIndex][property]).toBeLessThan(0);
+  });
+
   it('should spline curves with monotone cubic interpolation', function() {
     var dataPoints = [
       {x: 0, y: 0, skip: false},

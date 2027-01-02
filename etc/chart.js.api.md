@@ -547,6 +547,10 @@ interface BarProps_2 extends Point {
 // @public (undocumented)
 interface BarRuler {
     // (undocumented)
+    axisCount: number;
+    // (undocumented)
+    axisIndex: number;
+    // (undocumented)
     end: number;
     // (undocumented)
     grouped: boolean;
@@ -560,6 +564,8 @@ interface BarRuler {
     scale: BarScale;
     // (undocumented)
     stackCount: number;
+    // (undocumented)
+    stackIndex: number;
     // (undocumented)
     start: number;
 }
@@ -2486,6 +2492,8 @@ class Element_2<T = AnyObject, O = AnyObject> {
     // (undocumented)
     $animations: Record<keyof T, Animation_2>;
     // (undocumented)
+    $context?: AnyObject;
+    // (undocumented)
     active: boolean;
     // (undocumented)
     static defaultRoutes: any;
@@ -3048,7 +3056,7 @@ export interface LineElement<T extends LineProps = LineProps, O extends LineOpti
     // (undocumented)
     readonly segments: Segment[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3111,7 +3119,7 @@ class LineElement_2<T extends LineProps = LineProps, O extends LineOptions = Lin
     // @internal (undocumented)
     _segments: Segment_2[];
     // (undocumented)
-    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y'): void;
+    updateControlPoints(chartArea: ChartArea, indexAxis?: 'x' | 'y' | 'r'): void;
 }
 
 // @public (undocumented)
@@ -3185,8 +3193,6 @@ class LogarithmicScale_2 extends Scale_2 {
     _startValue: number;
     // (undocumented)
     _valueRange: number;
-    // (undocumented)
-    _zero: boolean;
 }
 
 // @public (undocumented)
@@ -3636,6 +3642,8 @@ class RadarController_2 extends DatasetController_2 {
     // (undocumented)
     static defaults: any;
     // (undocumented)
+    draw(): void;
+    // (undocumented)
     protected getLabelAndValue(index: number): {
         label: string;
         value: string;
@@ -4068,7 +4076,7 @@ export class Scale {
 // @public (undocumented)
 class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
-    $context: any;
+    $context: AnyObject;
     constructor(cfg: any);
     // (undocumented)
     afterAutoSkip(): void;
@@ -4232,6 +4240,7 @@ class Scale_2 extends Element_2<AnyObject, AnyObject> {
     // (undocumented)
     _suggestedMin: any;
     ticks: Tick_2[];
+    protected _ticksAreSlots: boolean;
     // (undocumented)
     _ticksLength: number;
     top: number;

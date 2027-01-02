@@ -158,13 +158,15 @@ function capControlPoint(pt: number, min: number, max: number) {
   return Math.max(Math.min(pt, max), min);
 }
 
-function capBezierPoints(points: SplinePoint[], area: ChartArea) {
-  let i, ilen, point, inArea, inAreaPrev;
-  let inAreaNext = _isPointInArea(points[0], area);
+function capBezierPoints(points: SplinePoint[], area: ChartArea, loop: boolean) {
+  let i, ilen, point, inAreaPrev;
+  const firstInArea = _isPointInArea(points[0], area);
+  let inArea = loop && _isPointInArea(points[points.length - 1], area);
+  let inAreaNext = firstInArea;
   for (i = 0, ilen = points.length; i < ilen; ++i) {
     inAreaPrev = inArea;
     inArea = inAreaNext;
-    inAreaNext = i < ilen - 1 && _isPointInArea(points[i + 1], area);
+    inAreaNext = i < ilen - 1 ? _isPointInArea(points[i + 1], area) : loop && firstInArea;
     if (!inArea) {
       continue;
     }
@@ -188,7 +190,7 @@ export function _updateBezierControlPoints(
   options,
   area: ChartArea,
   loop: boolean,
-  indexAxis: 'x' | 'y'
+  indexAxis: 'x' | 'y' | 'r'
 ) {
   let i: number, ilen: number, point: SplinePoint, controlPoints: ReturnType<typeof splineCurve>;
 
@@ -197,7 +199,9 @@ export function _updateBezierControlPoints(
     points = points.filter((pt) => !pt.skip);
   }
 
-  if (options.cubicInterpolationMode === 'monotone') {
+  // Monotone interpolation needs an index axis that is x or y. A radial line has none, so it uses the default one.
+  const monotone = options.cubicInterpolationMode === 'monotone' && indexAxis !== 'r';
+  if (monotone) {
     splineCurveMonotone(points, indexAxis);
   } else {
     let prev = loop ? points[points.length - 1] : points[0];
@@ -218,6 +222,6 @@ export function _updateBezierControlPoints(
   }
 
   if (options.capBezierPoints) {
-    capBezierPoints(points, area);
+    capBezierPoints(points, area, loop && !monotone);
   }
 }
