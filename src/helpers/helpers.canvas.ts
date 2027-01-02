@@ -349,19 +349,28 @@ export function _steppedLineTo(
   previous: Point,
   target: Point,
   flip?: boolean,
-  mode?: string
+  mode?: string,
+  indexAxis?: 'x' | 'y'
 ) {
   if (!previous) {
     return ctx.lineTo(target.x, target.y);
   }
-  if (mode === 'middle') {
+  if (mode === 'middle' && indexAxis === 'y') {
+    const midpoint = (previous.y + target.y) / 2.0;
+    ctx.lineTo(previous.x, midpoint);
+    ctx.lineTo(target.x, midpoint);
+  } else if (mode === 'middle') {
     const midpoint = (previous.x + target.x) / 2.0;
     ctx.lineTo(midpoint, previous.y);
     ctx.lineTo(midpoint, target.y);
-  } else if (mode === 'after' !== !!flip) {
-    ctx.lineTo(previous.x, target.y);
   } else {
-    ctx.lineTo(target.x, previous.y);
+    // 'before' moves along the index axis first, 'after' along the value axis
+    const indexFirst = (mode === 'after') === !!flip;
+    if (indexFirst === (indexAxis !== 'y')) {
+      ctx.lineTo(target.x, previous.y);
+    } else {
+      ctx.lineTo(previous.x, target.y);
+    }
   }
   ctx.lineTo(target.x, target.y);
 }
