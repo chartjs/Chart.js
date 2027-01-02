@@ -130,4 +130,4 @@ Bubble chart datasets need to contain a `data` array of points, each point repre
 
 ## Internal data format
 
-`{x, y, _custom}` where `_custom` is the radius.
+`{x, y, _custom}` where `_custom` is the radius specified on the data point, if provided.

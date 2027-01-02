@@ -341,7 +341,7 @@ interface BubbleDataPoint extends Point {
 // @public (undocumented)
 interface BubbleParsedData extends CartesianParsedData {
     // (undocumented)
-    _custom: number;
+    _custom?: number;
 }
 
 // @public

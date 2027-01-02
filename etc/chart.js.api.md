@@ -699,7 +699,6 @@ class BubbleController_2 extends DatasetController_2 {
     static overrides: any;
     protected parseArrayData(meta: any, data: any, start: any, count: any): any;
     protected parseObjectData(meta: any, data: any, start: any, count: any): any;
-    protected parsePrimitiveData(meta: any, data: any, start: any, count: any): any;
     // (undocumented)
     update(mode: any): void;
 }
@@ -718,7 +717,7 @@ export interface BubbleDataPoint extends Point {
 // @public (undocumented)
 export interface BubbleParsedData extends CartesianParsedData {
     // (undocumented)
-    _custom: number;
+    _custom?: number;
 }
 
 // @public (undocumented)
