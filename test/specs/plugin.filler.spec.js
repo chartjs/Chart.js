@@ -647,5 +647,81 @@ describe('Plugin.filler', function() {
 
       expect(alpha(0.6, 8)).toBe(255);
     });
+
+    describe('above curved lines', function() {
+      // Returns the pixels of a chart where only the top dataset is filled.
+      function fillPixels(fill, {below = {}, top = {}, indexAxis = 'x', drawTime = 'beforeDatasetDraw'} = {}) {
+        const index = {display: false};
+        const value = {display: false, stacked: true, min: 0, max: 12};
+        const chart = window.acquireChart({
+          type: 'line',
+          data: {
+            labels: ['a', 'b', 'c', 'd', 'e'],
+            datasets: [
+              {data: [2, 5, 1, 6, 2], ...below},
+              {data: [2, 3, 2, 3, 2], backgroundColor: 'rgb(255, 0, 0)', ...top, fill},
+            ]
+          },
+          options: {
+            indexAxis,
+            animation: false,
+            layout: {padding: 0},
+            elements: {line: {borderWidth: 0}, point: {radius: 0}},
+            scales: indexAxis === 'x' ? {x: index, y: value} : {x: value, y: index},
+            plugins: {filler: {drawTime}}
+          }
+        });
+        return Array.from(chart.ctx.getImageData(0, 0, chart.width, chart.height).data);
+      }
+
+      // Without the curves, more than 10000 channel values differ. The same edge can still give a
+      // few different pixels, because the stack line also has a point on the axis at each end.
+      const TOLERANCE = 10;
+      function countDifferent(a, b) {
+        return a.filter((value, i) => Math.abs(value - b[i]) > 64).length;
+      }
+
+      it.each([
+        ['tension', {below: {tension: 0.45}}],
+        ['tension on both lines', {below: {tension: 0.45}, top: {tension: 0.45}}],
+        ['monotone interpolation', {below: {cubicInterpolationMode: 'monotone'}}],
+        ['a horizontal chart', {below: {tension: 0.45}, indexAxis: 'y'}],
+      ])('should fill to the same edge as a relative fill with %s', function(_name, options) {
+        const stack = fillPixels('stack', options);
+
+        expect(stack.some((value) => value > 0)).toBe(true);
+        expect(countDifferent(stack, fillPixels('-1', options))).toBeLessThan(TOLERANCE);
+      });
+
+      it('should fill to the same edge with every draw time', function() {
+        const below = {tension: 0.45};
+        const expected = fillPixels('stack', {below});
+
+        expect(countDifferent(fillPixels('stack', {below, drawTime: 'beforeDraw'}), expected)).toBeLessThan(TOLERANCE);
+        expect(countDifferent(fillPixels('stack', {below, drawTime: 'beforeDatasetsDraw'}), expected)).toBeLessThan(TOLERANCE);
+      });
+
+      it('should follow the curve of each line in a stack with gaps', function() {
+        const alpha = stackAlpha([
+          {data: [2, 12, 2, 12, 2], tension: 0.45},
+          {data: [3, 3, null, 3, 3]},
+          {data: [5, 5, 5, 5, 5]},
+        ]);
+
+        expect(alpha(0.5, 11)).toBe(255);
+        expect(alpha(1.5, 13)).toBe(255);
+        expect(alpha(1.5, 5)).toBe(0);
+      });
+
+      it('should use straight lines below a curved line on a different x grid', function() {
+        const alpha = linearAlpha([
+          {data: [{x: 0, y: 0}, {x: 1, y: 10}, {x: 2, y: 0}], tension: 0.45},
+          {data: [{x: 0, y: 20}, {x: 0.5, y: 20}, {x: 2, y: 20}]},
+        ]);
+
+        expect(alpha(1, 15)).toBe(255);
+        expect(alpha(0.25, 0.5)).toBe(0);
+      });
+    });
   });
 });
