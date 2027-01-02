@@ -35,19 +35,23 @@ export function _buildStackLine(source) {
       addPointsBelow(points, sourcePoints[j], linesBelow, owners, axis);
     }
   }
-  return new LineElement({points: owners ? addSteps(points, owners) : points, options: {}});
+  return new LineElement({points: owners ? addSteps(points, owners, axis) : points, options: {}});
 }
 
-function addSteps(points, owners) {
+function addSteps(points, owners, axis) {
   const result = [];
   let previous;
   for (const point of points) {
     const line = previous && owners.get(point);
     const stepped = line && line === owners.get(previous) && line.options.stepped;
-    if (stepped === 'middle') {
+    if (stepped === 'middle' && axis === 'y') {
+      const y = (previous.y + point.y) / 2;
+      result.push({x: previous.x, y}, {x: point.x, y});
+    } else if (stepped === 'middle') {
       const x = (previous.x + point.x) / 2;
       result.push({x, y: previous.y}, {x, y: point.y});
-    } else if (stepped === 'after') {
+    } else if (stepped && (stepped === 'after') === (axis === 'x')) {
+      // 'after' moves along the value axis first, 'before' along the index axis
       result.push({x: previous.x, y: point.y});
     } else if (stepped) {
       result.push({x: point.x, y: previous.y});

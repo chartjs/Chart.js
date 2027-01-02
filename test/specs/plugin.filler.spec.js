@@ -545,7 +545,8 @@ describe('Plugin.filler', function() {
       expect([r, g, b, a]).toEqual([255, 0, 0, 255]);
     });
 
-    function stackAlpha(datasets) {
+    function stackAlpha(datasets, indexAxis = 'x') {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
       const chart = window.acquireChart({
         type: 'line',
         data: {
@@ -555,30 +556,39 @@ describe('Plugin.filler', function() {
             : dataset)
         },
         options: {
+          indexAxis,
           animation: false,
           layout: {padding: 0},
           elements: {line: {borderWidth: 0}, point: {radius: 0}},
-          scales: {x: {display: false}, y: {display: false, stacked: true, min: 0, max: 25}}
+          scales: {
+            [indexAxis]: {display: false},
+            [valueAxis]: {display: false, stacked: true, min: 0, max: 25}
+          }
         }
       });
 
       return (index, value) => {
-        const x = Math.round(chart.scales.x.getPixelForValue(index));
-        const y = Math.round(chart.scales.y.getPixelForValue(value));
-        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+        const pixel = {
+          [indexAxis]: Math.round(chart.scales[indexAxis].getPixelForValue(index)),
+          [valueAxis]: Math.round(chart.scales[valueAxis].getPixelForValue(value))
+        };
+        return chart.ctx.getImageData(pixel.x, pixel.y, 1, 1).data[3];
       };
     }
 
     it.each([
-      {stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
-      {stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
-      {stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
-    ])('should follow the nearest line below with stepped: $stepped', function({stepped, filled, empty}) {
+      {indexAxis: 'x', stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
+      {indexAxis: 'x', stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
+      {indexAxis: 'x', stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
+      {indexAxis: 'y', stepped: true, filled: [[0.25, 2], [0.75, 2]], empty: []},
+      {indexAxis: 'y', stepped: 'middle', filled: [[0.25, 2]], empty: [[0.75, 5]]},
+      {indexAxis: 'y', stepped: 'after', filled: [[0.25, 11]], empty: [[0.25, 5]]},
+    ])('should follow the nearest line below with indexAxis: $indexAxis and stepped: $stepped', function({indexAxis, stepped, filled, empty}) {
       const alpha = stackAlpha([
         {data: [0, 0]},
         {data: [0, 10], stepped},
         {data: [10, 10]},
-      ]);
+      ], indexAxis);
 
       expect(filled.map(([index, value]) => alpha(index, value))).toEqual(filled.map(() => 255));
       expect(empty.map(([index, value]) => alpha(index, value))).toEqual(empty.map(() => 0));
