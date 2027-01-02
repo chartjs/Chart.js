@@ -19,31 +19,64 @@ export function _buildStackLine(source) {
   const segments = line.segments;
   const sourcePoints = line.points;
   const linesBelow = getLinesBelow(scale, index);
-  const steppedLines = linesBelow.filter((below) => below.options.stepped);
-  const aligned = steppedLines.length && steppedLines.every((below) =>
-    below.points.length === sourcePoints.length &&
+  const isAligned = (below) => below.points.length === sourcePoints.length &&
     below.points.every((point, i) => point[axis] === sourcePoints[i][axis] &&
-      !(below.options.spanGaps && point.skip))
-  );
-  const owners = aligned ? new Map() : null;
+      !(below.options.spanGaps && point.skip));
+  const steppedLines = linesBelow.filter((below) => below.options.stepped);
+  const curvedLines = linesBelow.filter((below) => isCurved(below) && isAligned(below));
+  const hasSteps = steppedLines.length && steppedLines.every(isAligned);
+  const owners = hasSteps || curvedLines.length ? new Map() : null;
   const boundary = axis === 'y' ? {x: scale.getPixelForDecimal(0), y: null} : {x: null, y: scale.bottom};
   linesBelow.push(_createBoundaryLine(boundary, line));
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     for (let j = segment.start; j <= segment.end; j++) {
-      addPointsBelow(points, sourcePoints[j], linesBelow, owners, axis);
+      addPointsBelow(points, sourcePoints[j], linesBelow, owners, axis, j);
     }
   }
-  return new LineElement({points: owners ? addSteps(points, owners) : points, options: {}});
+  const joined = hasSteps ? addSteps(points, owners) : points;
+  if (!curvedLines.length) {
+    return new LineElement({points: joined, options: {}});
+  }
+  // With `drawTime: 'beforeDraw'`, the lines below do not have their control points yet.
+  curvedLines.forEach((below) => below.updateControlPoints(source.chart.chartArea, axis));
+  // `tension` only selects curves for the path. The control points are already set.
+  return new LineElement({points: addCurves(joined, owners, curvedLines), options: {tension: 1}});
+}
+
+function isCurved({options}) {
+  return !options.stepped && (options.tension || options.cubicInterpolationMode === 'monotone');
+}
+
+/**
+ * Copies the points with control points. Two neighboring points of a curved line get the control
+ * points of that line. Everything else gets its own position, which draws a straight line.
+ */
+function addCurves(points, owners, curvedLines) {
+  const result = points.map(({x, y}) => ({x, y, cp1x: x, cp1y: y, cp2x: x, cp2y: y}));
+  for (let i = 1; i < points.length; i++) {
+    const from = owners.get(points[i - 1]);
+    const to = owners.get(points[i]);
+    if (from && to && from.line === to.line && to.index === from.index + 1 && curvedLines.includes(to.line)) {
+      const start = to.line.points[from.index];
+      const end = to.line.points[to.index];
+      result[i - 1].cp2x = start.cp2x;
+      result[i - 1].cp2y = start.cp2y;
+      result[i].cp1x = end.cp1x;
+      result[i].cp1y = end.cp1y;
+    }
+  }
+  return result;
 }
 
 function addSteps(points, owners) {
   const result = [];
   let previous;
   for (const point of points) {
-    const line = previous && owners.get(point);
-    const stepped = line && line === owners.get(previous) && line.options.stepped;
+    const from = owners.get(previous);
+    const to = owners.get(point);
+    const stepped = from && to && from.line === to.line && to.line.options.stepped;
     if (stepped === 'middle') {
       const x = (previous.x + point.x) / 2;
       result.push({x, y: previous.y}, {x, y: point.y});
@@ -84,7 +117,7 @@ function getLinesBelow(scale, index) {
  * @param {PointElement} sourcePoint
  * @param {LineElement[]} linesBelow
  */
-function addPointsBelow(points, sourcePoint, linesBelow, owners, axis) {
+function addPointsBelow(points, sourcePoint, linesBelow, owners, axis, index) {
   const postponed = [];
   for (let j = 0; j < linesBelow.length; j++) {
     const line = linesBelow[j];
@@ -94,7 +127,7 @@ function addPointsBelow(points, sourcePoint, linesBelow, owners, axis) {
       continue;
     }
     if (owners) {
-      owners.set(point, line);
+      owners.set(point, {line, index});
     }
     if (first) {
       // First point of a segment -> need to add another point before this,
