@@ -251,8 +251,12 @@ function computeFlexCategoryTraits(index: number, ruler: BarRuler, options: BarT
 }
 
 function parseFloatBar(entry: unknown[], item: BarParsed, vScale: BarScale, i: number) {
-  const startValue = vScale.parse(entry[0], i) as number;
-  const endValue = vScale.parse(entry[1], i) as number;
+  const parsedStart = vScale.parse(entry[0], i) as number | undefined;
+  const parsedEnd = vScale.parse(entry[1], i) as number | undefined;
+  // `LogarithmicScale` parses a zero to `undefined`
+  const hasLogZero = parsedStart === undefined || parsedEnd === undefined;
+  const startValue = valueOrDefault(parsedStart, 0);
+  const endValue = valueOrDefault(parsedEnd, 0);
   const min = Math.min(startValue, endValue);
   const max = Math.max(startValue, endValue);
   let barStart = min;
@@ -265,14 +269,15 @@ function parseFloatBar(entry: unknown[], item: BarParsed, vScale: BarScale, i: n
 
   // Store `barEnd` (furthest away from origin) as parsed value,
   // to make stacking straight forward
-  item[vScale.axis] = barEnd;
+  item[vScale.axis] = hasLogZero && !barEnd ? undefined : barEnd;
 
   item._custom = {
     barStart,
     barEnd,
     start: startValue,
     end: endValue,
-    min,
+    // the range of a logarithmic scale does not include its zeros
+    min: hasLogZero ? max : min,
     max
   };
 }
