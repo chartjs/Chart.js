@@ -520,6 +520,130 @@ describe('Plugin.filler', function() {
       expect([alpha(1), alpha(4), alpha(7)]).toEqual([255, 0, 0]);
     });
 
+    it.each([
+      {indexAxis: 'x', reverse: false},
+      {indexAxis: 'x', reverse: true},
+      {indexAxis: 'y', reverse: false},
+      {indexAxis: 'y', reverse: true},
+    ])('should fill gaps in lower datasets to the zero baseline with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const point = (i, v) => ({[indexAxis]: i, [valueAxis]: v});
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {data: [point(1, null), point(2, 3), point(3, 2), point(4, 4), point(5, null)]},
+            {data: [point(1, 3), point(2, 2), point(3, 4), point(4, 2), point(5, 3)], fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+          ]
+        },
+        options: {
+          indexAxis,
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false, type: 'linear', min: 0, max: 6},
+            [valueAxis]: {display: false, type: 'linear', stacked: true, min: 0, max: 10, reverse}
+          }
+        }
+      });
+
+      const alpha = (i, v) => {
+        const iPixel = Math.round(chart.scales[indexAxis].getPixelForValue(i));
+        const vPixel = Math.round(chart.scales[valueAxis].getPixelForValue(v));
+        const [x, y] = indexAxis === 'x' ? [iPixel, vPixel] : [vPixel, iPixel];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+
+      expect([alpha(1.5, 2), alpha(1.5, 8)]).toEqual([255, 0]);
+      expect([alpha(3, 1), alpha(3, 4), alpha(3, 8)]).toEqual([0, 255, 0]);
+      expect([alpha(4.5, 2), alpha(4.5, 8)]).toEqual([255, 0]);
+    });
+
+    it.each([
+      {indexAxis: 'x', reverse: false, sign: 1},
+      {indexAxis: 'x', reverse: true, sign: 1},
+      {indexAxis: 'y', reverse: false, sign: 1},
+      {indexAxis: 'y', reverse: true, sign: 1},
+      {indexAxis: 'x', reverse: false, sign: -1},
+      {indexAxis: 'x', reverse: true, sign: -1},
+      {indexAxis: 'y', reverse: false, sign: -1},
+      {indexAxis: 'y', reverse: true, sign: -1},
+    ])('should fill gaps to the zero baseline on signed scales with indexAxis: $indexAxis, reverse: $reverse, sign: $sign', function({indexAxis, reverse, sign}) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const point = (i, v) => ({[indexAxis]: i, [valueAxis]: v === null ? null : sign * v});
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {data: [point(1, null), point(2, 2), point(3, 2), point(4, null)]},
+            {data: [point(1, 3), point(2, 2), point(3, 2), point(4, 3)], fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+          ]
+        },
+        options: {
+          indexAxis,
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false, type: 'linear', min: 0, max: 5},
+            [valueAxis]: {display: false, type: 'linear', stacked: true, min: -6, max: 6, reverse}
+          }
+        }
+      });
+
+      const alpha = (i, v) => {
+        const iPixel = Math.round(chart.scales[indexAxis].getPixelForValue(i));
+        const vPixel = Math.round(chart.scales[valueAxis].getPixelForValue(v));
+        const [x, y] = indexAxis === 'x' ? [iPixel, vPixel] : [vPixel, iPixel];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+
+      expect([alpha(1.5, -3 * sign), alpha(1.5, 1.5 * sign), alpha(1.5, 5 * sign)]).toEqual([0, 255, 0]);
+      expect([alpha(2.5, 1 * sign), alpha(2.5, 3 * sign), alpha(2.5, 5 * sign)]).toEqual([0, 255, 0]);
+      expect([alpha(3.5, -3 * sign), alpha(3.5, 1.5 * sign), alpha(3.5, 5 * sign)]).toEqual([0, 255, 0]);
+    });
+
+    it.each([
+      {indexAxis: 'x', reverse: false},
+      {indexAxis: 'x', reverse: true},
+      {indexAxis: 'y', reverse: false},
+      {indexAxis: 'y', reverse: true},
+    ])('should fill gaps to the nearest scale bound when zero is out of range with indexAxis: $indexAxis and reverse: $reverse', function({indexAxis, reverse}) {
+      const valueAxis = indexAxis === 'x' ? 'y' : 'x';
+      const point = (i, v) => ({[indexAxis]: i, [valueAxis]: v});
+      const chart = window.acquireChart({
+        type: 'line',
+        data: {
+          datasets: [
+            {data: [point(1, null), point(2, -2), point(3, -2), point(4, null)]},
+            {data: [point(1, -4), point(2, -3), point(3, -3), point(4, -4)], fill: 'stack', backgroundColor: 'rgb(255, 0, 0)'}
+          ]
+        },
+        options: {
+          indexAxis,
+          animation: false,
+          layout: {padding: 0},
+          elements: {line: {borderWidth: 0}, point: {radius: 0}},
+          scales: {
+            [indexAxis]: {display: false, type: 'linear', min: 0, max: 5},
+            [valueAxis]: {display: false, type: 'linear', stacked: true, min: -10, max: -1, reverse}
+          }
+        }
+      });
+
+      const alpha = (i, v) => {
+        const iPixel = Math.round(chart.scales[indexAxis].getPixelForValue(i));
+        const vPixel = Math.round(chart.scales[valueAxis].getPixelForValue(v));
+        const [x, y] = indexAxis === 'x' ? [iPixel, vPixel] : [vPixel, iPixel];
+        return chart.ctx.getImageData(x, y, 1, 1).data[3];
+      };
+
+      expect([alpha(1.5, -2.5), alpha(1.5, -7)]).toEqual([255, 0]);
+      expect([alpha(2.5, -1.5), alpha(2.5, -3.5), alpha(2.5, -7)]).toEqual([0, 255, 0]);
+      expect([alpha(3.5, -2.5), alpha(3.5, -7)]).toEqual([255, 0]);
+    });
+
     it('should fill to the stepped line below', function() {
       const chart = window.acquireChart({
         type: 'line',
