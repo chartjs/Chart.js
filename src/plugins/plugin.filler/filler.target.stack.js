@@ -26,7 +26,8 @@ export function _buildStackLine(source) {
       !(below.options.spanGaps && point.skip))
   );
   const owners = aligned ? new Map() : null;
-  const boundary = axis === 'y' ? {x: scale.getPixelForDecimal(0), y: null} : {x: null, y: scale.bottom};
+  const base = scale.getBasePixel();
+  const boundary = axis === 'y' ? {x: base, y: null} : {x: null, y: base};
   linesBelow.push(_createBoundaryLine(boundary, line));
 
   for (let i = 0; i < segments.length; i++) {
